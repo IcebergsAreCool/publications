@@ -10,7 +10,8 @@ Tag every signal with the channel (REST, MCP, CLI) and the use case, set at
 the driving adapter and propagated through the core. Track service
 availability, latency, error and timeout rates, token or
 inference usage, cost, and rate-limit events. Monitor task-specific quality
-signals and user feedback where they can be collected responsibly.
+signals, human review and override rates (Chapter 13), and user feedback
+where they can be collected responsibly.
 
 Do not use raw output volume or user engagement as a proxy for benefit.
 Interpret metrics in the context of task success and potential harm.
@@ -41,13 +42,13 @@ touching the core.
 
 ## Plan capacity and cost
 
-Set quotas and budgets per actor and per channel; agent traffic through MCP
-can be bursty, and each tool call may trigger a model call. Estimate spend at expected and peak usage, then alert
-on unusual growth. Apply input limits, rate limits, caching only when safe,
+Set quotas and budgets per client and per actor; agent traffic through MCP
+can be bursty, and each tool call may trigger a model call. Estimate spend at
+expected and peak usage, then alert on unusual growth. Apply input limits, rate limits, caching only when safe,
 and bounded retries. Define acceptable latency and behavior during overload.
 
 Chapter 08 places these controls in the hexagon, including budgets reserved
-before work starts, behaviour breakers, and kill switches.
+before work starts, behavior breakers, and kill switches.
 
 ## Assign ongoing ownership
 

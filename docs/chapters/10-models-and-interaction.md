@@ -56,14 +56,15 @@ When the application is exposed to agents through MCP (Chapter 05), the tool
 names, descriptions, and parameter schemas in the MCP adapter are read by
 *someone else's* model. They shape whether the right use case is called with
 the right arguments. Write them with the same care as your own prompts, keep
-them free of business rules (which belong in the core), and evaluate them. The same applies to workflow skills the server ships
-(Chapter 07).
+them free of business rules (which belong in the core), and evaluate them.
+The same applies to workflow skills the server ships (Chapter 07).
 
 ## Version the interaction
 
 Keep prompts, schemas, retrieval settings, model identifiers, MCP tool
-descriptions, and relevant runtime configuration under version control. Changes to any of these can alter
-behavior and should be evaluated like application changes.
+descriptions, and relevant runtime configuration under version control.
+Changes to any of these can alter behavior and should be evaluated like
+application changes.
 
 Do not put secrets, private data, or access-control decisions in prompts.
 Prompts guide model behavior; they are not a security boundary.

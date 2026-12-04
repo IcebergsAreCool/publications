@@ -2,8 +2,8 @@
 
 Chapter 05 exposed each use case as one MCP tool. Real work is rarely one
 call. "Work through this morning's support backlog" means: find the untriaged
-tickets, triage each one, draft replies for the urgent ones, and hand anything
-flagged for review to a person. An agent that sees only a list of tools has to
+tickets, triage each one, draft replies for the urgent ones, and report
+anything held for review by a person. An agent that sees only a list of tools has to
 work out that sequence on its own, every time, and will do it differently
 each time.
 
@@ -157,7 +157,7 @@ A trimmed `skills/list` result looks like this:
       "uri": "skill://triage-backlog/SKILL.md",
       "frontmatter": {
         "name": "triage-backlog",
-        "description": "Work through untriaged support tickets: triage, draft urgent replies, hand off reviews."
+        "description": "Work through untriaged support tickets: triage, draft urgent replies, report pending reviews."
       },
       "resources": [
         { "uri": "skill://triage-backlog/SKILL.md", "digest": "sha256:…", "size": 2140 },
@@ -177,7 +177,7 @@ A trimmed `skills/list` result looks like this:
 name: triage-backlog
 description: >
   Work through untriaged support tickets: triage each one, draft replies for
-  urgent tickets, and hand tickets that need review to a person. Use when the
+  urgent tickets, and report tickets that wait for human review. Use when the
   user asks to "go through", "clear", or "sort" the support queue or backlog.
 license: Proprietary
 metadata:
@@ -192,14 +192,14 @@ metadata:
    say so and stop.
 2. For each ticket, call `triage_ticket` with its ID.
    - If the result has `needs_human_review: true`, do **not** draft a reply.
-     Add it to the review list.
+     The review has already been requested; note its `review_id`.
    - If the tool reports that triage is temporarily unavailable, stop
      and report how far you got. Do not retry more than once.
 3. For tickets with priority `urgent` that do not need review, call
    `draft_reply`. Drafts are not sent; a person sends them.
-4. Call `request_review` once with the full review list.
-5. Summarise the result for the user in a table: ticket, category, priority,
-   and action taken.
+4. Summarize the result for the user in a table: ticket, category, priority,
+   and action taken. List the tickets waiting for review with their
+   `review_id`.
 
 ## Judgment notes
 

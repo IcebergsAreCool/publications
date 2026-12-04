@@ -11,9 +11,9 @@ application the split is explicit: driving adapters (REST, MCP) authenticate
 and turn credentials into a protocol-neutral actor; use cases in the core
 authorize that actor. Because every channel goes through the same use cases,
 there is exactly one place to review for each permission decision, and no
-channel — including an AI agent — can reach data or models around it. Protect credentials, encrypt
-data in transit and at rest, patch dependencies, and review provider and
-third-party risks.
+channel — including an AI agent — can reach data or models around it.
+Protect credentials, encrypt data in transit and at rest, patch dependencies,
+and review provider and third-party risks.
 
 Validate model output before using it in a query, command, user interface, or
 downstream API. Use parameterized operations and allowlists. Never treat
@@ -31,8 +31,8 @@ Treat an AI agent calling your MCP server as an external, untrusted actor
 acting on behalf of a user, exactly like a browser. Never accept identity from
 tool arguments, never forward the caller's token to downstream services, and
 do not rely on MCP tool annotations or host confirmation prompts for
-safety — enforce confirmation of consequential actions in the core
-(Chapters 05 and 06). Workflow skills served over MCP (Chapter 07) are
+safety — enforce confirmation and approval of consequential actions in the
+core (Chapters 05, 06, and 13). Workflow skills served over MCP (Chapter 07) are
 instructions, not controls: they grant no authority, and every step they
 describe still passes through a use case. Review skill content like code, and
 avoid shipping host-executed scripts in them.

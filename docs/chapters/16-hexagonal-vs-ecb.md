@@ -132,8 +132,9 @@ outcomes:
 In the hexagon, the input port exists independently of any protocol. REST and
 MCP are peers that each translate into the same command (Chapter 05).
 Per-client tool lists and filtered OpenAPI documents come from one catalog,
-and user rights are resolved once in the core (Chapter 06). Workflow skills sit in the MCP adapter and cannot add authority
-(Chapter 07). ECB offers no structural place for any of these.
+and user rights are resolved once in the core (Chapter 06). Workflow skills
+sit in the MCP adapter and cannot add authority (Chapter 07). ECB offers no
+structural place for any of these.
 
 ### 6. No composition root, no configuration seam
 

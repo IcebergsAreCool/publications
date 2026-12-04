@@ -54,6 +54,7 @@ class TriageResponse(BaseModel):
     priority: str
     summary: str
     needs_human_review: bool
+    review_id: str | None = None
 
     @classmethod
     def of(cls, r: TriageResult) -> "TriageResponse":
@@ -121,7 +122,12 @@ class TriageOutput(BaseModel):
     priority: str = Field(description="One of: low, normal, high, urgent")
     summary: str
     needs_human_review: bool = Field(
-        description="If true, do not act on this triage; a person must confirm it.")
+        description="If true, the triage is held until a person reviews it. "
+                    "Do not act on it.")
+    review_id: str | None = Field(
+        default=None,
+        description="The pending review, when needs_human_review is true. "
+                    "Report it to the user; do not retry to get another answer.")
 
 
 def build_mcp(use_cases: UseCases, current_actor) -> FastMCP:
@@ -133,7 +139,7 @@ def build_mcp(use_cases: UseCases, current_actor) -> FastMCP:
         idempotentHint=True, openWorldHint=False))
     def triage_ticket(ticket_id: str) -> TriageOutput:
         """Classify a support ticket by category and priority and write a short
-        summary. Use this when a user asks to sort, prioritise, or summarise a
+        summary. Use this when a user asks to sort, prioritize, or summarize a
         specific ticket. Requires the ticket ID (for example "T-10423").
         The triage is saved on the ticket."""
         actor = current_actor()
@@ -230,7 +236,7 @@ Define errors once in the core and map them per adapter:
 | Core outcome | REST | MCP |
 | --- | --- | --- |
 | Success | `200` with JSON body | Tool result with structured content |
-| Needs human review | `200` with `needs_human_review: true` (or `202` if the work is queued) | Tool result with `needs_human_review: true`, described in the output schema so the agent knows not to act on it |
+| Needs human review (Chapter 13) | `200` with `needs_human_review: true` and a `review_id` (or `202` if the work is queued) | Tool result with `needs_human_review: true` and a `review_id`, described in the output schema so the agent knows not to act on it |
 | `TicketNotFound` | `404` problem details | Tool result with `isError: true` and a message the model can act on |
 | `NotAuthorized` | `403` | `isError: true`, no detail about the resource |
 | `InvalidCommand` | `422` | `isError: true` naming the invalid field |
@@ -293,7 +299,7 @@ supplied by the server and not enforced by anyone. Hosts differ in how they
 treat them, and a REST client sees none of them.
 
 Make confirmation part of the use case instead. Split consequential actions
-into *propose* and *commit*:
+into *propose* and *confirm*:
 
 ```python
 class ProposeRefund:     # safe: computes and stores a proposal
@@ -303,26 +309,31 @@ class ConfirmRefund:     # consequential: requires a valid, unexpired proposal
     def __call__(self, actor, cmd: ConfirmRefundCommand) -> RefundReceipt: ...
 ```
 
-The core checks that the proposal exists, belongs to the same actor, has not
+The core checks that the proposal exists, belongs to the same user, has not
 expired, and is within limits. The REST UI shows the proposal and calls
 `confirm` when the human clicks. The MCP adapter can expose only
 `propose_refund` to agents and leave confirmation to a human channel, or
 expose both and rely on the host's confirmation prompt *in addition to* the
 core's checks. The rule holds regardless of channel.
 
+This is *confirmation* by the person who made the request. When a different
+person must decide, for example because a limit was exceeded, use the
+*approval* flow from Chapters 08 and 13 instead.
+
 ## Idempotency and retries
 
 Agents retry. So do mobile clients on flaky networks. Support an idempotency
 key on use cases with side effects and accept it from both channels: an
-`Idempotency-Key` header for REST and an optional tool parameter (or
-request metadata) for MCP. The core stores the key with the outcome and
+`Idempotency-Key` header for REST and a tool parameter (or request
+metadata) for MCP. Require it from agent clients on consequential use cases
+(Chapter 08). The core stores the key with the outcome and
 returns the original result on repeat, so a retried tool call never refunds
 twice.
 
 ## Limits and observability per channel
 
-Apply rate limits and quotas per actor *and* per channel in the driving
-adapters; agent traffic can be bursty and expensive because each tool call
+Apply rate limits and quotas per client *and* per actor in the driving
+adapters (Chapter 08); agent traffic can be bursty and expensive because each tool call
 may trigger a model call in a driven adapter. Tag every log line, metric, and
 audit event with the channel. This answers operational questions such as
 "what share of model spend is driven by agents?" without any change to the

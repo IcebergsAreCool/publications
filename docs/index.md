@@ -26,11 +26,13 @@ Every chapter applies this thesis to its topic. Chapter 04 makes the full
 argument; Chapter 05 shows how a REST API and an MCP server drive the same use
 cases without duplicating a single rule. Chapter 06 layers access control
 over both: which client sees which tools, and which user may do what.
-Chapter 07 shows how the MCP server can also ship multi-step workflows to agents as skills. Chapter 08
-places the controls for machine-speed agent traffic in the hexagon, and
-Chapter 09 shows how to test REST and MCP servers at every level. Chapter 16
-closes the book by comparing the hexagon with Entity-Control-Boundary and
-explaining why the hexagon is the better foundation.
+Chapter 07 shows how the MCP server can also ship multi-step workflows to
+agents as skills. Chapter 08 places the controls for machine-speed agent
+traffic in the hexagon, and Chapter 09 shows how to test REST and MCP servers
+at every level. Chapter 13 puts human review where it holds in every channel:
+in the core, directly before the effect. Chapter 16 closes the book by
+comparing the hexagon with Entity-Control-Boundary and explaining why the
+hexagon is the better foundation.
 
 ## How to use this guide
 

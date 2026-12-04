@@ -68,8 +68,8 @@ result.
 ## Release using evidence
 
 Compare versions against a stable baseline. A rule-based adapter for the
-same model port makes a useful, always-available baseline. Investigate regressions by
-category, not just aggregate averages. Use a staged rollout where possible,
+same model port makes a useful, always-available baseline. Investigate
+regressions by category, not just aggregate averages. Use a staged rollout where possible,
 with a way to disable or roll back the feature.
 
 Document known limitations and the evidence supporting release. Evaluation

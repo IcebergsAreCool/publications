@@ -460,7 +460,8 @@ def to_actor(identity: VerifiedIdentity, channel: str) -> Actor:
 ```
 
 The core then resolves the user's rights through a driven port. It does not
-read roles from the token:
+read roles from the token. Written out in the use case, the `may_triage`
+check from Chapter 04 becomes two checks:
 
 ```python
 # application/ports.py
@@ -533,7 +534,7 @@ Map outcomes consistently:
 
 For remote MCP servers over Streamable HTTP, the
 [MCP authorization specification](https://modelcontextprotocol.io/specification/latest/basic/authorization)
-standardises OAuth. The MCP server is an **OAuth resource server**, and
+standardizes OAuth. The MCP server is an **OAuth resource server**, and
 the MCP client (the AI host) obtains tokens from your authorization server on
 the user's behalf:
 
@@ -626,7 +627,7 @@ MCP-specific rules:
   for. For agents that run without a user, such as scheduled jobs, use a
   service actor with an explicit, minimal set of rights and its own audit
   identity.
-- **Enterprise single sign-on.** In organisations, connect the authorization
+- **Enterprise single sign-on.** In organizations, connect the authorization
   server to the corporate IdP so that MCP logins use the same accounts, MFA,
   and offboarding as everything else. Newer MCP authorization extensions
   aim to let the enterprise IdP approve which MCP clients may connect for its

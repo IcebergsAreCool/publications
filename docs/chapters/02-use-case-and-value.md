@@ -54,9 +54,8 @@ provider price changes.
 Compare the proposed AI approach with simpler alternatives. With a model
 port in place, a rule-based or lookup adapter can implement the same port,
 which turns this comparison into a configuration switch rather than a
-separate project. A pilot is useful
-when it tests a clear uncertainty; it is not evidence of production readiness
-by itself.
+separate project. A pilot is useful when it tests a clear uncertainty; it is
+not evidence of production readiness by itself.
 
 ## Define a stop condition
 

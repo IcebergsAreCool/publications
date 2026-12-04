@@ -41,7 +41,7 @@ requirements; an unchecked item should have an owner and a clear disposition.
 - [ ] Consequential use cases require idempotency keys; agents have batch and
   preview operations.
 - [ ] Budgets are reserved before work starts and fail closed.
-- [ ] Behaviour breakers and kill switches exist per actor, client, use case,
+- [ ] Behavior breakers and kill switches exist per actor, client, use case,
   channel, and model, and have been drilled.
 
 ## Testing

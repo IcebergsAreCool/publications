@@ -29,11 +29,11 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Chapters:
-      - 01 Foundations: chapters/01-foundations.md 
+      - 01 Foundations: chapters/01-foundations.md
       - 02 Use case and value: chapters/02-use-case-and-value.md
       - 03 Data readiness: chapters/03-data-readiness.md
       - 04 Hexagonal architecture: chapters/04-hexagonal-architecture.md
-      - 05 REST and MCP over the same use cases: chapters/05-rest-and-mcp-adapters.md
+      - "05 One core, two doors: REST and MCP": chapters/05-rest-and-mcp-adapters.md
       - 06 Access control for REST and MCP: chapters/06-access-control.md
       - 07 Workflows as skills over MCP: chapters/07-workflows-as-skills.md
       - 08 Agent-scale traffic: chapters/08-agent-scale-traffic.md

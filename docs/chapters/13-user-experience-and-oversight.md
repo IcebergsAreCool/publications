@@ -55,7 +55,8 @@ action, not for the application as a whole:
 
 One use case can use several levels. In the triage example, a confident
 triage of a normal-priority ticket is saved at once and sampled later (on the
-loop). A low-confidence or urgent one waits for a person (in the loop).
+loop). A low-confidence or high-priority one waits for a person (in the
+loop).
 
 ### When to put a person in the loop
 
@@ -105,7 +106,7 @@ tweak.
 Put the gate **in the core, directly before the side effect**. The result of
 a model call can be shown to a person without review, as long as it is
 marked as AI output. Acting on it needs the gate. In practice the gate sits
-between *propose* and *commit* (Chapter 05):
+between *propose* and *confirm* (Chapter 05):
 
 ```mermaid
 flowchart LR
@@ -138,10 +139,19 @@ These are useful, but another channel bypasses each of them.
 
 The decision itself must arrive through a **human channel**: the UI, or REST
 with an authenticated person as the actor. An agent can propose, but it
-cannot approve its own proposal. A host's confirmation prompt or an MCP
-elicitation asks the agent's *own user*. That is enough for a low-stakes
-"are you sure?" from the person who made the request. It is not enough when
-the approval needs a different person or a specific role.
+cannot approve its own proposal.
+
+Keep two kinds of human decision apart:
+
+- **Confirmation** comes from the person who made the request: "yes, do
+  this". The propose/confirm flow in Chapter 05 checks that the confirming
+  user is the requesting user. A host's confirmation prompt or an MCP
+  elicitation also reaches this person, so it can add a low-stakes "are you
+  sure?" on top of the core's check.
+- **Approval** comes from a *different* person with the authority to decide,
+  such as a reviewer or a supervisor. Limits that route to `NeedsApproval`
+  (Chapter 08) and the review gate in this chapter are approvals. The
+  requester must not approve their own request.
 
 ### How to build the gate
 
@@ -179,8 +189,8 @@ class ReviewPolicy:
         reasons = []
         if confidence < self._min_confidence:
             reasons.append(f"confidence {confidence:.2f} below threshold")
-        if triage.priority == "urgent":
-            reasons.append("urgent priority")
+        if triage.priority in ("high", "urgent"):
+            reasons.append(f"{triage.priority} priority")
         if reasons:
             return ReviewDecision(Review.BEFORE, tuple(reasons))
         if self._draw() < self._sample_rate:
@@ -188,8 +198,10 @@ class ReviewPolicy:
         return ReviewDecision(Review.NONE, ())
 ```
 
-The use case from Chapter 04 consults the policy after validation and before
-saving:
+The `TriageTicket` use case from Chapter 04 saved a flagged triage and relied
+on clients to honor the flag. With the gate, it consults the review policy
+after validation and before saving, and holds the result when a person must
+decide first:
 
 ```python
 # application/triage_ticket.py (excerpt)
@@ -200,7 +212,7 @@ saving:
         if review.level is Review.BEFORE:
             item = self._reviews.open(ticket.id, triage, review.reasons,
                                       requested_by=actor, blocking=True)
-            self._audit.record(actor, "triage.review_requested", str(ticket.id),
+            self._audit.record(actor, "ticket.review_requested", str(ticket.id),
                                {"review_id": item.id, "reasons": review.reasons})
             return TriageResult(str(ticket.id), triage.category, triage.priority,
                                 triage.summary, needs_human_review=True,
@@ -213,6 +225,19 @@ saving:
         ...
 ```
 
+The pending items live behind a port:
+
+```python
+# application/ports.py
+class ReviewQueue(Protocol):
+    def open(self, subject: TicketId, triage: Triage, reasons: tuple[str, ...],
+             requested_by: Actor, blocking: bool) -> ReviewItem:
+        """Store a review item with a due time set by policy."""
+    def get(self, review_id: str) -> ReviewItem | None: ...
+    def close(self, review_id: str, decided_by: Actor, decision: Decision,
+              note: str, final: Triage | None = None) -> ReviewOutcome: ...
+```
+
 A separate use case records the decision. It applies the same validation to
 an edited result as to a model proposal, and it enforces who may decide:
 
@@ -223,20 +248,23 @@ class DecideReview:
         item = self._reviews.get(cmd.review_id)
         if item is None or item.closed:
             raise ReviewNotFound(cmd.review_id)
-        if not self._access.may_review(actor, item):    # role and human channel
+        if actor.client_id not in self._review_clients:  # human-facing clients only
             raise NotAuthorized("review", cmd.review_id)
-        if actor.user_id == item.requested_by.user_id:
-            raise NotAuthorized("review", cmd.review_id)  # no self-approval
+        if not self._permissions.has_right(actor, "ticket.review", item.ref):
+            raise NotAuthorized("review", cmd.review_id)
+        if actor.user_id == item.requested_by.user_id:   # no self-approval
+            raise NotAuthorized("review", cmd.review_id)
 
         if cmd.decision is Decision.REJECT:
             outcome = self._reviews.close(item.id, actor, Decision.REJECT, cmd.note)
         else:
-            triage = self._policy.accept(cmd.edited or item.proposal)
+            triage = (self._policy.accept(cmd.edited) if cmd.edited
+                      else item.triage)
             self._tickets.save_triage(item.subject, triage)
             outcome = self._reviews.close(item.id, actor, cmd.decision, cmd.note,
                                           final=triage)
 
-        self._audit.record(actor, "triage.review_decided", item.subject,
+        self._audit.record(actor, "ticket.review_decided", str(item.subject),
                            {"decision": cmd.decision.value,
                             "edited": cmd.edited is not None,
                             "reasons": item.reasons})

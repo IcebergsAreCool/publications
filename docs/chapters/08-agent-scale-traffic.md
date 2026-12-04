@@ -36,7 +36,7 @@ flowchart LR
         IDEM[Idempotency]
         BR[Blast-radius policy:<br/>per-action and aggregate caps]
         BUD[Budgets]
-        APP[Approval:<br/>propose / confirm]
+        APP[Approval of<br/>held proposals]
     end
     subgraph DR[Driven adapters]
         BH[Bulkheads, token buckets,<br/>retry budgets, breakers<br/>per dependency]
@@ -51,11 +51,11 @@ flowchart LR
 | Control | Location | Why there |
 | --- | --- | --- |
 | Rate and concurrency limits per client, actor, and operation | Driving adapter (or gateway in front of it) | Cheapest place to reject; knows the client profile (Chapter 06) |
-| Signalling back-off (`429`, `Retry-After`, tool errors) | Driving adapter | Protocol-specific translation |
+| Signaling back-off (`429`, `Retry-After`, tool errors) | Driving adapter | Protocol-specific translation |
 | Idempotency | Core, with a store behind a port | A use-case guarantee that holds for every channel |
 | Per-action and aggregate limits ("blast radius") | Core policy | These are business rules: how much may change, how fast, by whom |
 | Cost budgets | Core, with a ledger behind a port | Spend is a business decision. The model adapter reports usage |
-| Human approval above thresholds | Core (propose / confirm, Chapter 05) | Must hold whatever the client or channel |
+| Human approval above thresholds | Core (held proposal, approved by another person, Chapter 13) | Must hold whatever the client or channel |
 | Provider limits, bulkheads, retries, dependency breakers | Driven adapters | Each knows its dependency's limits and failure modes |
 | Kill switches | Composition root and feature flags, consulted by adapters and core | Operational, must work without a deploy |
 
@@ -118,7 +118,7 @@ core.
   fast instead of starting 50 model calls.
 - **Reserved capacity for interactive traffic.** Human-facing requests and
   agent or batch requests draw from separate pools. Agents cannot starve the
-  web UI. Prioritise interactive work in shared queues.
+  web UI. Prioritize interactive work in shared queues.
 - **Input limits.** Cap payload sizes, list lengths, and page sizes, so that
   one call cannot carry the work of a thousand.
 
@@ -210,6 +210,8 @@ class Limits:
     window: timedelta              # e.g. 1 hour
     window_max_count: int          # e.g. ≤ 20 refunds
     window_max_amount: Decimal     # e.g. ≤ 1,000 in total
+    velocity_window: timedelta     # e.g. 1 minute
+    velocity_max_count: int        # e.g. ≤ 3 refunds
 
 
 class BlastRadiusPolicy:
@@ -221,8 +223,10 @@ class BlastRadiusPolicy:
         limits = self._limits_for(actor, kind)
         if amount > limits.per_action_max:
             raise NeedsApproval(kind, reason="above per-action limit")
-        reserved = ledger.try_reserve(actor, kind, amount, limits)  # atomic
-        if not reserved:
+        breached = ledger.try_reserve(actor, kind, amount, limits)  # atomic
+        if breached == "velocity":
+            raise NeedsApproval(kind, reason="too many actions in a short time")
+        if breached == "aggregate":
             raise NeedsApproval(kind, reason="aggregate limit for this period")
 ```
 
@@ -230,9 +234,10 @@ class BlastRadiusPolicy:
 # application/ports.py
 class ActionLedger(Protocol):
     def try_reserve(self, actor: Actor, kind: str, amount: Decimal,
-                    limits: Limits) -> bool:
-        """Atomically add the action to the actor's window totals if, and only
-        if, the result stays within the limits."""
+                    limits: Limits) -> Literal["aggregate", "velocity"] | None:
+        """Atomically add the action to the actor's totals for both windows
+        if, and only if, the result stays within all limits. Otherwise reserve
+        nothing and return the limit that would be breached."""
 ```
 
 Notes on this design:
@@ -240,11 +245,15 @@ Notes on this design:
 - The limits are **business rules**, so they live in the domain and are
   configured by people accountable for the risk, not by whoever runs the
   gateway.
-- Limits can depend on the **client kind** from the `Actor`. An agent client
-  may get lower caps than the same user working in the UI.
+- **Velocity catches runaway loops early.** An agent stuck in a loop can
+  issue the hour's 20 refunds in a few seconds. The aggregate limit alone
+  would stop it only after the damage is done; the short velocity window
+  stops it after a handful of actions, at a pace no person works at.
+- Limits can depend on the **client** (`client_id`) in the `Actor`. An agent
+  client may get lower caps than the same user working in the UI.
 - Exceeding a limit leads to **approval, not failure**. `NeedsApproval`
-  feeds the propose/confirm flow, so legitimate work waits for a person
-  rather than being lost.
+  stores the proposal for a person with the authority to approve it
+  (Chapter 13), so legitimate work waits rather than being lost.
 - The ledger reservation must be **atomic** (a conditional database update or
   an atomic counter). A check followed by a separate write is a race at machine
   speed.
@@ -279,6 +288,9 @@ At machine speed nobody is watching in real time. Make approval
 - The agent checks the outcome later, or is notified. It never needs to wait
   in a blocking call.
 
+Chapter 13 covers the rest of the approval design: who may decide, what the
+reviewer sees, and what happens when nobody decides in time.
+
 ## Long-running work: tasks and jobs
 
 Batch use cases and approvals take longer than one request. Run them as
@@ -298,7 +310,7 @@ The [MCP Tasks extension](https://modelcontextprotocol.io/extensions/tasks/overv
 whether a tool call becomes a task, but only for clients that have declared
 support. Its `pollIntervalMs` value is a back-pressure tool in its own right:
 when the system is busy, ask clients to poll less often. Cancellation is
-cooperative, so a cancelled task can still finish. The core must handle a
+cooperative, so a canceled task can still finish. The core must handle a
 cancel that arrives after the work is committed.
 
 Both protocols map onto the same `Job` in the core. The job holds the
@@ -325,13 +337,13 @@ index, and partner APIs. Each driven adapter protects its own dependency:
 - **Usage reporting.** Return token counts and cost data to the core for
   budget settlement.
 
-## Circuit breakers on behaviour, and kill switches
+## Circuit breakers on behavior, and kill switches
 
 Limits catch what you predicted. Breakers and kill switches catch what you
 did not. Use three layers with different jobs:
 
 1. **Limits** (above) keep each action and each window within bounds.
-2. **Automatic behaviour breakers** trip on aggregate anomalies, such as a
+2. **Automatic behavior breakers** trip on aggregate anomalies, such as a
    sudden rise in writes per actor, error rate, spend rate, policy rejections,
    or repeated identical calls. When one trips, it suspends the affected
    scope, keeps the state of in-flight jobs, and alerts an owner.
@@ -353,7 +365,7 @@ The hexagon offers natural granularity for both breakers and switches:
 Model the switches behind an `OperationalControls` port, so that the core can
 ask "is `confirm_refund` enabled for this client?" without knowing which flag
 service answers. Set a starting threshold for each breaker from normal
-behaviour. For example, practitioners suggest starting at several times the
+behavior. For example, practitioners suggest starting at several times the
 median cost of successful runs, then tuning from there. Test every switch
 regularly in game days, and measure time-to-disable.
 
@@ -414,6 +426,6 @@ and a fake model adapter that can be told to slow down, fail, or throttle.
   resource and as MCP tasks.
 - [ ] Driven adapters have provider-aware rate limits, bulkheads, retry
   budgets, and breakers.
-- [ ] Behaviour breakers require a person to resume; kill switches exist per
+- [ ] Behavior breakers require a person to resume; kill switches exist per
   actor, client, use case, channel, and model, and are drilled.
 - [ ] Agent-shaped load tests run before release.

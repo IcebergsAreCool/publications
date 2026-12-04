@@ -149,7 +149,8 @@ operations and MCP tools.
 The rest of the guide uses a running example. A support application lets an
 agent or a human request an AI-assisted triage of a ticket: a category, a
 priority, and a short summary. A human must review low-confidence or
-high-priority results.
+high-priority results; Chapter 13 shows where that review belongs and how to
+build it.
 
 ### Project layout
 
@@ -158,11 +159,13 @@ triage/
 ├── domain/                 # entities, value objects, policies: no I/O
 │   ├── actor.py            # who is acting, independent of protocol
 │   ├── ticket.py
-│   └── triage_policy.py
+│   ├── triage_policy.py
+│   └── review_policy.py    # when a person must decide (Chapter 13)
 ├── application/            # use cases and the ports they own
 │   ├── ports.py            # driven (outbound) ports
 │   ├── errors.py           # domain and application errors
-│   └── triage_ticket.py    # a driving (inbound) port and its implementation
+│   ├── triage_ticket.py    # a driving (inbound) port and its implementation
+│   └── decide_review.py    # a reviewer's decision (Chapter 13)
 ├── adapters/
 │   ├── inbound/
 │   │   ├── rest_api.py     # HTTP → use case
@@ -234,6 +237,7 @@ class TriageResult:
     priority: str
     summary: str
     needs_human_review: bool
+    review_id: str | None = None    # set when a review is pending (Chapter 13)
 
 
 class TriageTicket:
@@ -262,9 +266,13 @@ class TriageTicket:
 
 Every concern from Chapters 10–12 has an obvious home. Authorization happens
 before the model sees anything. The policy validates the proposal against an
-allowlist of categories, enforces length limits, and forces human review for
-low confidence or high priority. The audit event is recorded regardless of
-which channel the request came from.
+allowlist of categories, enforces length limits, and flags low-confidence or
+high-priority results for human review. The audit event is recorded
+regardless of which channel the request came from.
+
+This first version saves a flagged triage and relies on clients to honor the
+flag. Chapter 13 refines it: a result that needs review is held in the core
+until a person has decided.
 
 ### Driven adapters
 
