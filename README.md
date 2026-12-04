@@ -40,7 +40,8 @@ The generated site is written to `site/`.
    for example `docs/my-new-book/`, containing an `index.md`.
 2. In `mkdocs.yml`, add a top-level `nav` entry for the book. List its
    `index.md` first, so that it becomes the book's start page.
-3. Add the book to the table in `docs/index.md` and in this README.
+3. Add a card for the book to the grid in `docs/index.md`, and a row to the
+   table in this README.
 
 Links inside a book should be relative, so the book can be moved or renamed
 without breaking them.
