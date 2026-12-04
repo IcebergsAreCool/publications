@@ -77,6 +77,21 @@ requirements; an unchecked item should have an owner and a clear disposition.
   configuration.
 - [ ] User correction, escalation, and reporting paths are usable.
 
+## Human oversight
+
+- [ ] Each consequential action has a chosen oversight level (in, on, or out
+  of the loop), with the reasons recorded.
+- [ ] Review triggers live in a domain review policy and are enforced before
+  the side effect, in every channel.
+- [ ] Confidence thresholds have been checked against the evaluation set.
+- [ ] Approvals arrive only through a human channel; no actor approves their
+  own request.
+- [ ] Every blocking review has a due time, a safe default outcome, and a
+  backup reviewer.
+- [ ] Reviewers see the input, sources, and reasons, and can edit, reject,
+  or escalate.
+- [ ] Review rate, override rate, agreement, and expiries are monitored.
+
 ## Release and operations
 
 - [ ] Owners for product, data, risk, security, and operations are named.
