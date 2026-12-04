@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Pinned: the package names below are those of Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -27,6 +28,32 @@ jobs:
 
       - name: Install Zensical
         run: pip install -r requirements.txt
+
+      - name: Install PDF tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pandoc texlive-xetex texlive-latex-recommended texlive-latex-extra \
+            texlive-fonts-recommended lmodern fonts-lato fonts-dejavu-core
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install mermaid-cli
+        run: |
+          npm install -g @mermaid-js/mermaid-cli
+          # Chrome's sandbox cannot start on the hosted Ubuntu runners
+          echo '{"args": ["--no-sandbox"]}' > "$RUNNER_TEMP/puppeteer.json"
+          echo "MMDC_PUPPETEER_CONFIG=$RUNNER_TEMP/puppeteer.json" >> "$GITHUB_ENV"
+
+      - name: Build PDFs
+        run: |
+          for book in docs/*/; do
+            [ -f "$book/index.md" ] || continue
+            scripts/build-pdf.sh "$(basename "$book")" --strict
+          done
 
       - name: Build site
         run: zensical build --clean

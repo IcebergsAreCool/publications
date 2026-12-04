@@ -1,5 +1,6 @@
 -- Pandoc Lua filter for the book PDF (LaTeX output only).
 --
+-- * Div.web-only (e.g. the PDF download button) -> removed
 -- * Div.callout (converted MkDocs admonitions) -> tcolorbox "callout"
 -- * Code blocks that pandoc does not highlight -> fvextra Verbatim with
 --   line breaking, so long lines and ASCII trees do not run off the page.
@@ -25,6 +26,10 @@ local CALLOUT_COLORS = {
 }
 
 function Div(el)
+  -- Website-only content, such as the PDF download button
+  if el.classes:includes("web-only") then
+    return {}
+  end
   if not el.classes:includes("callout") then
     return nil
   end

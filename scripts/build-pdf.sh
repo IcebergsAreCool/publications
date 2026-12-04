@@ -4,7 +4,8 @@
 # Usage: scripts/build-pdf.sh [BOOK_FOLDER] [--output FILE] [--keep-markdown]
 #   BOOK_FOLDER is the folder under docs/, e.g. ai-ready-application-guide.
 #   It may be omitted while the site contains only one book.
-#   The PDF is written to pdf/BOOK_FOLDER.pdf unless --output is given.
+#   The PDF is written to docs/BOOK_FOLDER/BOOK_FOLDER.pdf unless --output is
+#   given, so the site publishes it and the book's start page can link to it.
 #
 # Requires pandoc, XeLaTeX (TeX Live with KOMA-Script, fvextra, tcolorbox),
 # and the Lato and DejaVu Sans Mono fonts. Mermaid diagrams are rendered when

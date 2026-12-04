@@ -43,9 +43,18 @@ scripts/build-pdf.sh ai-ready-application-guide
 The script reads the chapter order from the book's `nav` entry in
 `mkdocs.yml`, converts MkDocs-specific Markdown (admonitions, mermaid
 diagrams, links between pages), and runs pandoc with XeLaTeX. The PDF is
-written to `pdf/<book>.pdf`. The book name can be omitted while the site
-contains only one book. Use `--output FILE` for another location, and
-`--keep-markdown` to keep the combined Markdown next to the PDF.
+written into the book's folder as `docs/<book>/<book>.pdf`, so the site
+publishes it and the "Download as PDF" button on the book's start page works.
+The file is generated and ignored by git. The book name can be omitted while
+the site contains only one book. Use `--output FILE` for another location,
+`--keep-markdown` to keep the combined Markdown as `pdf/<book>.md`, and
+`--strict` to fail when a diagram cannot be rendered.
+
+Content that belongs only on the website, such as the download button, goes
+in a `<div class="web-only" markdown>` block; the PDF build leaves it out.
+
+The publishing workflow builds the PDF of every book before it builds the
+site, so the published PDF always matches the published pages.
 
 Requirements: pandoc, a TeX Live installation with XeLaTeX, KOMA-Script,
 fvextra, and tcolorbox, and the Lato and DejaVu Sans Mono fonts. Mermaid
@@ -60,6 +69,8 @@ diagrams are rendered with [mermaid-cli](https://github.com/mermaid-js/mermaid-c
    `index.md` first, so that it becomes the book's start page.
 3. Add a card for the book to the grid in `docs/index.md`, and a row to the
    table in this README.
+4. Optionally, add a download button to the book's `index.md`, as in the
+   AI-Ready Application Guide. The PDF is built and published automatically.
 
 Links inside a book should be relative, so the book can be moved or renamed
 without breaking them.

@@ -8,6 +8,12 @@ This guide provides a practical path from an initial opportunity to a
 production service. It applies to applications using hosted models,
 self-hosted models, retrieval, classifiers, agents, or a mix of techniques.
 
+<div class="web-only" markdown>
+
+[:lucide-file-down: Download as PDF](ai-ready-application-guide.pdf){ .md-button .md-button--primary }
+
+</div>
+
 ## The thesis
 
 **Hexagonal architecture — ports and adapters — is the best architecture for

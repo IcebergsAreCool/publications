@@ -6,9 +6,14 @@ MkDocs-specific Markdown is converted for pandoc first:
 - admonitions (`!!! note "Title"`) become callout boxes,
 - ```mermaid blocks are rendered with mermaid-cli (`mmdc`) when it is
   installed, and otherwise kept as source code with a short note,
-- links between pages of the book become links inside the PDF.
+- links between pages of the book become links inside the PDF,
+- blocks marked `<div class="web-only" markdown>` (such as the download
+  button on the book's start page) are left out.
 
-Usage: build_pdf.py [BOOK_FOLDER] [--output FILE] [--keep-markdown]
+By default the PDF is written into the book's folder, so that the site
+publishes it next to the pages.
+
+Usage: build_pdf.py [BOOK_FOLDER] [--output FILE] [--keep-markdown] [--strict]
 """
 
 from __future__ import annotations
@@ -255,9 +260,12 @@ def preprocess(page: str, pages: set[str], mermaid: Mermaid) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("book", nargs="?", help="book folder under docs/")
-    parser.add_argument("-o", "--output", help="PDF file (default: pdf/BOOK.pdf)")
+    parser.add_argument("-o", "--output",
+                        help="PDF file (default: docs/BOOK/BOOK.pdf, published with the site)")
     parser.add_argument("--keep-markdown", action="store_true",
-                        help="also keep the combined Markdown next to the PDF")
+                        help="also keep the combined Markdown as pdf/BOOK.md")
+    parser.add_argument("--strict", action="store_true",
+                        help="fail if a mermaid diagram cannot be rendered (for CI)")
     args = parser.parse_args()
 
     if not shutil.which("pandoc"):
@@ -279,7 +287,7 @@ def main() -> int:
         return 2
 
     title, pages = books[book]
-    output = Path(args.output) if args.output else ROOT / "pdf" / f"{book}.pdf"
+    output = Path(args.output) if args.output else ROOT / "docs" / book / f"{book}.pdf"
     output = output.resolve()
     workdir = ROOT / "pdf" / ".build" / book
     shutil.rmtree(workdir, ignore_errors=True)
@@ -288,11 +296,18 @@ def main() -> int:
 
     mermaid = Mermaid(workdir)
     if not mermaid.mmdc:
+        if args.strict:
+            print("error: mermaid-cli (mmdc) not found", file=sys.stderr)
+            return 1
         print("note: mermaid-cli (mmdc) not found; diagrams are included as source",
               file=sys.stderr)
 
     page_set = set(pages)
     combined = "\n\n".join(preprocess(p, page_set, mermaid) for p in pages)
+    if args.strict and mermaid.failed:
+        print(f"error: {mermaid.failed} mermaid diagram(s) failed to render",
+              file=sys.stderr)
+        return 1
     source = workdir / f"{book}.md"
     source.write_text(combined, encoding="utf-8")
 
@@ -328,7 +343,10 @@ def main() -> int:
         print(f"error: pandoc failed; combined Markdown is in {source}", file=sys.stderr)
         return result.returncode
     if args.keep_markdown:
-        shutil.copy(source, output.with_suffix(".md"))
+        # Not next to the PDF: in docs/ it would become a page of the site.
+        kept = ROOT / "pdf" / f"{book}.md"
+        shutil.copy(source, kept)
+        print(f"Combined Markdown: {kept}")
     if mermaid.failed:
         print(f"warning: {mermaid.failed} diagram(s) included as source", file=sys.stderr)
     print(f"Done: {output}")
