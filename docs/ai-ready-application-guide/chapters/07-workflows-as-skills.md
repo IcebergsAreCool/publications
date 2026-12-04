@@ -69,14 +69,13 @@ This placement leads to the most important rule of the chapter:
     copy, the worst result is a poorly chosen sequence of permitted
     operations. It can never be a forbidden operation.
 
-In practice that means:
-
-- "Never refund more than €200 without approval" belongs in the core's refund
-  policy. The skill may *mention* it, so the agent plans well, but the core
-  enforces it.
-- "Always draft a reply before closing" is either a business rule (enforce it
-  in the close use case) or a recommendation (state it in the skill). Decide
-  which one it is, and write it down.
+In practice, this means sorting every rule into the right place. "Never
+refund more than €200 without approval" belongs in the core's refund policy.
+The skill may *mention* it, so that the agent plans well, but the core
+enforces it. A rule such as "always draft a reply before closing" is less
+clear-cut: it is either a business rule, enforced in the close use case, or a
+recommendation, stated in the skill. Decide which one it is, and write the
+decision down.
 
 ```text
 triage/adapters/inbound/
@@ -109,43 +108,42 @@ using MCP's existing resources primitive.
     [client support matrix](https://modelcontextprotocol.io/extensions/client-matrix)
     before relying on it, and plan the fallbacks described below.
 
-The key elements:
+A server that offers skills declares both resources and the extension in its
+capabilities:
 
-- **Declaration.** The server declares both resources and the extension in
-  its capabilities:
-
-    ```json
-    {
-      "capabilities": {
-        "resources": {},
-        "extensions": {
-          "io.modelcontextprotocol/skills": { "directoryRead": true }
-        }
-      }
+```json
+{
+  "capabilities": {
+    "resources": {},
+    "extensions": {
+      "io.modelcontextprotocol/skills": { "directoryRead": true }
     }
-    ```
+  }
+}
+```
 
-- **A skill is a directory** containing a `SKILL.md` and optional supporting
-  files. `SKILL.md` starts with YAML frontmatter that has at least `name` and
-  `description`. The directory name must match `name`.
-- **Files are addressed by URI**, conventionally
-  `skill://<skill-path>/<file-path>`, for example
-  `skill://triage-backlog/SKILL.md`, and read with the standard
-  `resources/read`.
-- **Discovery.** `skills/list` returns a manifest for each skill: its
-  `SKILL.md` URI, its frontmatter, and every file with a SHA-256 `digest` and
-  byte `size`. `skills/get` returns the manifest of one skill. With
-  `directoryRead`, clients can also browse a skill's folders with
-  `resources/directory/read`.
-- **Progressive disclosure.** Hosts show the model only names and
-  descriptions at first, and load files when they are needed. The
-  specification forbids fetching files ahead of need, for example on
-  connection or listing.
-- **Approval bound to content.** Hosts verify sizes, digests, and frontmatter
-  against the manifest, and ask the user to approve a skill before
-  activating it. If any file changes, that approval is revoked and the user
-  must approve again.
-- **Limits.** Servers should stay within 512 files and 16 MiB per skill.
+Each skill is a directory that contains a `SKILL.md` and, optionally,
+supporting files. `SKILL.md` starts with YAML frontmatter that has at least a
+`name` and a `description`, and the directory name must match the `name`.
+Every file is addressed by a URI, conventionally
+`skill://<skill-path>/<file-path>` — for example
+`skill://triage-backlog/SKILL.md` — and read with the standard
+`resources/read`. Servers should keep each skill within 512 files and 16 MiB.
+
+Clients discover skills through `skills/list`, which returns a manifest for
+each skill: its `SKILL.md` URI, its frontmatter, and every file with a
+SHA-256 `digest` and its `size` in bytes. `skills/get` returns the manifest of
+a single skill, and with `directoryRead`, clients can also browse a skill's
+folders with `resources/directory/read`.
+
+Hosts use these manifests in two ways. The first is **progressive
+disclosure**: the model initially sees only names and descriptions, and files
+are loaded when they are needed. The specification forbids fetching files
+ahead of need, for example on connection or listing. The second is
+**approval bound to content**. Hosts verify sizes, digests, and frontmatter
+against the manifest and ask the user to approve a skill before activating
+it. If any file changes, that approval is revoked, and the user must approve
+the skill again.
 
 A trimmed `skills/list` result looks like this:
 
@@ -214,26 +212,30 @@ metadata:
 - Do not close tickets or send replies. This workflow only prepares work.
 ```
 
-Guidelines that follow from the hexagon:
+Several guidelines follow from the hexagon. The skill refers to tools by
+their exact names, which turns those names into a contract between the skill
+and the adapter. Add a CI test that parses every skill and fails if it names a
+tool the MCP adapter does not expose.
 
-- **Reference tools by exact name.** Tool names become a contract between the
-  skill and the adapter. Add a CI test that parses every skill and fails if
-  it names a tool the MCP adapter does not expose.
-- **Describe outcomes the core returns.** The skill above branches on
-  `needs_human_review` and on the "temporarily unavailable" error. Those come
-  from the core's result and error taxonomy (Chapter 05), so the skill is
-  only as stable as that taxonomy. Treat both as a public contract.
-- **Generate reference material from the core.** The priority rubric lists
-  the categories and priorities that `TriagePolicy` actually accepts. Generate
-  it at build time from the policy's configuration, rather than writing it by
-  hand, so it cannot drift.
-- **State stop conditions and retry limits.** Agents follow open-ended
-  instructions for a long time. Bound loops, retries, and batch sizes.
-- **Don't ship executable scripts in server-provided skills** unless there is
-  a strong reason to. Agent Skills may contain scripts that run on the *host*,
-  outside your hexagon and its controls. Hosts require separate user
-  approval for that. If a step needs code, make it a tool backed by a use
-  case.
+The skill also branches on outcomes that the core returns: the
+`needs_human_review` flag and the "temporarily unavailable" error. Both come
+from the core's result and error taxonomy (Chapter 05), so the skill is only
+as stable as that taxonomy. Treat the taxonomy as a public contract.
+
+Reference material should come from the core as well. The priority rubric
+lists the categories and priorities that `TriagePolicy` actually accepts.
+Generate it at build time from the policy's configuration instead of writing
+it by hand, and it cannot drift out of date.
+
+Agents follow open-ended instructions for a long time, so every skill should
+state its stop conditions and retry limits and bound its loops and batch
+sizes, as the example does.
+
+Finally, avoid shipping executable scripts in server-provided skills unless
+there is a strong reason to. Agent Skills may contain scripts that run on the
+*host*, outside your hexagon and its controls, and hosts require separate
+user approval to run them. If a step needs code, make it a tool backed by a
+use case instead.
 
 ## Serving skills from the MCP adapter
 
@@ -326,33 +328,37 @@ better as a skill.
 
 ## Evaluating workflow skills
 
-A skill is a prompt that spans many turns, so evaluate it as one (Chapter 11):
+A skill is a prompt that spans many turns, so evaluate it as one
+(Chapter 11). Build a set of scenarios with seeded data: an empty backlog, a
+backlog with review cases, an outage of the model adapter, and a user who
+disputes a priority.
 
-- **Scenario sets** with seeded data: an empty backlog, a backlog with review
-  cases, an outage of the model adapter, a user who disputes a priority.
-- **Trajectory checks** on the tool-call sequence: required calls made,
-  forbidden calls absent, loops bounded, and stop conditions honored. A
-  recorded MCP session against fake driven adapters makes these deterministic
-  and cheap. This is the hexagon paying off again.
-- **Outcome checks**: correct final state in the fake repositories, and a
-  faithful summary to the user.
-- **A/B with and without the skill** on the same scenarios. If the skill does
-  not measurably improve task success or consistency, delete it.
+For each scenario, check two things. **Trajectory checks** examine the
+sequence of tool calls: the required calls were made, forbidden calls are
+absent, loops stayed bounded, and stop conditions were honored. A recorded
+MCP session against fake driven adapters makes these checks deterministic
+and cheap — the hexagon paying off again. **Outcome checks** examine the
+result: the final state in the fake repositories is correct, and the summary
+given to the user is faithful.
+
+Then run the same scenarios once more without the skill. If the skill does
+not measurably improve task success or consistency, delete it.
 
 Version skills in `metadata.version`, evaluate every change before release,
 and remember that published changes trigger re-approval for every user.
 
 ## Operating skills
 
-- **Observe adoption.** Log `skills/list`, `skills/get`, and `resources/read`
-  for skill URIs, tagged with the actor and channel. The server generally
-  cannot see which skill an agent is following, so correlate by session and
-  time rather than assuming.
-- **Ship with the release.** Skills, tool names, and the error taxonomy they
-  depend on change together, so release them together.
-- **Retire deliberately.** Removing or renaming a tool breaks every skill that
-  names it. The CI check above catches your own skills. Document deprecations
-  for users who have copied a skill elsewhere.
+Once skills are live, observe whether they are used. Log `skills/list`,
+`skills/get`, and `resources/read` calls for skill URIs, tagged with the actor
+and channel. The server generally cannot see which skill an agent is
+following, so correlate by session and time rather than assuming.
+
+Skills, the tool names they use, and the error taxonomy they depend on change
+together, so release them together. Retire them deliberately, too: removing
+or renaming a tool breaks every skill that names it. The CI check described
+above catches your own skills, but users may have copied a skill elsewhere,
+so document deprecations for them.
 
 ## Checklist
 

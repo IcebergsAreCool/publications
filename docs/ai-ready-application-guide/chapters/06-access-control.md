@@ -2,16 +2,16 @@
 
 Chapter 05 connected a REST adapter and an MCP adapter to the same use cases.
 This chapter covers who may use those doors. Access control in a hexagonal
-application works in layers, and each layer has a fixed place:
+application works in layers, and each layer has a fixed place.
 
-- **Authentication** — is the credential genuine? — happens in the driving
-  adapters, through one shared identity module.
-- **Layer 1: per-client tool lists.** Identify the *client application* and
-  shape which operations it can see and call.
-- **Layer 2: user identity and rights.** Identify the *user* the client acts
-  for, and determine what that user may do in the application.
-- **Business rules** — limits, approvals, blast radius (Chapter 08) — are
-  enforced in the core on top of both layers.
+It begins with **authentication**: is the credential genuine? That question
+is answered in the driving adapters, through one identity module that both
+share. **Layer 1** then identifies the *client application* — the copilot,
+the partner's agent, the nightly job — and shapes which operations it can see
+and call. **Layer 2** identifies the *user* that client acts for and
+determines what that user may do in the application. On top of both layers,
+the core enforces **business rules** such as limits, approvals, and blast
+radius (Chapter 08).
 
 Every layer applies identically to REST and MCP, because both adapters
 produce the same `Actor` and call the same use cases.
@@ -30,22 +30,25 @@ detail.
 | Who validates it | REST adapter middleware | MCP adapter / HTTP middleware (the server acts as an OAuth resource server) | Launcher configuration |
 | Produces | `Actor(user_id, tenant, scopes, channel="rest")` | `Actor(user_id, tenant, scopes, channel="mcp")` | `Actor(local_user, …, channel="mcp-stdio")` |
 
-Rules that keep this safe:
+Four rules keep this arrangement safe. The first is never to take identity
+from tool arguments or request bodies. A tool parameter called `user_id` is
+an invitation for a model — or an injected prompt — to impersonate someone.
+Identity comes only from the validated credential.
 
-- **Never take identity from tool arguments or request bodies.** A tool
-  parameter called `user_id` is an invitation for a model — or an injected
-  prompt — to impersonate someone.
-- **Act on behalf of the end user, not the agent.** The MCP token should
-  represent the human who authorized the client, so the core applies that
-  person's permissions. Record the client identity separately in the `Actor`
-  for auditing.
-- **Use the same scopes vocabulary** in both channels (for example
-  `tickets:triage`) so a single policy covers both. A channel may grant a
-  *narrower* set — agents often should not have every scope a human has —
-  but never a different meaning.
-- **Do not pass tokens through.** If the core needs to call another service,
-  a driven adapter obtains its own credentials. Forwarding the caller's MCP
-  token to downstream APIs breaks audience restrictions and auditability.
+The second is to act on behalf of the end user, not the agent. The MCP token
+should represent the human who authorized the client, so that the core
+applies that person's permissions. The client's identity is still recorded,
+separately, in the `Actor` for auditing.
+
+The third is to use the same vocabulary of scopes in both channels, for
+example `tickets:triage`, so that a single policy covers both. A channel may
+grant a *narrower* set — agents often should not have every scope a human
+has — but a scope never means something different on another channel.
+
+The fourth is not to pass tokens through. If the core needs to call another
+service, a driven adapter obtains its own credentials. Forwarding the
+caller's MCP token to downstream APIs breaks audience restrictions and makes
+the audit trail unreliable.
 
 ## Layer 1: per-client tool lists — identify the client, shape the door
 
@@ -229,27 +232,28 @@ async def call_tool(name: str, arguments: dict):
     return op.invoke(use_cases, actor, arguments)
 ```
 
-Whichever option you use, follow these rules:
+Whichever option you choose, remember that **`tools/list` is not access
+control**. A client can call a tool that was never listed to it, so
+`tools/call` must enforce the same visibility, and the use case still
+authorizes as always. Hiding tools is least privilege for the model's
+context; enforcement is a separate layer, and it is mandatory. When a client
+calls a hidden tool, answer exactly as you would for a tool that does not
+exist, so that the list of tools it cannot see does not leak.
 
-- **`tools/list` is not access control.** A client can call a tool that was
-  never listed to it. `tools/call` must enforce the same visibility, and the
-  use case still authorizes. Treat hiding as least privilege for model
-  context, and enforcement as a separate, mandatory layer.
-- **Answer hidden tools like nonexistent ones**, so that the list of tools a
-  client cannot see does not leak.
-- **Apply the same profile to skills, prompts, and resources.** A skill
-  (Chapter 07) that names a tool the client cannot see is broken for that
-  client. Filter skills by profile, and add a CI check that every skill in a
-  profile only references operations in that profile.
-- **Keep names stable and meanings identical across profiles.** Per-client
-  *descriptions* are fine, for example shorter wording for a small model.
-  `triage_ticket` must still mean the same thing everywhere.
-- **Signal changes.** If visibility can change during a session, for example
-  after step-up authentication grants a new scope, declare
-  `tools.listChanged` and send `notifications/tools/list_changed`.
-- **Don't let caches mix lists.** Per-client lists must not be served from a
-  shared cache to other clients. Where the protocol revision supports cache
-  hints on list results, mark these results as private.
+The profile governs more than tools. Apply it to skills, prompts, and
+resources as well. A skill (Chapter 07) that names a tool the client cannot
+see is broken for that client, so filter skills by profile and add a CI check
+that every skill in a profile references only operations in that profile.
+
+Profiles may vary the wording, but not the meaning. Per-client
+*descriptions* are fine — a shorter text for a small model, for example — but
+names stay stable, and `triage_ticket` must mean the same thing everywhere.
+If visibility can change during a session, for example after step-up
+authentication grants a new scope, declare `tools.listChanged` and send
+`notifications/tools/list_changed`. Finally, make sure caches never mix
+lists: a per-client list must not be served from a shared cache to another
+client. Where the protocol revision supports cache hints on list results,
+mark these results as private.
 
 ### Achieving the same on REST
 
@@ -309,12 +313,12 @@ prefix is a router built from the catalog for that profile. This suits
 contracts with very different stability promises.
 
 **Dynamic affordances.** The REST equivalent of option B is to tell the
-client, per request, what it can do next. There are two common forms:
-
-- A capabilities endpoint, for example `GET /me/capabilities`, returning the
-  visible operation names. Web UIs use it to show or hide buttons.
-- Hypermedia links in responses, for example in HAL or JSON:API style, that
-  include only the actions this client and user may take on this resource.
+client, per request, what it can do next. This takes two common forms. A
+capabilities endpoint, such as `GET /me/capabilities`, returns the names of
+the visible operations; web UIs use it to decide which buttons to show.
+Hypermedia links in responses, in HAL or JSON:API style, go further: they
+include only the actions this client and user may take on this particular
+resource.
 
 ```json
 {
@@ -344,17 +348,19 @@ the `triage` link. That is the closest REST comes to a per-request tool list.
 
 ### Testing per-client exposure
 
-- **Snapshot tests per profile.** Assert the exact `tools/list` and filtered
-  OpenAPI operations for each profile, so that a change to the profile or
-  catalog shows up in review as a diff.
-- **Hidden means rejected.** For each profile, call every operation that is
-  *not* exposed, through both adapters. Assert an unknown-tool error for MCP
-  and `404` for REST.
-- **Spoofing.** Send a request with a forged `clientInfo` or `User-Agent` and
-  assert that the profile does not change.
-- **Parity per profile.** Run the scenario tables from
-  [Testing both doors](05-rest-and-mcp-adapters.md#testing-both-doors) for each profile, and check that
-  the same client gets the same outcomes through both adapters.
+Start with **snapshot tests per profile**: assert the exact `tools/list` and
+the filtered OpenAPI operations for each profile, so that any change to a
+profile or to the catalog shows up in review as a diff. Then prove that
+**hidden means rejected**. For each profile, call every operation that is
+*not* exposed, through both adapters, and assert an unknown-tool error on MCP
+and a `404` on REST.
+
+Two more tests close the gaps. A **spoofing** test sends a request with a
+forged `clientInfo` or `User-Agent` and asserts that the profile does not
+change. And a **parity** test runs the scenario tables from
+[Testing both doors](05-rest-and-mcp-adapters.md#testing-both-doors) for each
+profile, checking that the same client gets the same outcomes through both
+adapters.
 
 ## Layer 2: identify the user, determine their rights
 
@@ -390,29 +396,35 @@ consented to.
 
 ### Principles that apply to both protocols
 
-- **Use a standard protocol: OAuth 2 / OpenID Connect.** An identity
-  provider (IdP) authenticates the user, including passwords, MFA, passkeys,
-  and single sign-on. Your application never handles user passwords. It only
-  validates tokens. Equivalent secure options, such as SAML federation behind
-  an OIDC broker, end in the same place: a validated token.
-- **The token says *who* and *what was delegated*. The core decides *what is
-  allowed*.** Put stable identity in the token: subject, tenant, and granted
-  scopes. Resolve roles, group memberships, and resource-level rights in the
-  core through a port, so that a role revoked an hour ago does not survive in
-  a token that is still valid.
-- **Validate every token fully.** Check the signature against the issuer's
-  published keys (JWKS), and check the issuer, audience (`aud` must be *this*
-  API or MCP server), expiry, and not-before. For opaque tokens, or when
-  immediate revocation matters, use token introspection (RFC 7662).
-- **Bind tokens to their audience.** A token issued for another API must be
-  rejected, even if it is otherwise valid.
-- **Prefer short-lived access tokens** with refresh tokens held by the client.
-  Revocation then takes effect within minutes.
-- **Consider sender-constrained tokens** for high-value APIs. mTLS-bound
-  tokens (RFC 8705) or DPoP (RFC 9449) make stolen tokens useless to the
-  thief.
-- **Never accept user identity from request bodies or tool arguments.** Only
-  the validated token or session determines the user.
+Use a standard protocol: **OAuth 2 and OpenID Connect**. An identity provider
+(IdP) authenticates the user, with passwords, MFA, passkeys, or single
+sign-on, and your application never handles user passwords at all; it only
+validates tokens. Equivalent secure options, such as SAML federation behind an
+OIDC broker, end in the same place: a validated token.
+
+Be clear about what the token is for. **The token says *who* the user is and
+*what they delegated*; the core decides *what is allowed*.** Put stable
+identity into the token — subject, tenant, and granted scopes — but resolve
+roles, group memberships, and resource-level rights in the core through a
+port. Otherwise a role revoked an hour ago survives in a token that is still
+valid.
+
+**Validate every token fully.** Check the signature against the issuer's
+published keys (JWKS), and check the issuer, the audience, the expiry, and
+the not-before time. The audience check deserves emphasis: `aud` must name
+*this* API or MCP server, and a token issued for another API must be rejected
+even if everything else about it is valid. For opaque tokens, or when
+immediate revocation matters, use token introspection (RFC 7662).
+
+Limit what a stolen token is worth. **Short-lived access tokens**, with
+refresh tokens held by the client, mean that revocation takes effect within
+minutes. For high-value APIs, consider **sender-constrained tokens**:
+mTLS-bound tokens (RFC 8705) or DPoP (RFC 9449) make a stolen token useless to
+the thief.
+
+And as in the rest of this chapter, **never accept user identity from
+request bodies or tool arguments**. Only the validated token or session
+determines who the user is.
 
 ### One identity module, two adapters
 
@@ -499,7 +511,7 @@ still convey *which* user it acts for through a mechanism you can verify,
 such as token exchange or signed assertions, never through a plain
 `X-User-Id` header.
 
-Wiring in FastAPI:
+In FastAPI, the REST adapter wires the shared validator in as a dependency:
 
 ```python
 # adapters/inbound/rest_auth.py
@@ -516,19 +528,14 @@ def authenticate(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -
     return to_actor(identity, channel="rest")
 ```
 
-Map outcomes consistently:
+Map the outcomes consistently, so that clients can tell the cases apart:
 
-- No or invalid token → `401` with `WWW-Authenticate`.
-- Valid token, but a required scope was not delegated → `403` with
-  `WWW-Authenticate: Bearer error="insufficient_scope", scope="tickets:triage"`.
-  The client can then ask the user to grant more.
-- Valid token and scope, but the *user* lacks the right → `403` (or `404` if
-  the resource's existence must not be revealed), from the core's
-  `NotAuthorized`.
-- Sensitive operation needing fresh or stronger authentication → `401` with
-  a step-up challenge per the OAuth step-up authentication challenge
-  protocol (RFC 9470), for example requiring MFA (`acr_values`) or a recent
-  login (`max_age`).
+| Situation | Response |
+| --- | --- |
+| No token, or an invalid one | `401` with `WWW-Authenticate` |
+| Valid token, but a required scope was not delegated | `403` with `WWW-Authenticate: Bearer error="insufficient_scope", scope="tickets:triage"`, so the client can ask the user to grant more |
+| Valid token and scope, but the *user* lacks the right | `403` from the core's `NotAuthorized`, or `404` if the resource's existence must not be revealed |
+| Sensitive operation that needs fresh or stronger authentication | `401` with a step-up challenge (RFC 9470), for example requiring MFA (`acr_values`) or a recent login (`max_age`) |
 
 ### On MCP
 
@@ -610,33 +617,38 @@ mcp = FastMCP(
 there on, every tool passes the same `Actor` into the same use cases as REST,
 and the same `PermissionDirectory` decides.
 
-MCP-specific rules:
+A few points are specific to MCP. First, there are **two different kinds of
+denial**. Token problems — a missing or invalid token, the wrong audience, an
+insufficient scope — are answered at the HTTP layer with `401` or `403` and
+`WWW-Authenticate`, before any MCP message is processed. A *user* who lacks
+the right to act on a specific ticket is a different matter: that is a domain
+outcome, returned as a tool result with `isError: true` (see the error table
+in Chapter 05).
 
-- **Two different denials.** Token problems (missing, invalid, wrong
-  audience, insufficient scope) are answered at the HTTP layer with
-  `401`/`403` and `WWW-Authenticate`, before any MCP message is processed. A
-  *user* lacking a right for a specific ticket is a domain outcome: a tool
-  result with `isError: true` (see the error table in Chapter 05).
-- **No token passthrough.** The MCP specification forbids forwarding the
-  client's token to other services. If a driven adapter must call a downstream
-  API *as the user*, use OAuth token exchange (RFC 8693) to get a new token
-  with the correct audience, or use the adapter's own service credentials
-  plus an explicit on-behalf-of field the downstream service trusts.
-- **Users, not agents, hold the rights.** An agent has no rights of its own
-  beyond what layer 1 and the delegated scopes allow for the user it acts
-  for. For agents that run without a user, such as scheduled jobs, use a
-  service actor with an explicit, minimal set of rights and its own audit
-  identity.
-- **Enterprise single sign-on.** In organizations, connect the authorization
-  server to the corporate IdP so that MCP logins use the same accounts, MFA,
-  and offboarding as everything else. Newer MCP authorization extensions
-  aim to let the enterprise IdP approve which MCP clients may connect for its
-  users. Check the specification and your IdP for current support.
-- **Local stdio servers** are outside the HTTP authorization flow. The server
-  runs as the local OS user. If it must act against a remote API for that
-  user, obtain a user token once, for example with the device authorization
-  grant, store it in the operating system's credential store rather than in a
-  plain configuration file, and refresh it like any OAuth client would.
+Second, the MCP specification forbids **token passthrough**. If a driven
+adapter must call a downstream API *as the user*, it uses OAuth token
+exchange (RFC 8693) to obtain a new token with the correct audience, or it
+uses its own service credentials together with an explicit on-behalf-of field
+that the downstream service trusts.
+
+Third, **users hold the rights, not agents**. An agent has no rights of its
+own beyond what layer 1 and the delegated scopes allow for the user it acts
+for. Agents that run without a user, such as scheduled jobs, act as a
+service actor with an explicit, minimal set of rights and its own audit
+identity.
+
+In organizations, connect the authorization server to the corporate IdP, so
+that MCP logins use the same accounts, MFA, and offboarding as everything
+else. Newer MCP authorization extensions aim to let the enterprise IdP decide
+which MCP clients may connect on behalf of its users; check the specification
+and your IdP for current support.
+
+Finally, local stdio servers sit outside the HTTP authorization flow
+altogether. The server runs as the local operating-system user. If it must
+act against a remote API for that user, it obtains a user token once — for
+example with the device authorization grant — stores it in the operating
+system's credential store rather than in a plain configuration file, and
+refreshes it like any other OAuth client.
 
 ### Summary: user identity on both doors
 
@@ -654,19 +666,20 @@ MCP-specific rules:
 
 ### Testing layer 2
 
-- **Token tests** against both adapters: missing, expired, wrong issuer,
-  wrong audience (a valid token for another API), bad signature, and
-  insufficient scope. All of them must be rejected at the transport layer.
-- **Rights tests** in the core with an in-memory `PermissionDirectory`:
-  same client, same scopes, users with different roles and tenants, so that
-  layer 2b is proven independently of the protocol.
-- **Intersection tests**: a powerful user in a narrow client, and a narrow
-  user in a powerful client. Assert that both the tool list and the calls
-  reflect the intersection.
-- **Revocation**: remove a user's role and assert that the next call is
-  denied, even though the token is still valid.
-- **Impersonation attempts**: tool arguments and request bodies carrying
-  another user's ID change nothing.
+**Token tests** run against both adapters and cover every way a token can be
+wrong: missing, expired, from the wrong issuer, for the wrong audience (a
+valid token for another API), with a bad signature, or with an insufficient
+scope. All of them must be rejected at the transport layer. **Rights tests**
+run in the core with an in-memory `PermissionDirectory`. They keep the client
+and scopes fixed and vary the users' roles and tenants, which proves layer 2b
+independently of any protocol.
+
+**Intersection tests** combine the layers: a powerful user in a narrow
+client, and a narrow user in a powerful client. Both the tool list and the
+calls must reflect the intersection. A **revocation** test removes a user's
+role and asserts that the very next call is denied, even though the token is
+still valid. And **impersonation** tests confirm that tool arguments and
+request bodies carrying another user's ID change nothing.
 
 ## Checklist
 

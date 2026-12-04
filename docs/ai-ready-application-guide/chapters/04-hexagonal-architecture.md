@@ -9,19 +9,25 @@ is independent of models, protocols, and infrastructure.
 ## The shape of a hexagonal application
 
 Hexagonal architecture, introduced by Alistair Cockburn, divides an
-application into three parts:
+application into three parts.
 
-- **The core** holds the domain model and the *use cases*: what the
-  application does, expressed in the language of the business. It has no
-  knowledge of HTTP, MCP, databases, queues, or model providers.
-- **Ports** are interfaces that the core owns. *Driving ports* (inbound) are the
-  use cases that the outside world may invoke. *Driven ports* (outbound) are the
-  capabilities the core needs from the outside world, such as "load a ticket",
-  "propose a classification", or "record an audit event".
-- **Adapters** connect a port to a specific technology. A REST controller, an
-  MCP server, a command-line tool, and a test harness are *driving adapters*.
-  A PostgreSQL repository, a hosted-model client, a local-model client, and an
-  in-memory fake are *driven adapters*.
+At the center is **the core**. It holds the domain model and the *use
+cases*: what the application does, expressed in the language of the
+business. The core knows nothing about HTTP, MCP, databases, queues, or model
+providers.
+
+The core talks to the outside world only through **ports**, which are
+interfaces that the core itself owns. They come in two kinds. *Driving
+ports* (inbound) are the use cases that the outside world may invoke.
+*Driven ports* (outbound) are the capabilities the core needs from the outside
+world, such as "load a ticket", "propose a classification", or "record an
+audit event".
+
+**Adapters** connect a port to a specific technology. On the driving side, a
+REST controller, an MCP server, a command-line tool, and a test harness are
+all adapters that call into the core. On the driven side, a PostgreSQL
+repository, a hosted-model client, a local-model client, and an in-memory
+fake are all adapters that the core calls out to.
 
 ```mermaid
 flowchart LR
@@ -98,30 +104,35 @@ checks who they are and what they may do.
 
 ### Compared with the alternatives
 
-- **Layered (n-tier) architecture** places the database at the bottom and lets
-  the domain depend on it. Over time, the domain absorbs persistence and
-  framework concerns, and the presentation layer accumulates business rules.
-  The hexagon inverts the persistence dependency and gives every entry point
-  equal standing.
-- **Framework-centric architecture** (controllers calling the ORM and the model
-  SDK directly) is fast to start and expensive to change. Adding an MCP server
-  next to the controllers duplicates logic, or worse, makes the MCP server call
-  the application's own REST API.
-- **Agent-centric architecture** puts a model loop at the center and lets it
-  call tools that talk directly to infrastructure. This hands control flow to
-  the least predictable component. In a hexagonal application, an agent is an
-  *external actor* that drives the application through a port, exactly like a
-  human using a browser.
-- **Entity-Control-Boundary (ECB/BCE)** shares the hexagon's focus on use
-  cases. However, it names responsibilities without fixing the direction of
-  dependencies, uses one "boundary" label for both incoming requests and
-  outgoing calls, and has no clear place for the model. Chapter 16 compares
-  the two in depth.
-- **Clean architecture and onion architecture** share the hexagon's dependency
-  rule and are compatible with everything in this guide. We use the hexagonal
-  vocabulary because its explicit distinction between driving and driven
-  sides maps directly onto "who calls the application" and "what the
-  application calls", including models.
+The most common alternative is a **layered (n-tier) architecture**. It
+places the database at the bottom and lets the domain depend on it. Over
+time, the domain absorbs persistence and framework concerns, while the
+presentation layer accumulates business rules. The hexagon inverts the
+dependency on persistence and gives every entry point equal standing.
+
+Many applications drift into a **framework-centric architecture**, in which
+controllers call the ORM and the model SDK directly. It is fast to start and
+expensive to change. Adding an MCP server next to the controllers then either
+duplicates logic or, worse, makes the MCP server call the application's own
+REST API.
+
+AI has added a third option, the **agent-centric architecture**. It puts a
+model loop at the center and lets it call tools that talk directly to
+infrastructure. That hands control flow to the least predictable component
+in the system. In a hexagonal application, by contrast, an agent is an
+*external actor* that drives the application through a port, exactly like a
+human using a browser.
+
+Two older styles are closer relatives. **Entity-Control-Boundary**
+(ECB, also BCE) shares the hexagon's focus on use cases. However, it names
+responsibilities without fixing the direction of dependencies, it uses one
+"boundary" label for both incoming requests and outgoing calls, and it has no
+clear place for the model. Chapter 16 compares the two in depth. **Clean
+architecture** and **onion architecture** share the hexagon's dependency
+rule and are compatible with everything in this guide. This guide uses the
+hexagonal vocabulary because its explicit distinction between the driving and
+the driven side maps directly onto "who calls the application" and "what the
+application calls" — and models belong to the second group.
 
 ### When it feels like overkill
 
@@ -332,12 +343,11 @@ foundation for the next chapter.
 ## Keep trusted controls in the core
 
 The model may propose an action, but only the core decides whether it happens.
-Responsibilities split cleanly across the hexagon:
-
-- Driving adapters *authenticate* (they know the protocol's credentials) and
-  translate the result into a protocol-neutral `Actor`.
-- The core *authorizes*: use cases decide what that actor may do.
-- Driven adapters *never* make policy decisions; they perform I/O.
+Responsibilities split cleanly across the hexagon. Driving adapters
+*authenticate*, because they know the protocol's credentials, and translate
+the result into a protocol-neutral `Actor`. The core *authorizes*: its use
+cases decide what that actor may do. Driven adapters *never* make policy
+decisions; they only perform I/O.
 
 Use typed commands and results at the port boundary. Validate generated
 content in the core before it reaches downstream ports. Put timeouts, input and

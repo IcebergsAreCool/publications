@@ -60,37 +60,36 @@ loop).
 
 ### When to put a person in the loop
 
-Add a review gate before an action when one or more of these is true:
+The clearest case for a review gate is an effect that is **irreversible or
+costly to undo**: money moves, a message reaches a customer, data is deleted,
+or access is granted. A second case is a decision that **significantly
+affects a person**, such as eligibility, employment, credit, health, legal
+standing, or access to services. Such decisions can also carry legal
+requirements, for example the GDPR's rules on decisions based solely on
+automated processing (Article 22) and the EU AI Act's human oversight
+requirements for high-risk systems (Article 14). Confirm what applies with
+qualified reviewers (Chapter 12).
 
-- **The effect is irreversible or costly to undo.** Money moves, a message
-  reaches a customer, data is deleted, or access is granted.
-- **The decision significantly affects a person.** Eligibility, employment,
-  credit, health, legal standing, or access to services. These cases can
-  also carry legal requirements, such as the GDPR's rules on decisions based
-  solely on automated processing (Article 22) and the EU AI Act's human
-  oversight requirements for high-risk systems (Article 14). Confirm what
-  applies with qualified reviewers (Chapter 12).
-- **The result is uncertain.** Confidence is low, validation had to repair
-  the output, retrieval found no supporting source, or the input falls
-  outside what the evaluation covered, such as a new language, product, or
-  category.
-- **A limit is exceeded.** Per-action, aggregate, or velocity limits route to
-  approval rather than failure (Chapter 08).
-- **An agent initiated a consequential action.** The core can require human
-  confirmation for agent clients that it does not require for a person
-  working in the UI (Chapter 06).
+A person also belongs in the loop when the **result is uncertain**. That is
+the case when confidence is low, when validation had to repair the output,
+when retrieval found no supporting source, or when the input falls outside
+what the evaluation covered, such as a new language, product, or category.
+Be careful with confidence, though: model confidence scores are often poorly
+calibrated. Before you use one as a threshold, check it against your
+evaluation set (Chapter 11) by asking how many of the results above the
+threshold were actually correct.
 
-Model confidence scores are often poorly calibrated. Before you use one as a
-threshold, check it against your evaluation set (Chapter 11): among results
-above the threshold, how many were actually correct?
+Two further triggers come from the rest of the application. When a
+per-action, aggregate, or velocity **limit is exceeded**, the request routes
+to approval rather than failing (Chapter 08). And when **an agent initiated a
+consequential action**, the core can require human confirmation that it
+would not require from a person working in the UI (Chapter 06).
 
-Do **not** add a person when:
-
-- A deterministic check would catch the same error. Use the check.
-- The reviewer cannot judge better than the model, for lack of context,
-  expertise, or time.
-- The volume would turn review into rubber-stamping. A gate that approves
-  everything adds latency and false assurance.
+Just as important is knowing when *not* to add a person. If a deterministic
+check would catch the same error, use the check. If the reviewer cannot judge
+better than the model — for lack of context, expertise, or time — the review
+adds nothing. And if the volume would turn review into rubber-stamping, the
+gate adds latency and false assurance while approving everything.
 
 If most results need review, the AI is not yet saving work. Revisit the
 use case and its stop condition (Chapter 02).
@@ -123,15 +122,13 @@ flowchart LR
     X --> A
 ```
 
-Each part has a fixed home in the hexagon:
-
-- **The rule** that decides whether review is needed is domain logic: a
-  `ReviewPolicy`, configured by the people accountable for the risk.
-- **The waiting state** belongs to the application: a `ReviewQueue` port
-  stores pending items, so approval does not depend on anyone watching in
-  real time (Chapter 08).
-- **The presentation** is the adapters' job: an inbox in the web UI, a
-  status resource in REST, or a flag and a status in an MCP tool result.
+Each part of this flow has a fixed home in the hexagon. The **rule** that
+decides whether review is needed is domain logic: a `ReviewPolicy`,
+configured by the people accountable for the risk. The **waiting state**
+belongs to the application: a `ReviewQueue` port stores pending items, so
+that approval does not depend on anyone watching in real time (Chapter 08).
+The **presentation** is the adapters' job — an inbox in the web UI, a status
+resource in REST, or a flag and a status in an MCP tool result.
 
 The gate does **not** belong only in the prompt ("ask the user before…"), in
 a skill, in MCP tool annotations, or in a confirmation dialog in your own UI.
@@ -141,17 +138,15 @@ The decision itself must arrive through a **human channel**: the UI, or REST
 with an authenticated person as the actor. An agent can propose, but it
 cannot approve its own proposal.
 
-Keep two kinds of human decision apart:
-
-- **Confirmation** comes from the person who made the request: "yes, do
-  this". The propose/confirm flow in Chapter 05 checks that the confirming
-  user is the requesting user. A host's confirmation prompt or an MCP
-  elicitation also reaches this person, so it can add a low-stakes "are you
-  sure?" on top of the core's check.
-- **Approval** comes from a *different* person with the authority to decide,
-  such as a reviewer or a supervisor. Limits that route to `NeedsApproval`
-  (Chapter 08) and the review gate in this chapter are approvals. The
-  requester must not approve their own request.
+Keep two kinds of human decision apart. A **confirmation** comes from the
+person who made the request: "yes, do this". The propose/confirm flow in
+Chapter 05 checks that the confirming user is the requesting user. A host's
+confirmation prompt or an MCP elicitation also reaches this person, so it can
+add a low-stakes "are you sure?" on top of the core's check. An
+**approval**, by contrast, comes from a *different* person with the
+authority to decide, such as a reviewer or a supervisor. Limits that route to
+`NeedsApproval` (Chapter 08) and the review gate in this chapter are
+approvals, and the requester must never approve their own request.
 
 ### How to build the gate
 
@@ -302,21 +297,23 @@ different answer, and check the status later.
 
 ### Make the reviewer's job possible
 
-A gate is only as good as the decision made at it:
+A gate is only as good as the decision made at it, and reviewers can only
+decide well with the right context. Show them the input, the sources the
+model used, the proposed result, and the reasons for review, and show a diff
+when the result changes existing data. Give them real choices, too: approve,
+edit, reject, and escalate are all needed. A gate that only offers "approve"
+will be used that way.
 
-- **Give context.** Show the input, the sources the model used, the proposed
-  result, and the reasons for review. Show a diff when the result changes
-  existing data.
-- **Let reviewers change the result.** Approve, edit, reject, and escalate
-  are all needed. A gate that only offers "approve" will be used that way.
-- **Watch for automation bias.** People tend to accept a suggestion that is
-  already in front of them. For a sample of items, ask reviewers for their
-  own answer before showing the model's, and compare the two.
-- **Limit the workload.** Set a volume per reviewer that allows real
-  judgment. When the time spent per item drops close to zero, the review has
-  become a rubber stamp.
-- **Define authority.** Write down who may decide which kinds of item, what
-  response time is expected, and who is the backup.
+Reviewers are human, and two human tendencies need active countermeasures.
+The first is **automation bias**: people tend to accept a suggestion that is
+already in front of them. For a sample of items, ask reviewers for their own
+answer before showing the model's, and compare the two. The second is
+**fatigue**. Set a volume per reviewer that leaves room for real judgment;
+when the time spent per item drops close to zero, the review has become a
+rubber stamp.
+
+Finally, define authority. Write down who may decide which kinds of item,
+what response time is expected, and who is the backup.
 
 ### Learn from the decisions
 
