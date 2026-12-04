@@ -10,14 +10,12 @@ applications with several entry points, the hexagon is the better choice.
 
 Ivar Jacobson introduced ECB in *Object-Oriented Software Engineering* (1992)
 as part of use-case-driven development. It sorts the objects that realize a
-use case into three stereotypes:
-
-- **Boundary** objects mediate between the system and its *actors*: user
-  interfaces, API endpoints, and interfaces to external systems.
-- **Control** objects hold the logic of a use case: sequencing, coordination,
-  and the rules that do not belong to a single entity.
-- **Entity** objects hold long-lived information and the behavior closely
-  tied to it.
+use case into three stereotypes. **Boundary** objects mediate between the
+system and its *actors*: user interfaces, API endpoints, and interfaces to
+external systems. **Control** objects hold the logic of a use case — its
+sequencing, its coordination, and the rules that do not belong to any single
+entity. **Entity** objects hold long-lived information and the behavior
+closely tied to it.
 
 Robustness analysis, popularized by the ICONIX process, adds interaction
 rules. Actors talk only to boundaries. Boundaries talk to controls. Controls
@@ -79,13 +77,11 @@ reinvented ports.
 
 ECB uses the single stereotype *boundary* for both a REST endpoint that a
 user calls and a client that calls a model provider. For an AI-ready
-application these two are opposites:
-
-- A **driving** boundary receives requests. It must authenticate the caller
-  and translate the request into a command (Chapter 05).
-- A **driven** boundary returns data that the application asked for. When
-  it is a model, that data is *untrusted output* that must be validated
-  before use (Chapters 04 and 12).
+application these two are opposites. A **driving** boundary receives
+requests; it must authenticate the caller and translate the request into a
+command (Chapter 05). A **driven** boundary returns data that the
+application asked for, and when it is a model, that data is *untrusted
+output* that must be validated before use (Chapters 04 and 12).
 
 The hexagon's split into driving and driven sides makes the trust direction
 visible in the structure. ECB hides the difference behind one label, so
@@ -118,16 +114,14 @@ evaluations (Chapter 11).
 
 ### 5. New entry points multiply, rather than plug in
 
-Add an MCP server to an ECB application and you typically get one of three
-outcomes:
-
-1. A new set of boundary objects that duplicate the parameter handling,
-   error mapping, and sometimes the checks of the existing REST boundary.
-2. A REST boundary that also became the transaction and security façade (a
-   common BCE pattern). The MCP boundary must then go *through* it, by
-   calling the REST API or by reusing a class full of HTTP concerns.
-3. Logic pushed into the boundary "just for MCP", so the two channels
-   diverge.
+Add an MCP server to an ECB application, and one of three things typically
+happens. In the first, a new set of boundary objects appears that duplicates
+the parameter handling, the error mapping, and sometimes the checks of the
+existing REST boundary. In the second, the REST boundary has already become
+the transaction and security façade, a common BCE pattern, so the MCP
+boundary must go *through* it — either by calling the REST API or by reusing
+a class full of HTTP concerns. In the third, logic is pushed into the
+boundary "just for MCP", and the two channels begin to diverge.
 
 In the hexagon, the input port exists independently of any protocol. REST and
 MCP are peers that each translate into the same command (Chapter 05).
@@ -202,14 +196,12 @@ adapter in Chapter 05 required no change to it.
 ECB remains useful as a **thinking tool**. Robustness analysis is a quick way
 to check that use-case text is complete: every actor needs a boundary, every
 step needs a control, and every noun that persists needs an entity. Use it in
-analysis workshops, then map the result onto the hexagon:
-
-- Each **control** becomes a use case behind an input port.
-- Each **actor-facing boundary** becomes a driving adapter.
-- Each **system-facing boundary** becomes an output port in the core, plus a
-  driven adapter.
-- Each **entity** becomes a persistence-ignorant domain object with a
-  repository port.
+analysis workshops, then map the result onto the hexagon. Each **control**
+becomes a use case behind an input port. Each **actor-facing boundary**
+becomes a driving adapter, while each **system-facing boundary** becomes an
+output port in the core plus a driven adapter that implements it. Each
+**entity** becomes a persistence-ignorant domain object with a repository
+port.
 
 For a very small application with a single entry point and no AI dependency,
 a well-disciplined BCE structure can be adequate. The guide's argument is

@@ -11,25 +11,29 @@ systems infer outputs from learned patterns or probabilistic generation. The
 same input may produce different results, and plausible output can still be
 incorrect. This affects product design, testing, security, and support.
 
-Plan for:
+The first consequence is **uncertainty**. Outputs can be incomplete,
+inconsistent, or simply wrong, and the application has to be designed with
+that in mind rather than hoping it will not happen. The second is
+**changing dependencies**: a model's behavior and a provider's service can
+change underneath you, sometimes without notice. The third is that quality
+depends on **context and data** — on the information available to the model
+at the moment it answers.
 
-- **Uncertainty:** outputs can be incomplete, inconsistent, or wrong.
-- **Changing dependencies:** model behavior and provider services can change.
-- **Context and data:** output quality depends on the information available at
-  inference time.
-- **New failure modes:** harmful or irrelevant output, prompt injection, data
-  exposure, and unexpected cost or latency.
-- **Machine-speed traffic:** an AI agent acting for a user makes far more
-  calls, in a much shorter time, than the same user clicking through an
-  interface. A single request such as "clear the backlog" can fan out into
-  dozens or hundreds of reads and writes within seconds, retried and
-  repeated without hesitation. Mistakes spread just as fast. Capacity,
-  rate limits, quotas, idempotency, and cost controls must assume agent
-  volumes, not human ones. Consequential actions need checks that do not
-  rely on someone noticing in time. Chapter 08 shows where each of these
-  controls belongs in the architecture.
-- **Continuous assurance:** model evaluation and monitoring complement, but do
-  not replace, ordinary software testing.
+AI also brings **new failure modes**: harmful or irrelevant output, prompt
+injection, data exposure, and unexpected cost or latency. One of them
+deserves special mention, because it shapes much of this guide:
+**machine-speed traffic**. An AI agent acting for a user makes far more
+calls, in a much shorter time, than the same user clicking through an
+interface. A single request such as "clear the backlog" can fan out into
+dozens or hundreds of reads and writes within seconds, retried and repeated
+without hesitation, and mistakes spread just as fast. Capacity, rate limits,
+quotas, idempotency, and cost controls must therefore assume agent volumes,
+not human ones, and consequential actions need checks that do not rely on
+someone noticing in time. Chapter 08 shows where each of these controls
+belongs in the architecture.
+
+Finally, AI requires **continuous assurance**. Model evaluation and
+monitoring complement ordinary software testing, but they do not replace it.
 
 ## Decide whether AI belongs
 

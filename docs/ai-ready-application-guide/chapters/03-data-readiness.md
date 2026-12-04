@@ -22,13 +22,12 @@ accessible to the users who need it. Identify missing records, duplicated
 content, conflicting versions, stale permissions, and language or format
 coverage gaps.
 
-For retrieval-based features, verify that:
-
-- content is indexed from an authoritative source;
-- changes and deletions propagate promptly;
-- access controls are enforced for each request;
-- retrieved passages can be traced to their source; and
-- the index and source data have an owner and refresh schedule.
+Retrieval-based features need extra care, because the index is a copy of
+the data that can quietly fall behind the original. Index content only from
+an authoritative source, and make sure changes and deletions reach the index
+promptly. Enforce access controls on every request, not just at indexing
+time, and make every retrieved passage traceable to its source. Above all,
+give the index and its source data an owner and a refresh schedule.
 
 ## Minimize and protect
 

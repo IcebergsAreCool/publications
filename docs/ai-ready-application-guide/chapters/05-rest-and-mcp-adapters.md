@@ -255,16 +255,17 @@ specific, actionable, and free of internal details.
 It is tempting to generate both the OpenAPI document and the MCP tool schema
 from one model. Share the **command and result types** in the core, but give
 each adapter its own **contract types**, as in the examples above
-(`TriageResponse` and `TriageOutput`). The audiences differ:
+(`TriageResponse` and `TriageOutput`), because the two contracts have
+different readers.
 
-- REST contracts are read by developers and code generators. They favor
-  stability, versioning, and resource-oriented naming.
-- MCP tool contracts are read by a *model at runtime*. The tool name,
-  description, parameter descriptions, and enum values directly affect whether
-  the model calls the right tool with the right arguments. They favor
-  task-oriented naming and explanatory descriptions, and they are part of the
-  prompt surface: version and evaluate them as Chapter 10 describes for
-  prompts.
+REST contracts are read by developers and code generators. They favor
+stability, versioning, and resource-oriented naming. MCP tool contracts, on
+the other hand, are read by a *model at runtime*. The tool name, the
+description, the parameter descriptions, and the enum values directly affect
+whether the model calls the right tool with the right arguments. These
+contracts favor task-oriented naming and explanatory descriptions. They are
+part of the prompt surface, so version and evaluate them as Chapter 10
+describes for prompts.
 
 Keep the adapter types thin mappings of the core types so they cannot drift
 semantically, and add a test that fails if a core result gains a field neither
@@ -344,18 +345,20 @@ core.
 This section covers the tests specific to having two doors. Chapter 09
 builds the complete test strategy around them.
 
-The hexagon gives a clean test pyramid:
+The hexagon gives a clean test pyramid. At the base, **use case tests** run
+the core with in-memory fakes for every driven port, including a fake model
+that returns scripted proposals. They cover business rules, authorization, and
+validation once, for all channels.
 
-1. **Use case tests** run the core with in-memory fakes for every driven
-   port, including a fake model that returns scripted proposals. These cover
-   business rules, authorization, and validation once for all channels.
-2. **Adapter tests** check translation only: a REST test asserts that
-   `TicketNotFound` becomes `404`; an MCP test asserts that it becomes
-   `isError: true` with a helpful message. Use the framework's test client and
-   the MCP SDK's in-memory client session.
-3. **Channel parity tests** run the same scenario table through both adapters
-   and assert equivalent outcomes. If a rule is accidentally implemented in
-   one adapter, these tests fail.
+Above them, **adapter tests** check translation only. A REST test asserts
+that `TicketNotFound` becomes a `404`; an MCP test asserts that it becomes
+`isError: true` with a helpful message. Use the framework's test client and
+the MCP SDK's in-memory client session for these.
+
+What is specific to having two doors is the **channel parity test**. It runs
+the same scenario table through both adapters and asserts equivalent
+outcomes, so if a rule is accidentally implemented in only one adapter, the
+test fails:
 
 ```python
 SCENARIOS = [
@@ -370,26 +373,34 @@ def test_rest_and_mcp_agree(ticket, actor, expected, rest_client, mcp_client):
     assert outcome_of(mcp_client.call_tool("triage_ticket", ticket, as_=actor)) == expected
 ```
 
-4. **Tool-use evaluation** checks that real models select the right tool and
-   arguments from the descriptions you wrote. This belongs with the
-   evaluation practices in Chapter 11, because tool descriptions are prompts.
+At the top of the pyramid sits **tool-use evaluation**, which checks that real
+models select the right tool and arguments from the descriptions you wrote.
+It belongs with the evaluation practices in Chapter 11, because tool
+descriptions are prompts.
 
 ## Anti-patterns
 
-- **MCP server that calls your own REST API.** It works, but it is an adapter
-  driving another adapter: double authentication, double serialization, lost
-  domain errors (everything becomes an HTTP status to re-interpret), and a
-  token-forwarding temptation. Call the use case directly. A REST-wrapping MCP
-  bridge is acceptable only for a third-party API whose core you do not own.
-- **Business rules in tool descriptions.** "Never triage tickets from VIP
-  customers" in a docstring is a suggestion to a model, not a control. Put the
-  rule in the core.
-- **A separate "AI service" with its own copy of the logic.** If the agent
-  channel has its own implementation of triage, the two will diverge and
-  only one will be evaluated.
-- **Identity in arguments.** Covered in Chapter 06; it bears repeating.
-- **One giant `execute` tool** that accepts free-form instructions. It hides
-  intent from authorization, auditing, and evaluation. One use case, one tool.
+A few designs look attractive and cause trouble later.
+
+**An MCP server that calls your own REST API** works, but it is an adapter
+driving another adapter. It brings double authentication, double
+serialization, lost domain errors (everything becomes an HTTP status that has
+to be re-interpreted), and a constant temptation to forward tokens. Call the
+use case directly. A REST-wrapping MCP bridge is acceptable only for a
+third-party API whose core you do not own.
+
+**Business rules in tool descriptions** are not rules. "Never triage tickets
+from VIP customers" in a docstring is a suggestion to a model, not a control;
+put the rule in the core. In the same way, **a separate "AI service" with
+its own copy of the logic** is a trap. If the agent channel has its own
+implementation of triage, the two will diverge, and only one of them will be
+evaluated.
+
+**Identity in arguments** is covered in Chapter 06, but it bears repeating:
+never let a tool parameter say who the user is. Finally, avoid **one giant
+`execute` tool** that accepts free-form instructions. It hides intent from
+authorization, auditing, and evaluation. The rule is simple: one use case,
+one tool.
 
 ## Checklist
 

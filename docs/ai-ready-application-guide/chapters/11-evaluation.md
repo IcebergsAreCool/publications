@@ -7,21 +7,19 @@ quality, safety, and usability.
 ## Let the hexagon shape the test strategy
 
 Hexagonal architecture separates what can be tested deterministically from
-what must be evaluated statistically:
+what must be evaluated statistically. The **use cases** are tested with
+in-memory fakes for every driven port, including a scripted fake model. These
+tests are fast, free, and exact, and they prove that authorization,
+validation, and fallback rules hold whatever the model returns. **The model
+adapter**, by contrast, is evaluated against a representative test set; this
+is where quality, groundedness, and safety are measured. The **driving
+adapters** are tested for translation, with REST and MCP checked for parity
+(Chapter 05), and a few **end-to-end runs** through a real adapter stack
+confirm that the pieces fit together.
 
-- **Use cases** are tested with in-memory fakes for every driven port,
-  including a scripted fake model. These are fast, free, and exact; they prove
-  that authorization, validation, and fallback rules hold whatever the model
-  returns.
-- **The model adapter** is evaluated against a representative test set. This
-  is where quality, groundedness, and safety are measured.
-- **Driving adapters** are tested for translation, and REST and MCP are
-  checked for parity (Chapter 05).
-- **End-to-end runs** through a real adapter stack confirm that the pieces
-  fit.
-
-Most evaluation effort goes into the second layer. Keeping the first layer
-model-free is what makes it affordable to run on every change. Chapter 09
+Most evaluation effort goes into the model adapter. Keeping the use case
+tests free of any real model is what makes them affordable to run on every
+change. Chapter 09
 describes the full test strategy for the deterministic layers and for the
 REST and MCP servers; this chapter focuses on the statistical part.
 
@@ -50,16 +48,17 @@ appropriate.
 
 ## Test beyond the happy path
 
-Evaluate:
+A feature that works on clean examples can still fail on the inputs real
+users send. Evaluate how it handles information that is missing,
+contradictory, or out of scope, and how it responds to misleading or
+adversarial input, whether that comes from the user or from retrieved
+content. Include malformed tool arguments and unavailable dependencies, as
+well as repeated, very long, and multilingual interactions.
 
-- missing, contradictory, or out-of-scope information;
-- misleading or adversarial user inputs and retrieved content;
-- malformed tool arguments and unavailable dependencies;
-- whether agents select the right MCP tool and arguments from its
-  description;
-- repeated, very long, or multilingual interactions;
-- permission boundaries and data leakage cases; and
-- latency, token usage, rate limits, and cost under realistic load.
+For agent access, evaluate whether agents select the right MCP tool, with the
+right arguments, from its description. Probe permission boundaries and cases
+where data could leak. And measure latency, token usage, rate limits, and
+cost under realistic load, not just on a single request.
 
 Test the complete application path, not only raw model responses. Retrieval,
 preprocessing, prompts, validation, UI, and fallback behavior all affect the

@@ -6,12 +6,21 @@ requirements; an unchecked item should have an owner and a clear disposition.
 
 ## Product and scope
 
+No model can rescue a feature whose problem was never pinned down. These
+items confirm that the team knows what it is building, for whom, and when it
+would stop (Chapters 01 and 02).
+
 - [ ] The user, task, expected benefit, and non-goals are documented.
 - [ ] Baseline measures, acceptance criteria, and stop conditions are defined.
 - [ ] Simpler non-AI approaches have been considered.
 - [ ] Known limitations and affected users are identified.
 
 ## Architecture
+
+The architecture decides how expensive every later change will be. These items
+check that the hexagon is really in place: a core that knows nothing about
+frameworks or models, adapters that only translate, and access control that
+works the same on every door (Chapters 04 to 07).
 
 - [ ] The application follows hexagonal architecture: core code imports no
   framework, protocol SDK, ORM, or model provider SDK, and this is enforced
@@ -34,6 +43,10 @@ requirements; an unchecked item should have an owner and a clear disposition.
 
 ## Agent-scale traffic
 
+Agents call faster and more often than people, and their mistakes spread just
+as quickly. These items check that limits, budgets, and switches are sized for
+that (Chapter 08).
+
 - [ ] Rate, concurrency, and cost limits are keyed by verified client and
   actor, with capacity reserved for interactive users.
 - [ ] Per-action, aggregate, and velocity limits are enforced atomically in
@@ -46,6 +59,10 @@ requirements; an unchecked item should have an owner and a clear disposition.
 
 ## Testing
 
+With two doors to the same core, the main risk is that they drift apart. These
+items check that the test suite covers each layer once and proves that both
+doors behave alike (Chapter 09).
+
 - [ ] Core, adapter, parity, contract, and end-to-end tests exist for both
   REST and MCP as described in Chapter 09, and run at the right pipeline
   stage.
@@ -54,6 +71,9 @@ requirements; an unchecked item should have an owner and a clear disposition.
 - [ ] The access-control matrix passes on both doors.
 
 ## Data and controls
+
+These items cover the data the feature uses and the controls that keep it from
+acting outside its authority (Chapters 03, 04, and 06).
 
 - [ ] Data ownership, permitted use, retention, and provider handling are
   understood.
@@ -68,6 +88,10 @@ requirements; an unchecked item should have an owner and a clear disposition.
   validation, including confirmation enforced in the core.
 
 ## Attack resistance
+
+An AI-ready application has more untrusted parties than a classic web
+application, including the model's own output. These items check the defenses
+against the common attacks on REST and MCP (Chapter 12).
 
 - [ ] Trust boundaries are documented; model output, agent tool arguments,
   content, and third-party MCP servers are treated as untrusted.
@@ -87,6 +111,10 @@ requirements; an unchecked item should have an owner and a clear disposition.
 
 ## Quality and safety
 
+A good demo is not evidence. These items check that quality and safety have
+been measured against agreed thresholds, on realistic and adversarial cases
+(Chapters 10 and 11).
+
 - [ ] A representative evaluation set and review rubric exist.
 - [ ] Quality, safety, and task success meet agreed thresholds.
 - [ ] Edge cases, adversarial inputs, permissions, and failure paths are
@@ -96,6 +124,10 @@ requirements; an unchecked item should have an owner and a clear disposition.
 - [ ] User correction, escalation, and reporting paths are usable.
 
 ## Human oversight
+
+Where a person reviews AI output, the review must actually hold, in every
+channel, and must be a real decision rather than a rubber stamp. These items
+check both (Chapter 13).
 
 - [ ] Each consequential action has a chosen oversight level (in, on, or out
   of the loop), with the reasons recorded.
@@ -111,6 +143,10 @@ requirements; an unchecked item should have an owner and a clear disposition.
 - [ ] Review rate, override rate, agreement, and expiries are monitored.
 
 ## Release and operations
+
+Launch is the start of operation, not the end of the project. These items
+check that someone owns the feature afterwards and can see, change, and stop
+it (Chapter 14).
 
 - [ ] Owners for product, data, risk, security, and operations are named.
 - [ ] Cost, latency, reliability, and quality signals are monitored.
