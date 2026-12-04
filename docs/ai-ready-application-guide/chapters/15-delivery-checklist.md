@@ -67,6 +67,24 @@ requirements; an unchecked item should have an owner and a clear disposition.
 - [ ] Consequential actions remain behind application-side authorization and
   validation, including confirmation enforced in the core.
 
+## Attack resistance
+
+- [ ] Trust boundaries are documented; model output, agent tool arguments,
+  content, and third-party MCP servers are treated as untrusted.
+- [ ] Model output is a constrained proposal validated in the core, so a fully
+  injected model cannot cause an out-of-policy action.
+- [ ] No use case or tool combines private data, untrusted content, and
+  unconfirmed outbound communication (the lethal trifecta).
+- [ ] Stored and rendered model output is plain text or allowlisted markup;
+  no links or images leak data.
+- [ ] Tool definitions are static, reviewed, and snapshotted; never built from
+  data.
+- [ ] Object-level authorization, safe query construction, and SSRF-safe
+  fetching are in place on both doors.
+- [ ] MCP-specific protections are in place: per-client consent for proxies,
+  user-bound sessions, `Origin` and `Host` checks for local HTTP servers.
+- [ ] An injection corpus and agent red-teaming have run (Chapter 12).
+
 ## Quality and safety
 
 - [ ] A representative evaluation set and review rubric exist.

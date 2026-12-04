@@ -36,7 +36,9 @@ Chapter 07 shows how the MCP server can also ship multi-step workflows to
 agents as skills. Chapter 08 places the controls for machine-speed agent
 traffic in the hexagon, and Chapter 09 shows how to test REST and MCP servers
 at every level. Chapter 13 puts human review where it holds in every channel:
-in the core, directly before the effect. Chapter 16 closes the book by
+in the core, directly before the effect. Chapter 12 walks through the common
+attacks on both doors — prompt injection, exfiltration, tool poisoning, SSRF,
+and more — and shows where each defense lives in the hexagon. Chapter 16 closes the book by
 comparing the hexagon with Entity-Control-Boundary and explaining why the
 hexagon is the better foundation.
 
@@ -54,7 +56,8 @@ identify gaps and then focus on the relevant chapters.
 5. Expose the use cases through REST and MCP adapters, control access per
    client and per user, and ship agent workflows as skills.
 6. Design model interactions and evaluate them against real tasks.
-7. Address security, governance, user experience, and operations.
+7. Protect both doors against common attacks, and address governance, user
+   experience, and operations.
 8. Release gradually and keep monitoring outcomes.
 
 ## The core principle
