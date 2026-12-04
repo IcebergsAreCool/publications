@@ -19,7 +19,8 @@ pip install -r requirements.txt
 scripts/serve.sh
 ```
 
-Open the local address printed by Zensical. `scripts/serve.sh` runs
+Open <http://localhost:8000/publications/> (the path follows `site_url` in
+`mkdocs.yml`). `scripts/serve.sh` runs
 `zensical serve` and restarts it when it crashes with
 `RuntimeError: No such file or directory`, which happens when pages are
 deleted, renamed, or reordered while it is running (a known issue in
@@ -81,6 +82,10 @@ The workflow in `.github/workflows/pages.yml` builds the site and publishes it
 when changes are pushed to `main`. In the repository settings, choose **Pages**
 as the deployment source and select **GitHub Actions**. The first deployment
 may take a few minutes to become available.
+
+The site is published at <https://icebergsarecool.github.io/publications/>.
+This address is set as `site_url` in `mkdocs.yml`; change it there if the
+site moves.
 
 ## AI-Ready Application Guide
 

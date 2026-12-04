@@ -1,5 +1,6 @@
 site_name: Books
 site_description: Practical guides to building software.
+site_url: https://icebergsarecool.github.io/publications/
 docs_dir: docs
 site_dir: site
 use_directory_urls: true
