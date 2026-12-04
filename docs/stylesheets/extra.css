@@ -1,0 +1,31 @@
+/* Breadcrumbs (navigation.path): larger, link-colored, and set off from the
+   page title, so readers always see where they are. */
+.md-path {
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--md-default-fg-color--lightest);
+}
+
+.md-path__list {
+  gap: 0.4rem;
+}
+
+.md-path__item:not(:first-child) {
+  gap: 0.4rem;
+}
+
+.md-path__item:not(:first-child)::before {
+  background-color: var(--md-default-fg-color--light);
+}
+
+.md-path__link {
+  color: var(--md-typeset-a-color);
+}
+
+.md-path__link:hover,
+.md-path__link:focus {
+  color: var(--md-accent-fg-color);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

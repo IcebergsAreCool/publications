@@ -34,6 +34,24 @@ zensical build
 
 The generated site is written to `site/`.
 
+## Build a PDF
+
+```bash
+scripts/build-pdf.sh ai-ready-application-guide
+```
+
+The script reads the chapter order from the book's `nav` entry in
+`mkdocs.yml`, converts MkDocs-specific Markdown (admonitions, mermaid
+diagrams, links between pages), and runs pandoc with XeLaTeX. The PDF is
+written to `pdf/<book>.pdf`. The book name can be omitted while the site
+contains only one book. Use `--output FILE` for another location, and
+`--keep-markdown` to keep the combined Markdown next to the PDF.
+
+Requirements: pandoc, a TeX Live installation with XeLaTeX, KOMA-Script,
+fvextra, and tcolorbox, and the Lato and DejaVu Sans Mono fonts. Mermaid
+diagrams are rendered with [mermaid-cli](https://github.com/mermaid-js/mermaid-cli)
+(`mmdc`) when it is installed; otherwise the PDF shows their source.
+
 ## Add a book
 
 1. Create a folder under `docs/` with a short, lowercase, hyphenated name,

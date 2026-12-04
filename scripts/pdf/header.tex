@@ -1,0 +1,53 @@
+% LaTeX additions for the book PDF (included by pandoc in the preamble).
+
+% Colors matching the site's indigo palette
+\usepackage{xcolor}
+\definecolor{bookaccent}{HTML}{3F51B5}
+\definecolor{calloutnote}{HTML}{3F51B5}
+\definecolor{callouttip}{HTML}{00897B}
+\definecolor{calloutwarning}{HTML}{EF6C00}
+\definecolor{calloutdanger}{HTML}{C62828}
+\definecolor{codebg}{HTML}{F5F6FA}
+
+\AtBeginDocument{%
+  \hypersetup{linkcolor=bookaccent, urlcolor=bookaccent,
+              citecolor=bookaccent, filecolor=bookaccent}}
+
+% Headings in the accent color (KOMA-Script)
+\addtokomafont{disposition}{\color{bookaccent}}
+\addtokomafont{chapter}{\Huge}
+\RedeclareSectionCommand[beforeskip=0pt, afterskip=2\baselineskip]{chapter}
+
+% Break long URLs anywhere
+\usepackage{xurl}
+
+% Code: wrap long lines in highlighted and plain code blocks
+\usepackage{fvextra}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{%
+  breaklines, breakanywhere, commandchars=\\\{\}, fontsize=\small}
+\DefineVerbatimEnvironment{PlainCode}{Verbatim}{%
+  breaklines, breakanywhere, fontsize=\small}
+
+% Light background for all code blocks
+\usepackage[most]{tcolorbox}
+\makeatletter
+\@ifundefined{Shaded}{}{\renewenvironment{Shaded}{%
+  \begin{tcolorbox}[breakable, enhanced, boxrule=0pt, arc=2pt,
+                    colback=codebg, left=6pt, right=6pt, top=4pt, bottom=4pt]}%
+  {\end{tcolorbox}}}
+\makeatother
+\BeforeBeginEnvironment{PlainCode}{%
+  \begin{tcolorbox}[breakable, enhanced, boxrule=0pt, arc=2pt,
+                    colback=codebg, left=6pt, right=6pt, top=4pt, bottom=4pt]}
+\AfterEndEnvironment{PlainCode}{\end{tcolorbox}}
+
+% Callout boxes for MkDocs admonitions: \begin{callout}{color}{title}
+\newtcolorbox{callout}[2]{%
+  breakable, enhanced, arc=2pt, boxrule=0pt, leftrule=3pt,
+  colback=#1!6, colframe=#1, coltitle=#1!80!black,
+  colbacktitle=#1!14, fonttitle=\bfseries, title={#2},
+  left=8pt, right=8pt, top=6pt, bottom=6pt,
+  before skip=10pt, after skip=10pt}
+
+% Tables: a little more room between rows
+\renewcommand{\arraystretch}{1.25}
