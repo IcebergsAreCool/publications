@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run `zensical serve` and restart it if it crashes.
+# Serve all books with `zensical serve` and restart it if it crashes.
 #
 # zensical 0.1.x can exit with "RuntimeError: No such file or directory"
 # when pages are deleted, renamed, or saved via temp files while serving.

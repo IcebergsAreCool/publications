@@ -1,13 +1,12 @@
-# AI-Ready Application Guide
+# Books
 
-A practical guide to designing, building, evaluating, and operating
-applications that use AI responsibly and reliably.
+A collection of books, built and published as one
+[Zensical](https://zensical.org) site. Each book is a folder under `docs/`
+and a top-level tab on the site.
 
-The book's thesis: **hexagonal architecture (ports and adapters) is the best
-architecture for AI-ready applications.** Models are adapters behind ports the
-application owns, and every entry point — including a REST API and an MCP
-server for AI agents — is a thin adapter over the same use cases. The MCP
-server can also ship multi-step agent workflows as skills.
+| Book | Folder |
+| --- | --- |
+| AI-Ready Application Guide | [`docs/ai-ready-application-guide/`](docs/ai-ready-application-guide/) |
 
 ## Run locally
 
@@ -17,28 +16,34 @@ Requires Python 3.10 or later.
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-zensical serve
-```
-
-Open the local address printed by Zensical.
-
-`zensical serve` can crash with `RuntimeError: No such file or directory` when
-pages are deleted, renamed, or reordered while it is running (a known issue in
-Zensical 0.1.x). To restart it automatically after a crash, run:
-
-```bash
 scripts/serve.sh
 ```
 
-Arguments are passed through to `zensical serve`. Press Ctrl+C to stop.
+Open the local address printed by Zensical. `scripts/serve.sh` runs
+`zensical serve` and restarts it when it crashes with
+`RuntimeError: No such file or directory`, which happens when pages are
+deleted, renamed, or reordered while it is running (a known issue in
+Zensical 0.1.x). Arguments are passed through to `zensical serve`. Press
+Ctrl+C to stop.
 
-To build the static site:
+To build the static site with all books:
 
 ```bash
 zensical build
 ```
 
 The generated site is written to `site/`.
+
+## Add a book
+
+1. Create a folder under `docs/` with a short, lowercase, hyphenated name,
+   for example `docs/my-new-book/`, containing an `index.md`.
+2. In `mkdocs.yml`, add a top-level `nav` entry for the book. List its
+   `index.md` first, so that it becomes the book's start page.
+3. Add the book to the table in `docs/index.md` and in this README.
+
+Links inside a book should be relative, so the book can be moved or renamed
+without breaking them.
 
 ## Publish with GitHub Pages
 
@@ -47,14 +52,20 @@ when changes are pushed to `main`. In the repository settings, choose **Pages**
 as the deployment source and select **GitHub Actions**. The first deployment
 may take a few minutes to become available.
 
-## Chapters
+## AI-Ready Application Guide
 
-The book is written as separate Markdown files under `docs/chapters/`. Update
-the `nav` section in `mkdocs.yml` when adding, removing, or reordering chapters.
+A practical guide to designing, building, evaluating, and operating
+applications that use AI responsibly and reliably. Its thesis: **hexagonal
+architecture (ports and adapters) is the best architecture for AI-ready
+applications.** Models are adapters behind ports the application owns, and
+every entry point — including a REST API and an MCP server for AI agents — is
+a thin adapter over the same use cases.
 
-## Contributing
+The chapters are Markdown files under `docs/ai-ready-application-guide/chapters/`.
+Update the book's `nav` section in `mkdocs.yml` when adding, removing, or
+reordering chapters.
 
-Keep recommendations vendor-neutral where possible, and frame architectural
-guidance in terms of the hexagon: core, ports, and adapters. Clearly distinguish
-measured evidence from assumptions, and revisit guidance as tools, regulations,
-and organizational requirements change.
+When contributing, keep recommendations vendor-neutral where possible, and
+frame architectural guidance in terms of the hexagon: core, ports, and
+adapters. Clearly distinguish measured evidence from assumptions, and revisit
+guidance as tools, regulations, and organizational requirements change.
