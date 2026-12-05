@@ -1,18 +1,32 @@
 # 05 — One core, two doors: REST and MCP
 
-Most AI-ready applications now serve two kinds of clients. Conventional
-software — web front ends, mobile apps, partner integrations — calls a REST
-API. AI agents and assistants call tools through the
-[Model Context Protocol (MCP)](https://modelcontextprotocol.io). This chapter
-shows how hexagonal architecture lets both protocols drive **the same use
-cases**, so that a rule, a permission check, or a validation step is written
-once and enforced everywhere.
+!!! abstract "In short"
+    - REST and MCP are two doors into the same building. Both are thin
+      adapters that call the same use cases.
+    - An adapter only translates: it checks who is calling, turns the request
+      into a command, calls the use case, and turns the outcome into a
+      response.
+    - Expose task-shaped use cases as MCP tools. Do not generate an MCP server
+      from an existing REST API.
+    - Confirmation of risky actions, idempotency, and limits belong in the
+      core, so they hold on both doors.
+
+Most AI-ready applications now serve two kinds of clients. Ordinary software,
+such as web front ends, mobile apps, and partner systems, calls a REST API. AI
+agents and assistants call *tools* through the
+[Model Context Protocol (MCP)](https://modelcontextprotocol.io). An MCP tool
+is an operation with a name, a description written for a model, and an input
+schema.
+
+This chapter shows how both protocols can call **the same use cases**. A rule,
+a permission check, or a validation step is then written once and enforced on
+both doors.
 
 ## Both are driving adapters
 
 In hexagonal terms, REST and MCP are the same kind of thing: a driving adapter
-that translates an external protocol into a call on an input port. Neither one
-is "the API" with the other bolted on.
+that translates an outside protocol into a call to a use case. Neither one is
+"the real API" with the other bolted on.
 
 ```mermaid
 flowchart LR
@@ -32,9 +46,14 @@ Each adapter does exactly four things:
 4. **Translate the outcome** — a result or a domain error — into the
    protocol's response format.
 
-If an adapter does anything else — checks a business rule, queries the
-database, calls the model — logic has leaked out of the core, and the other
-adapter will behave differently.
+If an adapter does anything else, such as checking a business rule, querying
+the database, or calling the model, then logic has leaked out of the core. The
+other adapter will not have that logic, and the two doors will behave
+differently.
+
+The next two sections show both adapters for the triage use case from
+Chapter 04. Look for the line that calls the use case: it is the same in
+both.
 
 ## The REST adapter
 
@@ -72,8 +91,8 @@ def build_router(use_cases: UseCases, authenticate) -> APIRouter:
     return router
 ```
 
-Domain errors are mapped to HTTP once, centrally, rather than in every
-endpoint:
+Errors from the core are mapped to HTTP status codes in one central place,
+not in every endpoint:
 
 ```python
 # adapters/inbound/rest_errors.py
@@ -99,9 +118,10 @@ def install_error_handlers(app) -> None:
 
 ## The MCP adapter
 
-The MCP adapter exposes the same use case as a **tool**. The example uses the
-official Python SDK's `FastMCP` interface; the structure is identical in other
-SDKs.
+The MCP adapter offers the same use case as a **tool**. The example uses
+`FastMCP` from the official Python SDK; the structure is the same in other
+SDKs. Note that the descriptions are written for a model: they say when to
+use the tool and what to do with the result.
 
 ```python
 # adapters/inbound/mcp_server.py
@@ -160,10 +180,14 @@ def build_mcp(use_cases: UseCases, current_actor) -> FastMCP:
     return mcp
 ```
 
-Compare the two adapters. The **use case call is identical**. Only the
-translation on either side differs: path parameters versus tool arguments,
-HTTP status codes versus tool errors, OpenAPI response models versus MCP
-structured output.
+Compare the two adapters. The **call to the use case is identical**. Only the
+translation around it differs:
+
+| | REST | MCP |
+| --- | --- | --- |
+| Input | Path parameter | Tool argument |
+| Errors | HTTP status codes | Tool errors with a message for the model |
+| Output | Response model in the OpenAPI document | Structured tool output |
 
 !!! note "SDK versions"
     MCP SDKs evolve quickly. Treat the code above as illustrative of the
@@ -202,9 +226,11 @@ app.include_router(rest_api.build_router(use_cases, identity.actor_from_bearer))
 app.mount("/mcp", mcp.streamable_http_app())
 ```
 
-For a local assistant that launches the server as a subprocess, add a second
-entry point that uses the stdio transport. It reuses `build_use_cases`
-unchanged; only the identity source differs:
+Some AI assistants run on the user's own computer and start the MCP server as
+a local program. They talk to it through standard input and output, the
+*stdio* transport, instead of over the network. For them, add a second entry
+point. It reuses `build_use_cases` unchanged; only the source of the user's
+identity differs:
 
 ```python
 # mcp_stdio.py — for local, single-user use
@@ -213,25 +239,26 @@ mcp = mcp_server.build_mcp(use_cases, identity.actor_from_local_config)
 mcp.run()  # stdio transport
 ```
 
-**One process or two?** Start with one when both channels share scaling,
-release cadence, and network exposure. Split into separate deployables when
-agent traffic has a different load profile, needs different rate limits, or
-must be isolated for security reasons. The hexagon makes this a deployment
-decision, not a rewrite.
+**One process or two?** Start with one process when both channels scale
+together, are released together, and are exposed to the same network. Split
+them when agent traffic behaves differently, needs different rate limits, or
+must be isolated for security. The hexagon makes this a deployment decision,
+not a rewrite.
 
 ## Identity and access control
 
-Authentication is protocol-specific; authorization is not. Each adapter
-authenticates the caller with its protocol's mechanism and produces the same
-protocol-neutral `Actor`. The core then authorizes that actor the same way
-for every channel. Chapter 06 covers this in detail: how to identify the
-client application and give it its own tool list (layer 1), and how to
-identify the user and determine their rights through OAuth on REST and MCP
-(layer 2).
+*Authentication* (checking who is calling) differs by protocol.
+*Authorization* (deciding what they may do) does not. Each adapter checks the
+caller's credentials in its own protocol's way and produces the same
+`Actor`. The core then decides what that actor may do, the same way for every
+channel. Chapter 06 covers this in detail: how to identify the client
+application and give it its own list of tools, and how to identify the user
+and determine their rights.
 
-## Errors: one taxonomy, two mappings
+## Errors: one set of outcomes, two translations
 
-Define errors once in the core and map them per adapter:
+Define the possible outcomes once, in the core, and translate them in each
+adapter:
 
 | Core outcome | REST | MCP |
 | --- | --- | --- |
@@ -243,49 +270,49 @@ Define errors once in the core and map them per adapter:
 | `ModelUnavailable` | `503` with `Retry-After` | `isError: true`, suggesting retry later or human handoff |
 | Not authenticated | `401` | HTTP `401` with `WWW-Authenticate` at the transport, before any MCP message is handled |
 
-MCP distinguishes **protocol errors** (unknown tool, malformed request —
-reported as JSON-RPC errors, usually by the SDK) from **tool execution errors**
-(reported as a normal result with `isError: true`). Domain errors are tool
-execution errors: the model sees them and can recover, for example by asking
-the user for a correct ticket ID. Write those messages for a model reader:
-specific, actionable, and free of internal details.
+MCP has two kinds of errors. **Protocol errors**, such as an unknown tool or a
+malformed request, are usually reported by the SDK. **Tool errors** come back
+as a normal result marked `isError: true`. Errors from the core are tool
+errors. The model reads them and can recover, for example by asking the user
+for the correct ticket ID. So write these messages for a model: specific,
+saying what to do next, and free of internal details.
 
-## Schemas: shared commands, channel-specific contracts
+## Schemas: shared commands, separate contracts
 
 It is tempting to generate both the OpenAPI document and the MCP tool schema
-from one model. Share the **command and result types** in the core, but give
-each adapter its own **contract types**, as in the examples above
-(`TriageResponse` and `TriageOutput`), because the two contracts have
-different readers.
+from one model. Instead, share the **command and result types** in the core,
+but give each adapter its own **contract types**, as in the examples above
+(`TriageResponse` and `TriageOutput`). The two contracts have different
+readers.
 
-REST contracts are read by developers and code generators. They favor
-stability, versioning, and resource-oriented naming. MCP tool contracts, on
-the other hand, are read by a *model at runtime*. The tool name, the
-description, the parameter descriptions, and the enum values directly affect
-whether the model calls the right tool with the right arguments. These
-contracts favor task-oriented naming and explanatory descriptions. They are
-part of the prompt surface, so version and evaluate them as Chapter 10
-describes for prompts.
+REST contracts are read by developers and code generators. They value
+stability, versioning, and names based on resources. MCP tool contracts are
+read by *a model, while it is working*. The tool name, the descriptions, and
+the allowed values decide whether the model calls the right tool with the
+right arguments. These contracts value names based on tasks and descriptions
+that explain. In effect they are prompts, so version and evaluate them like
+prompts (Chapter 10).
 
-Keep the adapter types thin mappings of the core types so they cannot drift
-semantically, and add a test that fails if a core result gains a field neither
-adapter exposes.
+Keep the adapter types as thin copies of the core types, so their meaning
+cannot drift apart. Add a test that fails if a core result gains a field that
+neither adapter exposes.
 
 ## Granularity: expose use cases, not endpoints
 
-Do not auto-generate an MCP server from an existing REST API. A REST API often
-exposes resources and CRUD operations (`GET /tickets/{id}`,
-`PATCH /tickets/{id}`). An agent given those primitives must orchestrate
-them correctly, and every intermediate step is a chance to go wrong or to
-bypass a rule that only the UI enforced.
+Do not generate an MCP server automatically from an existing REST API. REST
+APIs often expose resources and basic create, read, update, and delete
+operations, such as `GET /tickets/{id}` and `PATCH /tickets/{id}`. An agent
+given only these building blocks has to combine them correctly. Every step in
+between is a chance to make a mistake, or to skip a rule that only the UI
+enforced.
 
-In a hexagonal application you already have a better unit: the use case.
-Expose task-shaped use cases as tools (`triage_ticket`, `draft_reply`,
-`request_refund`). Expose read-only lookups as tools or, where the client
-should decide what to load into context, as MCP **resources**
-(`ticket://T-10423`). Not every use case belongs in every channel; choosing the
-set for each adapter, and for each client, is an explicit product and
-security decision (Chapter 06).
+A hexagonal application already has a better unit: the use case. Expose
+task-shaped use cases as tools, such as `triage_ticket`, `draft_reply`, and
+`request_refund`. Expose read-only lookups either as tools or as MCP
+**resources** (`ticket://T-10423`); resources let the client decide what to
+load. Not every use case belongs on every door. Choosing which ones each
+adapter and each client gets is a deliberate product and security decision
+(Chapter 06).
 
 Some tasks need several use cases in sequence. If that sequence must be exact,
 make it a composite use case and expose it as one tool. If it needs judgment,
@@ -294,13 +321,13 @@ teach agents the workflow with a skill served by this same adapter
 
 ## Consequential actions: confirmation belongs in the core
 
-MCP tool annotations such as `readOnlyHint` and `destructiveHint` help a
-client decide when to ask the user for confirmation. They are **hints**,
-supplied by the server and not enforced by anyone. Hosts differ in how they
-treat them, and a REST client sees none of them.
+MCP tool annotations such as `readOnlyHint` and `destructiveHint` help an AI
+application decide when to ask the user "are you sure?". But they are only
+**hints**. Nobody enforces them, AI applications treat them differently, and
+a REST client never sees them.
 
-Make confirmation part of the use case instead. Split consequential actions
-into *propose* and *confirm*:
+Make confirmation part of the use case instead, by splitting each
+consequential action into two steps, *propose* and *confirm*:
 
 ```python
 class ProposeRefund:     # safe: computes and stores a proposal
@@ -310,12 +337,12 @@ class ConfirmRefund:     # consequential: requires a valid, unexpired proposal
     def __call__(self, actor, cmd: ConfirmRefundCommand) -> RefundReceipt: ...
 ```
 
-The core checks that the proposal exists, belongs to the same user, has not
-expired, and is within limits. The REST UI shows the proposal and calls
-`confirm` when the human clicks. The MCP adapter can expose only
-`propose_refund` to agents and leave confirmation to a human channel, or
-expose both and rely on the host's confirmation prompt *in addition to* the
-core's checks. The rule holds regardless of channel.
+Before it confirms, the core checks that the proposal exists, belongs to the
+same user, has not expired, and is within limits. In the web UI, the user
+sees the proposal and clicks to confirm. On MCP you have two options. You can
+offer agents only `propose_refund` and leave confirmation to a person in the
+UI. Or you can offer both tools and let the AI application ask the user, *in
+addition to* the core's checks. Either way, the rule holds on every channel.
 
 This is *confirmation* by the person who made the request. When a different
 person must decide, for example because a limit was exceeded, use the
@@ -323,42 +350,41 @@ person must decide, for example because a limit was exceeded, use the
 
 ## Idempotency and retries
 
-Agents retry. So do mobile clients on flaky networks. Support an idempotency
-key on use cases with side effects and accept it from both channels: an
-`Idempotency-Key` header for REST and a tool parameter (or request
-metadata) for MCP. Require it from agent clients on consequential use cases
-(Chapter 08). The core stores the key with the outcome and
-returns the original result on repeat, so a retried tool call never refunds
-twice.
+Agents retry. So do mobile apps on unreliable networks. A retried request
+must not refund twice. The standard solution is an *idempotency key*: a
+unique value the client sends with the request, and sends again unchanged
+when it retries. The core stores each key with its outcome and, when the same
+key comes back, returns the stored result instead of acting again.
+
+Accept the key on both doors: as an `Idempotency-Key` header on REST, and as a
+tool parameter (or request metadata) on MCP. Require it from agent clients for
+consequential use cases (Chapter 08).
 
 ## Limits and observability per channel
 
-Apply rate limits and quotas per client *and* per actor in the driving
-adapters (Chapter 08); agent traffic can be bursty and expensive because each tool call
-may trigger a model call in a driven adapter. Tag every log line, metric, and
-audit event with the channel. This answers operational questions such as
-"what share of model spend is driven by agents?" without any change to the
-core.
+Agent traffic can arrive in bursts, and it can be expensive, because each tool
+call may start a model call. Apply rate limits and quotas per client *and* per
+user in the driving adapters (Chapter 08). Tag every log line, metric, and
+audit event with the channel. You can then answer questions such as "what
+share of our model spending comes from agents?" without changing the core.
 
 ## Testing both doors
 
 This section covers the tests specific to having two doors. Chapter 09
 builds the complete test strategy around them.
 
-The hexagon gives a clean test pyramid. At the base, **use case tests** run
-the core with in-memory fakes for every driven port, including a fake model
-that returns scripted proposals. They cover business rules, authorization, and
-validation once, for all channels.
+The hexagon gives a clean set of test layers:
 
-Above them, **adapter tests** check translation only. A REST test asserts
-that `TicketNotFound` becomes a `404`; an MCP test asserts that it becomes
-`isError: true` with a helpful message. Use the framework's test client and
-the MCP SDK's in-memory client session for these.
-
-What is specific to having two doors is the **channel parity test**. It runs
-the same scenario table through both adapters and asserts equivalent
-outcomes, so if a rule is accidentally implemented in only one adapter, the
-test fails:
+1. **Use case tests** run the core with in-memory fakes for every driven
+   port, including a fake model that returns prepared proposals. They cover
+   business rules, authorization, and validation once, for all channels.
+2. **Adapter tests** check translation only. A REST test checks that
+   `TicketNotFound` becomes a `404`; an MCP test checks that it becomes
+   `isError: true` with a helpful message.
+3. **Channel parity tests** are what having two doors adds. They run the same
+   table of scenarios through both adapters and check that the outcomes
+   match. If a rule was accidentally built into only one adapter, the test
+   fails:
 
 ```python
 SCENARIOS = [
@@ -373,34 +399,37 @@ def test_rest_and_mcp_agree(ticket, actor, expected, rest_client, mcp_client):
     assert outcome_of(mcp_client.call_tool("triage_ticket", ticket, as_=actor)) == expected
 ```
 
-At the top of the pyramid sits **tool-use evaluation**, which checks that real
-models select the right tool and arguments from the descriptions you wrote.
-It belongs with the evaluation practices in Chapter 11, because tool
-descriptions are prompts.
+On top of these comes **tool-use evaluation**: checking that real models pick
+the right tool and arguments from the descriptions you wrote. Tool
+descriptions are prompts, so this belongs with the evaluation practices in
+Chapter 11.
 
 ## Anti-patterns
 
-A few designs look attractive and cause trouble later.
+A few designs look attractive but cause trouble later.
 
-**An MCP server that calls your own REST API** works, but it is an adapter
-driving another adapter. It brings double authentication, double
-serialization, lost domain errors (everything becomes an HTTP status that has
-to be re-interpreted), and a constant temptation to forward tokens. Call the
-use case directly. A REST-wrapping MCP bridge is acceptable only for a
-third-party API whose core you do not own.
+**An MCP server that calls your own REST API.** It works, but it is one
+adapter driving another. Every request is authenticated twice and converted
+twice. Errors from the core get lost, because everything becomes an HTTP
+status that must be interpreted again. And there is a constant temptation to
+forward the user's token. Call the use case directly instead. Wrapping a REST
+API in an MCP server is acceptable only for a third-party API whose core you
+do not own.
 
-**Business rules in tool descriptions** are not rules. "Never triage tickets
-from VIP customers" in a docstring is a suggestion to a model, not a control;
-put the rule in the core. In the same way, **a separate "AI service" with
-its own copy of the logic** is a trap. If the agent channel has its own
-implementation of triage, the two will diverge, and only one of them will be
-evaluated.
+**Business rules in tool descriptions.** "Never triage tickets from VIP
+customers" in a tool description is a suggestion to a model, not a control.
+Put the rule in the core.
 
-**Identity in arguments** is covered in Chapter 06, but it bears repeating:
-never let a tool parameter say who the user is. Finally, avoid **one giant
-`execute` tool** that accepts free-form instructions. It hides intent from
-authorization, auditing, and evaluation. The rule is simple: one use case,
-one tool.
+**A separate "AI service" with its own copy of the logic.** If the agent
+channel has its own implementation of triage, the two versions will drift
+apart, and only one of them will be evaluated.
+
+**Identity in arguments.** Never let a tool parameter say who the user is
+(Chapter 06).
+
+**One giant `execute` tool** that accepts free-form instructions. It hides
+what the caller wants from authorization, auditing, and evaluation. The rule
+is simple: one use case, one tool.
 
 ## Checklist
 

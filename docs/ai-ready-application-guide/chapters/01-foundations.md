@@ -1,83 +1,135 @@
 # 01 — Foundations
 
-An application is AI-ready when its product, engineering, data, and operational
-practices can support an AI capability throughout its lifecycle. It does not
-mean that every problem should use AI.
+!!! abstract "In short"
+    - AI output is uncertain. The same input can produce different answers,
+      and a convincing answer can still be wrong. Design for that from the
+      start.
+    - Use AI only where a simpler tool will not do, and where a wrong result
+      can be noticed, corrected, or safely ignored.
+    - AI agents call an application far faster and more often than people
+      do. Plan limits and safeguards for machine speed.
+    - Keep the AI apart from the code that must be exact. The rest of the
+      guide shows how.
+
+An application is *AI-ready* when everything around an AI feature can support
+it for as long as the feature runs: the product decisions, the engineering,
+the data, and the day-to-day operations. Being AI-ready does not mean that
+every problem should be solved with AI.
 
 ## What changes with AI
 
-Traditional software generally applies explicit rules to known inputs. AI
-systems infer outputs from learned patterns or probabilistic generation. The
-same input may produce different results, and plausible output can still be
-incorrect. This affects product design, testing, security, and support.
+Ordinary software follows explicit rules. The same input always gives the same
+output, and a wrong output means there is a bug you can find. AI works
+differently. A model produces its answer from patterns it has learned, so the
+same question can get different answers, and an answer can sound right and
+still be wrong.
 
-The first consequence is **uncertainty**. Outputs can be incomplete,
-inconsistent, or simply wrong, and the application has to be designed with
-that in mind rather than hoping it will not happen. The second is
-**changing dependencies**: a model's behavior and a provider's service can
-change underneath you, sometimes without notice. The third is that quality
-depends on **context and data** — on the information available to the model
-at the moment it answers.
+That one difference has several consequences.
 
-AI also brings **new failure modes**: harmful or irrelevant output, prompt
-injection, data exposure, and unexpected cost or latency. One of them
-deserves special mention, because it shapes much of this guide:
-**machine-speed traffic**. An AI agent acting for a user makes far more
-calls, in a much shorter time, than the same user clicking through an
-interface. A single request such as "clear the backlog" can fan out into
-dozens or hundreds of reads and writes within seconds, retried and repeated
-without hesitation, and mistakes spread just as fast. Capacity, rate limits,
-quotas, idempotency, and cost controls must therefore assume agent volumes,
-not human ones, and consequential actions need checks that do not rely on
-someone noticing in time. Chapter 08 shows where each of these controls
-belongs in the architecture.
+**Results are uncertain.** Output can be incomplete, inconsistent, or simply
+wrong. Decide what the application does with a bad answer before it ever gets
+one, instead of hoping it will not happen.
 
-Finally, AI requires **continuous assurance**. Model evaluation and
-monitoring complement ordinary software testing, but they do not replace it.
+**Dependencies change under you.** A model's behavior, price, and
+availability can change when the provider releases a new version, sometimes
+without notice.
+
+**Quality depends on context.** A model can only be as good as the
+information it receives at the moment it answers. Missing, outdated, or wrong
+data produces wrong answers.
+
+**There are new ways to fail.** A model can produce harmful or irrelevant
+output. Attackers can hide instructions in text the model reads; this is
+called *prompt injection* (Chapter 12). Sensitive data can leak through
+prompts and answers, and costs or response times can jump without warning.
+
+**Checking never ends.** Ordinary software tests still matter, but they are
+not enough. You also have to evaluate the model's answers before launch and
+keep watching them afterwards (Chapters 11 and 14).
+
+### Agents work at machine speed
+
+One more change deserves its own section, because it shapes much of this
+guide. More and more often, the "user" of an application is an AI agent
+acting for a person. An agent makes far more calls, far faster, than a person
+clicking through a screen. A single request such as "clear the backlog" can
+turn into hundreds of reads and writes within seconds. The agent retries
+without hesitation, and if it misunderstood the request, its mistakes spread
+just as fast.
+
+So size capacity, rate limits, quotas, and cost controls for agents, not for
+people. And protect consequential actions with checks that work even when
+nobody happens to be watching. Chapter 08 shows where each of these controls
+belongs.
 
 ## Decide whether AI belongs
 
-Before selecting a model, compare AI with simpler alternatives: a lookup,
-search, deterministic rule, workflow change, or better interface. AI may be a
-good fit when inputs are variable or unstructured and a useful result can be
-judged despite some uncertainty.
+Before choosing a model, ask whether you need one at all. A lookup table, a
+search, a fixed rule, a changed workflow, or a better form often solves the
+problem more cheaply and more reliably.
 
-Do not delegate a decision to a model if the application needs exact,
-repeatable, or legally binding results and no appropriate verification or human
-review is available.
+AI is a good candidate when both of these are true:
+
+- the input varies a lot or has no fixed structure, such as free text,
+  images, or messy documents, and
+- a useful result can be recognized as useful even when it is not perfect.
+
+Do not let a model make a decision that must be exact, repeatable, or legally
+binding unless something checks the result or a person reviews it.
 
 ## Set boundaries
 
-Write down what the feature is meant to do, what it must not do, and which
-decisions remain under deterministic application control. Identify affected
-users, data categories, and the potential impact of an incorrect result.
+Before you build, write down three things:
 
-Use these boundaries to set acceptance criteria before implementation. They
-will guide architecture, evaluation, escalation, and launch decisions.
+1. what the feature is meant to do,
+2. what it must never do, and
+3. which decisions stay with ordinary, deterministic code.
+
+Also note who is affected, which kinds of data are involved, and how much harm
+a wrong result could cause. These notes become your acceptance criteria. They
+guide the architecture, the evaluation, the points where a person must
+decide, and the decision to launch.
 
 ## The architectural stance
 
-Uncertainty, changing dependencies, and new failure modes all argue for the
-same structural decision: isolate the AI from the parts of the application
-that must be exact. This guide's thesis is that **hexagonal architecture
-(ports and adapters)** is the best way to do that. The business logic sits in
-a core that knows nothing about models, protocols, or infrastructure. A model
-is one adapter behind a port; a REST API and an MCP server are adapters in
-front of the same use cases. Chapter 04 develops the argument and Chapter 05
-applies it to REST and MCP.
+Uncertain output, changing dependencies, and new ways to fail all point to the
+same design decision: **keep the AI apart from the parts of the application
+that must be exact.**
 
-Adopting the hexagon early is cheap. Retrofitting it after a model SDK, a web
-framework, and an agent loop have grown into the business logic is not.
+This guide argues that *hexagonal architecture*, also called *ports and
+adapters*, is the best way to do that. The business logic sits in a core that
+knows nothing about models, network protocols, or databases. The model plugs
+into the core from the outside, like any other external service. The ways in,
+such as a web app, a REST API, or an AI agent using MCP, plug in from the
+other side. Chapter 04 explains the idea in full, and Chapter 05 applies it
+to REST and MCP.
+
+Adopting this structure at the start costs little. Adding it later, after a
+model SDK, a web framework, and an agent loop have grown into the business
+logic, costs a lot.
+
+## The running example
+
+Most chapters use the same example: **AI-assisted ticket triage** in a
+customer support application. When a ticket arrives, a model suggests a
+category, a priority, and a short summary. Support staff use the feature in
+the web app, partners reach it through a REST API, and AI assistants reach it
+through MCP. Uncertain or high-priority suggestions wait for a person to check
+them. Chapter 04 builds the example in code.
 
 ## Readiness questions
 
-- Is there a defined user problem and an accountable product owner?
-- Can the result be checked, corrected, or safely ignored?
-- Are the required data and processing rights understood?
-- Is there a fallback when the AI service is unavailable or uncertain?
-- Can the team measure quality, cost, latency, and user impact after launch?
-- Can the model be replaced, or the capability reached from a new channel,
-  without changing business rules?
+Before committing to an AI feature, try to answer these questions:
 
-If several answers are unknown, treat them as discovery work rather than
-assuming the technology will resolve them.
+- Is there a clear user problem, and someone accountable for solving it?
+- Can a wrong result be noticed, corrected, or safely ignored?
+- Do you know which data you need, and whether you may use it?
+- What happens when the AI service is down or unsure?
+- Can you measure quality, cost, response time, and the effect on users after
+  launch?
+- Could you switch to another model, or add a new way in, without rewriting
+  the business rules?
+
+If several answers are unknown, that is not necessarily a reason to stop. But
+it is work to do before you build. Do not assume the technology will answer
+these questions for you.

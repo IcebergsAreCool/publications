@@ -1,30 +1,44 @@
 # 08 — Agent-scale traffic
 
-Chapter 01 warned that an AI agent acting for a user produces
-**machine-speed traffic**. An agent makes far more calls, and makes them far
-faster, than the same user clicking through an interface. One request such as
-"clear the backlog" can fan out into dozens or hundreds of reads and writes
-within seconds, and if the agent has misunderstood the request, its mistakes
-spread just as quickly. Capacity, rate limits, quotas, idempotency, and cost
-controls therefore have to be sized for agents, not for people. Risky actions
-need checks that work even when nobody is watching at the moment they happen.
+!!! abstract "In short"
+    - Agents call faster and more often than people, and their mistakes
+      spread just as fast. Size every limit for agents.
+    - Put each control where the information it needs lives: rate limits in
+      the adapters, business limits and budgets in the core, protection of
+      outside services in the driven adapters.
+    - Limit not just each action, but also the total per hour and the pace
+      per minute. Exceeding a limit sends the work to a person for approval.
+    - Give agents batch operations so they do not loop, and keep switches
+      that can stop any part of the system without a deploy.
 
-These risks are well documented. OWASP lists *Unbounded Consumption* as
-[LLM10:2025](https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/),
-and its
-[Top 10 for Agentic Applications](https://genai.owasp.org/top-10-for-agentic-applications-2026/)
-includes *ASI02: Tool Misuse and Exploitation* and *ASI08: Cascading
-Failures*. The recommended mitigations include usage ceilings, "blast-radius
-guardrails such as quotas, progress caps, circuit breakers", and throttling or
-pausing when behavior looks abnormal.
+Chapter 01 warned that AI agents produce **machine-speed traffic**. One
+request such as "clear the backlog" can turn into hundreds of reads and
+writes within seconds. If the agent misunderstood the request, its mistakes
+spread just as fast. So capacity, rate limits, quotas, and cost controls must
+be sized for agents, not for people. And risky actions need checks that work
+even when nobody is watching.
 
-This chapter shows where each of those controls belongs in a hexagonal
-application. The short answer is: **put each control where the information it
-needs lives.** Admission control goes in the driving adapters, because they
-know who is calling. Business limits go in the core, because they are business
-rules. Protection of dependencies goes in the driven adapters, because each
-one knows its own dependency. The switches that stop everything go in the
-composition root, where the application is wired together.
+This chapter shows where each of these controls belongs in a hexagonal
+application. The short answer: **put each control where the information it
+needs lives.**
+
+- *Admission control*, which turns away excess requests, goes in the driving
+  adapters, because they know who is calling.
+- *Business limits* go in the core, because they are business rules.
+- *Protection of outside services* goes in the driven adapters, because each
+  adapter knows its own service.
+- *Switches that stop everything* go in the composition root, where the
+  application is wired together.
+
+!!! note "Background"
+    These risks are well documented. OWASP lists *Unbounded Consumption* as
+    [LLM10:2025](https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/),
+    and its
+    [Top 10 for Agentic Applications](https://genai.owasp.org/top-10-for-agentic-applications-2026/)
+    includes *ASI02: Tool Misuse and Exploitation* and *ASI08: Cascading
+    Failures*. The recommended defenses include usage ceilings,
+    "blast-radius guardrails such as quotas, progress caps, circuit
+    breakers", and slowing down or pausing when behavior looks abnormal.
 
 ## Where each control lives
 
@@ -49,8 +63,8 @@ flowchart LR
     KS -.-> BH
 ```
 
-The table summarizes the placement. The rest of the chapter explains each
-row.
+The table summarizes where each control goes. The rest of the chapter
+explains each row.
 
 | Control | Location | Why there |
 | --- | --- | --- |
@@ -65,17 +79,22 @@ row.
 
 ## Key everything by identity, not by connection
 
-Limits keyed by IP address or connection do not work for agents. One agent
-can run many parallel sessions, and a hosted assistant serves many different
-users from the same few addresses. Instead, key every limit by the verified
-identities from Chapter 06: the **client** (which application or agent is
-calling), the **actor** (which user it acts for), and the **operation** (which
-use case it calls). Aggregate limits add a **time window** to that key.
+Limits per IP address or per connection do not work for agents. One agent can
+run many sessions in parallel, and a hosted assistant serves many different
+users from the same few addresses. Instead, count against the verified
+identities from Chapter 06:
+
+- the **client**: which application or agent is calling,
+- the **actor**: which user it acts for, and
+- the **operation**: which use case it calls.
+
+Limits on totals add a **time window**, such as "per hour".
 
 Counting requests per minute is also too crude. One operation may read a
-cached status, while another triggers a model call and a database write; both
-count as one request, but their cost differs by orders of magnitude. Give
-each operation in the catalog a **cost weight** and meter in units instead:
+cached status, while another starts a model call and writes to the database.
+Both count as one request, but one may cost a thousand times more than the
+other. So give each operation in the catalog a **cost weight**, and count in
+units instead of requests:
 
 ```python
 @dataclass(frozen=True)
@@ -110,30 +129,38 @@ partner-agent-globex:
 
 ## Driving adapters: admission control
 
-Admission control rejects excess work early and cheaply, before it reaches
-the core. The usual tool is a **token bucket** per client and actor pair. It
-allows short bursts while capping the sustained rate, and a second bucket per
-client caps the total across all of that client's users. Alongside the rate,
-limit **concurrency** per client and actor. Without a concurrency limit, an
-agent that fires 50 simultaneous `triage_ticket` calls starts 50 model calls
-at once; with one, the excess calls queue or fail fast.
+Admission control turns away excess work early and cheaply, before it
+reaches the core. Four measures work together.
 
-Agents and people should not compete for the same capacity. Give human-facing
-requests a **reserved pool** that agent and batch traffic cannot draw from,
-and prioritize interactive work in any shared queue, so that a busy agent
-never makes the web UI slow. Finally, cap the **size of inputs** — payloads,
-list lengths, page sizes — so that one call cannot carry the work of a
-thousand.
+**Limit the rate.** The usual tool is a *token bucket* for each pair of
+client and user. Picture a bucket that refills with tokens at a steady rate;
+each call takes tokens out, and when the bucket is empty, calls are refused.
+Short bursts are fine, but the sustained rate is capped. A second bucket per
+client caps the total across all of that client's users.
 
-All of these counters must be shared across instances, in a central store,
-and updated atomically. Otherwise parallel requests at machine speed slip
-through in the gap between reading a counter and writing it back.
+**Limit concurrency.** Also cap how many calls each client and user may have
+running at the same time. Without this, an agent that fires 50
+`triage_ticket` calls at once starts 50 model calls at once. With it, the
+extra calls wait in a queue or fail fast.
+
+**Reserve capacity for people.** Agents and people should not compete for the
+same capacity. Give requests from people a reserved pool that agent and batch
+traffic cannot use, and put interactive work first in any shared queue. A
+busy agent should never make the web UI slow.
+
+**Limit input size.** Cap payload sizes, list lengths, and page sizes, so that
+one call cannot carry the work of a thousand.
+
+All these counters must be shared by every instance of the application, kept
+in a central store, and updated *atomically*, in one indivisible step.
+Otherwise parallel requests at machine speed slip through in the gap between
+reading a counter and writing it back.
 
 ### Telling clients to slow down
 
-Agents respond well to clear, machine-readable back-off signals. The core
-raises errors such as `RateLimited` and `BudgetExhausted`; each driving
-adapter translates them into its protocol, extending the error table from
+Agents respond well to clear signals that tell them to back off. The core
+raises errors such as `RateLimited` and `BudgetExhausted`, and each driving
+adapter translates them into its protocol. This extends the error table from
 Chapter 05:
 
 | Outcome | REST | MCP |
@@ -153,11 +180,11 @@ On MCP, the error message is read by a model, so write it for one. Say whether
 retrying makes sense, when to retry, and what to do instead. An agent that is
 told "use the batch tool" makes one call instead of a hundred.
 
-The MCP 2026-07-28 revision made requests self-contained (stateless). One
-stated benefit is that gateways can route, meter, and rate-limit individual
-requests without session affinity. Such gateway limits complement the
-adapter's limits, but they do not replace the business limits in the core,
-which the next sections describe.
+The MCP revision of 2026-07-28 made each request self-contained, so that it
+no longer depends on an earlier session. One benefit is that gateways can
+route, count, and rate-limit individual requests without sending them all to
+the same server. Such gateway limits add to the adapter's limits. They do not
+replace the business limits in the core, which the next sections describe.
 
 ## Shape the use cases for agents
 
@@ -165,13 +192,14 @@ The most effective way to reduce agent traffic is to give agents fewer,
 bigger operations, so that they have no reason to loop.
 
 A **batch use case** such as `triage_tickets(ticket_ids: list[str])`, limited
-to 50 IDs, replaces 50 calls with one. It also helps the core: limits can be
-checked for the whole batch at once, the work can run in one transaction or
-job, and a single approval can cover it. For consequential bulk actions, add
-a **preview** step: a proposal that returns *what would happen* — counts,
-totals, and a sample — before anything changes. `propose_bulk_close` followed
-by `confirm_bulk_close` is the batch form of the propose/confirm pattern from
-Chapter 05.
+to 50 IDs, replaces 50 calls with one. It helps the core too. Limits can be
+checked for the whole batch at once, the work can run as one transaction or
+job, and one approval can cover all of it.
+
+For consequential bulk actions, add a **preview** step: a proposal that shows
+*what would happen*, such as counts, totals, and a sample, before anything
+changes. `propose_bulk_close` followed by `confirm_bulk_close` is the batch
+form of the propose-and-confirm pattern from Chapter 05.
 
 Many loops exist only because the agent cannot ask the question it actually
 has. A `count_untriaged_tickets` operation, or a filterable
@@ -193,13 +221,15 @@ and networks retry. Every operation with `side_effects=True` must therefore
 be safe to receive twice.
 
 For consequential use cases, require agent clients to send an **idempotency
-key**. REST clients send it as an `Idempotency-Key` header; MCP tools take it
-as a parameter whose description tells the model to reuse the same key when
-it retries the same action. The core scopes each key by actor and operation,
-stores the outcome behind an `IdempotencyStore` port, and returns the stored
-outcome when the same key arrives again. The key must be **reserved
-atomically before the work starts**; otherwise two concurrent retries can both
-pass the check and both proceed.
+key** (Chapter 05). REST clients send it as an `Idempotency-Key` header. MCP
+tools take it as a parameter, whose description tells the model to reuse the
+same key when it retries the same action. The core stores each key, per actor
+and operation, together with the outcome, behind an `IdempotencyStore` port.
+When the same key arrives again, it returns the stored outcome.
+
+The key must be **reserved atomically before the work starts**. Otherwise two
+retries that arrive at the same moment can both pass the check, and both go
+ahead.
 
 The same reasoning applies one layer down. Driven adapters must never retry
 a side-effecting call automatically unless the downstream operation is itself
@@ -207,11 +237,16 @@ idempotent.
 
 ### Blast radius is a business rule
 
-A cap on each individual action is not enough. An agent can take many
-actions that each stay below the cap and together cause damage that no single
-action could. The core therefore checks three kinds of limit before every
-consequential action: a **per-action** limit, an **aggregate** limit over a
-time window, and a **velocity** limit over a much shorter window.
+*Blast radius* means how much damage one actor can do. A cap on each single
+action is not enough to limit it. An agent can take many actions that each
+stay under the cap, and together cause damage that no single action could. So
+the core checks three kinds of limit before every consequential action:
+
+| Limit | Example | Catches |
+| --- | --- | --- |
+| **Per action** | No refund above 200 | One large mistake |
+| **Aggregate**, over a time window | At most 20 refunds, or 1,000 in total, per hour | Many small mistakes that add up |
+| **Velocity**, over a short window | At most 3 refunds per minute | A runaway loop, early |
 
 ```python
 # domain/blast_radius.py
@@ -251,51 +286,51 @@ class ActionLedger(Protocol):
         nothing and return the limit that would be breached."""
 ```
 
-Because these limits are business rules, they live in the domain and are set
-by the people accountable for the risk, not by whoever happens to run the
+Because these limits are business rules, they live in the domain. They are
+set by the people accountable for the risk, not by whoever happens to run the
 gateway. They can also depend on the client recorded in the `Actor`, so an
-agent client may get lower caps than the same user working in the UI.
+agent may get lower limits than the same user working in the UI.
 
-The velocity limit is what catches runaway loops. An agent stuck in a loop
-can issue the hour's 20 refunds in a few seconds. The aggregate limit alone
-would stop it only after the damage was done; the one-minute velocity window
-stops it after a handful of actions, at a pace no person works at.
+The velocity limit is the one that catches runaway loops. An agent stuck in a
+loop can issue the hour's 20 refunds in a few seconds. The aggregate limit
+alone would stop it only after the damage was done. The one-minute velocity
+limit stops it after a handful of actions, at a pace no person works at.
 
 Exceeding a limit leads to **approval, not failure**. `NeedsApproval` stores
 the proposal for a person with the authority to approve it (Chapter 13), so
-legitimate work waits instead of being lost. And as with idempotency, the
-ledger reservation must be **atomic** — a conditional database update or an
-atomic counter. A check followed by a separate write is a race condition at
-machine speed.
+legitimate work waits instead of being lost.
+
+As with idempotency, the reservation in the ledger must be **atomic**, for
+example a conditional database update or an atomic counter. A check followed
+by a separate write lets parallel requests slip through.
 
 ### Budgets: count cost, not calls
 
-Model usage makes the cost of a call highly variable, so the core needs a
-budget per actor, client, and tenant for each period, spent through a
-`BudgetLedger` port. Spending follows three rules.
+Model calls make the cost of a request vary widely. So the core keeps a
+budget for each actor, client, and tenant for each period, spent through a
+`BudgetLedger` port. Spending follows three rules:
 
-First, **reserve before starting**. For a batch or job, the use case
-estimates the cost — for example, 50 tickets times the estimated tokens per
-triage — and reserves it up front. If the reservation fails, nothing starts,
-which is far better than discovering halfway through that the money has run
-out. Second, **settle afterwards**. The model adapter reports actual usage
-with each proposal (tokens, model ID, price version), and the use case
-settles the reservation with the real figure. Third, **fail closed**. If the
-ledger is unavailable, consequential and expensive use cases stop; they never
-run unmetered.
+1. **Reserve before starting.** For a batch or job, the use case estimates the
+   cost, for example 50 tickets times the expected tokens per triage, and
+   reserves it up front. If the reservation fails, nothing starts. That is
+   far better than finding out halfway through that the money has run out.
+2. **Settle afterwards.** The model adapter reports the actual usage with
+   each proposal (tokens, model ID, price version), and the use case settles
+   the reservation with the real figure.
+3. **Fail closed.** If the ledger is unavailable, consequential and expensive
+   use cases stop. They never run without being counted.
 
 This division follows the hexagon. The core decides whether work may start;
 the model adapter is the only place that knows what a call actually cost.
 
 ### Approval that does not depend on someone watching
 
-At machine speed nobody watches in real time, so approval must be
-**asynchronous and stateful** in the core. A use case that raises
-`NeedsApproval` stores a pending proposal and returns "pending approval"
-together with an ID. A reviewer then approves or rejects it through a human
-channel, such as the UI or REST — never through the agent itself. The agent
-checks the outcome later, or is notified; it never has to wait in a blocking
-call.
+At machine speed nobody watches in real time. So approval must not depend on
+someone answering at once. A use case that raises `NeedsApproval` stores a
+pending proposal and returns "pending approval" together with an ID. A
+reviewer later approves or rejects it through a channel for people, such as
+the UI or REST, and never through the agent itself. The agent checks the
+outcome later, or is notified. It never has to sit waiting for an answer.
 
 Chapter 13 covers the rest of the approval design: who may decide, what the
 reviewer sees, and what happens when nobody decides in time.
@@ -315,53 +350,60 @@ protocol's own asynchronous pattern:
 | Result | Status resource links to the result | Terminal status `completed` with result, or `failed` with an error |
 
 The [MCP Tasks extension](https://modelcontextprotocol.io/extensions/tasks/overview)
-(`io.modelcontextprotocol/tasks`) lets the server decide *per request*
-whether a tool call becomes a task, though only for clients that have
-declared support. Its `pollIntervalMs` value is a back-pressure tool in its
-own right: when the system is busy, ask clients to poll less often.
-Cancellation is cooperative, so a canceled task may still finish, and the core
-must cope with a cancel that arrives after the work has been committed.
+(`io.modelcontextprotocol/tasks`) lets the server decide *for each request*
+whether a tool call becomes a task, but only for clients that have said they
+support tasks. Its `pollIntervalMs` value is a useful brake: when the system
+is busy, ask clients to check back less often. Cancellation depends on the
+server's cooperation, so a canceled task may still finish. The core must cope
+with a cancel that arrives after the work is already done.
 
 Both protocols map onto the same `Job` in the core. The job holds the budget
-reservation, the blast-radius reservations, and any pending approvals, and a
+reservation, the blast-radius reservations, and any pending approvals. A
 cancel from either side releases whatever the job has not yet used.
 
 ## Driven adapters: protect your dependencies
 
-Agent bursts do not stop at your application; they reach your dependencies,
-such as the model provider, the search index, and partner APIs. Each driven
-adapter is responsible for protecting its own dependency.
+Bursts of agent traffic do not stop at your application. They reach the
+services it depends on, such as the model provider, the search index, and
+partner APIs. Each driven adapter protects its own service:
 
-The first line of protection is a **token bucket set below the provider's
-limit** and shared across instances. A margin of around 20% is a common rule
-of thumb, so that the application slows itself down before the provider
-starts returning `429`s. **Bulkheads** — a separate concurrency limit and
-queue per dependency — keep a throttled model provider from tying up the
-workers needed for database reads. **Timeouts and retry budgets with
-jitter** cap the total number of retries per request and per minute, so that
-retries cannot turn a slowdown into a storm.
-
-When a dependency keeps failing, a **dependency circuit breaker** stops
-calling it for a while and raises `ModelUnavailable` immediately. The core
-then applies its fallback, such as a rule-based adapter or a handoff to a
-person (Chapter 04). Finally, the model adapter **reports usage** — token
-counts and cost — back to the core so that budgets can be settled.
+- **Stay below the provider's limit.** Use a token bucket, shared by all
+  instances, set somewhat below the provider's own rate limit; about 20% below
+  is a common rule of thumb. The application then slows itself down before the
+  provider starts refusing requests with `429`.
+- **Keep failures in their compartment.** Give each dependency its own
+  concurrency limit and queue, a pattern called a *bulkhead*. A slow model
+  provider then cannot tie up the workers needed for database reads.
+- **Limit retries.** Use timeouts, and cap the total number of retries per
+  request and per minute, with random delays between them (*jitter*).
+  Otherwise retries turn a slowdown into a storm.
+- **Stop calling a failing service.** When a dependency keeps failing, a
+  *circuit breaker* stops calling it for a while and raises `ModelUnavailable`
+  at once. The core then uses its fallback, such as a rule-based adapter or a
+  handoff to a person (Chapter 04).
+- **Report usage.** The model adapter reports token counts and cost back to
+  the core, so that budgets can be settled.
 
 ## Circuit breakers on behavior, and kill switches
 
 Limits catch the problems you predicted. Breakers and kill switches catch the
-ones you did not. Together they form three layers, each with a different job.
+ones you did not. Together they form three layers, each with its own job.
 
-**Limits**, described above, keep each action and each window within bounds.
-**Automatic behavior breakers** watch for aggregate anomalies: a sudden rise
-in writes per actor, in error rate, in spend rate, in policy rejections, or in
-repeated identical calls. When a breaker trips, it suspends the affected
-scope, preserves the state of in-flight jobs, and alerts an owner. Crucially,
-**resuming requires a person**; a breaker that resets itself after five
-minutes simply lets a runaway loop start again. **Kill switches**, finally,
-let an operator stop a scope immediately, without a deploy.
+**Limits**, described above, keep each action and each time window within
+bounds.
 
-The hexagon offers a natural set of scopes for both breakers and switches:
+**Behavior breakers** watch for unusual patterns across many calls: a sudden
+rise in writes per actor, in errors, in spending, in policy rejections, or in
+identical calls repeated over and over. When a breaker trips, it suspends the
+affected part of the system, keeps the state of jobs in progress, and alerts
+an owner. Crucially, **only a person can resume**. A breaker that resets
+itself after five minutes simply lets a runaway loop start again.
+
+**Kill switches** let an operator stop part of the system immediately,
+without deploying code.
+
+The hexagon offers a natural set of scopes for both breakers and switches,
+from narrow to broad:
 
 | Scope | Mechanism |
 | --- | --- |
@@ -371,48 +413,49 @@ The hexagon offers a natural set of scopes for both breakers and switches:
 | The model | Composition root switches the model port to the rule-based adapter |
 | A dependency | Driven adapter's breaker forced open |
 
-Model the switches behind an `OperationalControls` port, so that the core can
-ask "is `confirm_refund` enabled for this client?" without knowing which flag
-service answers. Derive each breaker's starting threshold from normal
-behavior; practitioners suggest, for example, starting at several times the
-median cost of successful runs and tuning from there. Test every switch
-regularly in game days, and measure how long it takes to disable each scope.
+Put the switches behind an `OperationalControls` port, so that the core can
+ask "is `confirm_refund` enabled for this client?" without knowing which
+feature-flag service answers. Base each breaker's starting threshold on
+normal behavior. Practitioners suggest, for example, starting at several
+times the typical cost of a successful run and adjusting from there. Test
+every switch regularly in practice drills, and measure how long it takes to
+switch off each scope.
 
 ## Observe agent traffic as agent traffic
 
-Tag every metric, log line, and audit event with the client, actor, channel,
-operation, and job or task ID. With those tags in place, you can watch the
-signals that reveal machine-speed problems. The most telling is **fan-out**:
-the number of calls per user request or per job, alongside calls per actor
-per minute. A rising retry rate, or a growing share of `429` and rate-limit
-`isError` outcomes, shows clients pushing against their limits. Spend per
-client and per actor against budget shows cost problems early. Policy
-outcomes such as `NeedsApproval`, rejected batches, and breaker trips show
-where the core is holding agents back. And repeated identical calls are
-often the first sign of a loop.
+Tag every metric, log line, and audit event with the client, the actor, the
+channel, the operation, and the job or task ID. With those tags, you can watch
+the signals that reveal problems at machine speed:
 
-MCP does not provide a reliable "agent run" identifier. Treat any trace
-context the client supplies as useful but untrusted correlation, and base
-enforcement on verified identities and time windows instead.
+| Signal | What it tells you |
+| --- | --- |
+| **Fan-out**: calls per user request or per job, and calls per actor per minute | The most telling sign of an agent doing far more than intended |
+| Retry rate, and the share of `429` and rate-limit errors | Clients pushing against their limits |
+| Spending per client and per actor, against budget | Cost problems, early |
+| `NeedsApproval`, rejected batches, and breaker trips | Where the core is holding agents back |
+| Identical calls repeated over and over | Often the first sign of a loop |
+
+MCP does not provide a reliable ID for "one run of an agent". Treat any trace
+information the client sends as useful for linking events, but untrusted.
+Base enforcement on verified identities and time windows instead.
 
 ## Test with agent-shaped load
 
-Ordinary load tests model many users working at human speed. Add tests that
-model a few actors working at machine speed.
+Ordinary load tests simulate many users working at human speed. Add tests
+that simulate a few actors working at machine speed:
 
-Start with **bursts and fan-out**: one actor sends 200 parallel calls, and the
-test asserts that concurrency limits hold, interactive latency stays within
-its target, and no more than the permitted number of model calls start. Then
-simulate a **retry storm**, in which the model provider returns `429`s and
-timeouts, and assert that retry budgets cap the total number of calls and that
-breakers open.
-
-Two tests check atomicity. In a **limit race**, many concurrent consequential
-actions arrive just under the aggregate limit; the total must never exceed
-it. In an **idempotency race**, the same key arrives concurrently through REST
-and MCP; exactly one effect may occur. Finally, run **breaker and switch
-drills**: trip each one and assert that the right scope stops, state is
-preserved, and resuming requires a person.
+1. **Bursts and fan-out.** One actor sends 200 calls in parallel. Check that
+   concurrency limits hold, that the web UI stays fast, and that no more than
+   the permitted number of model calls start.
+2. **Retry storm.** The model provider returns `429`s and timeouts. Check that
+   retry limits cap the total number of calls and that circuit breakers open.
+3. **Limit race.** Many consequential actions arrive at the same moment, just
+   under the aggregate limit. The total must never go over it.
+4. **Idempotency race.** The same key arrives at the same moment through REST
+   and MCP. Exactly one effect may happen.
+5. **Breaker and switch drills.** Trip each breaker and switch. Check that
+   the right scope stops, that state is kept, and that only a person can
+   resume.
 
 The hexagon makes most of these tests cheap. They run against the core with
 in-memory ledgers and a fake model adapter that can be told to slow down,

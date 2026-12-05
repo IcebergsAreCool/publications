@@ -29,3 +29,14 @@
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
+
+/* Tables in the books often hold whole sentences. The theme sets them
+   noticeably smaller than body text; bring them closer, so they stay
+   readable without zooming. */
+.md-typeset table:not([class]) {
+  font-size: 0.7rem;
+}
+
+.md-typeset table:not([class]) td {
+  line-height: 1.6;
+}

@@ -73,6 +73,9 @@ markdown_extensions:
   - pymdownx.inlinehilite
   - pymdownx.keys
   - pymdownx.mark
+  - pymdownx.snippets:         # hover explanations for abbreviations on every page
+      auto_append:
+        - includes/abbreviations.md
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid
@@ -88,20 +91,25 @@ nav:
   - Home: index.md
   - AI-Ready Application Guide:
       - ai-ready-application-guide/index.md
-      - Chapters:
+      - "Part I: Decide what to build":
         - 01 Foundations: ai-ready-application-guide/chapters/01-foundations.md
         - 02 Use case and value: ai-ready-application-guide/chapters/02-use-case-and-value.md
         - 03 Data readiness: ai-ready-application-guide/chapters/03-data-readiness.md
+      - "Part II: Build the core and its doors":
         - 04 Hexagonal architecture: ai-ready-application-guide/chapters/04-hexagonal-architecture.md
         - "05 One core, two doors: REST and MCP": ai-ready-application-guide/chapters/05-rest-and-mcp-adapters.md
         - 06 Access control for REST and MCP: ai-ready-application-guide/chapters/06-access-control.md
         - 07 Workflows as skills over MCP: ai-ready-application-guide/chapters/07-workflows-as-skills.md
+      - "Part III: Prepare for agents":
         - 08 Agent-scale traffic: ai-ready-application-guide/chapters/08-agent-scale-traffic.md
         - 09 Testing REST and MCP servers: ai-ready-application-guide/chapters/09-testing-rest-and-mcp.md
+      - "Part IV: Quality, safety, and operations":
         - 10 Models and interaction: ai-ready-application-guide/chapters/10-models-and-interaction.md
         - 11 Evaluation: ai-ready-application-guide/chapters/11-evaluation.md
         - 12 Security and governance: ai-ready-application-guide/chapters/12-security-and-governance.md
         - 13 User experience and oversight: ai-ready-application-guide/chapters/13-user-experience-and-oversight.md
         - 14 Operations: ai-ready-application-guide/chapters/14-operations.md
+      - Reference:
         - 15 Delivery checklist: ai-ready-application-guide/chapters/15-delivery-checklist.md
         - 16 Hexagonal versus Entity-Control-Boundary: ai-ready-application-guide/chapters/16-hexagonal-vs-ecb.md
+        - Glossary: ai-ready-application-guide/glossary.md

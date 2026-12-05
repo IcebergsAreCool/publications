@@ -1,8 +1,13 @@
 # 15 — Delivery checklist
 
-Use this checklist at design review and before a production release. The
-appropriate evidence depends on the feature's impact and organizational
-requirements; an unchecked item should have an owner and a clear disposition.
+!!! abstract "How to use this checklist"
+    - Go through it at the design review, and again before a production
+      release.
+    - How much evidence each item needs depends on the feature's possible
+      impact and on your organization's requirements.
+    - An unchecked item is not automatically a blocker. But it needs an owner
+      and a clear decision: fix it, accept the risk, or rule it out of scope.
+    - Each section names the chapters that explain its items.
 
 ## Product and scope
 
@@ -156,6 +161,11 @@ it (Chapter 14).
 
 ## Decision
 
-Record the release decision, evidence, residual risks, accepted limitations,
-and accountable approvers. Revisit the decision when the use case, data,
-model, provider, or operating context changes materially.
+Write down the release decision, together with:
+
+- the evidence it is based on,
+- the risks that remain, and the limitations you accepted, and
+- the people accountable for approving it.
+
+Revisit the decision whenever the use case, the data, the model, the
+provider, or the way the feature is operated changes significantly.

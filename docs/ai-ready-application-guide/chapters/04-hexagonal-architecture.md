@@ -1,33 +1,51 @@
 # 04 — Hexagonal architecture
 
-This chapter states the central thesis of the guide: **hexagonal architecture
-(ports and adapters) is the best architecture for an AI-ready application.**
-Every later chapter builds on it. Model choice, evaluation, security, user
-oversight, and operations all get simpler once the application has a core that
-is independent of models, protocols, and infrastructure.
+!!! abstract "In short"
+    - A hexagonal application has a **core** with the business logic, and
+      **adapters** around it that connect the core to the outside world.
+    - The core defines the interfaces (**ports**) it needs. The model is just
+      one adapter behind such a port, so it can be replaced without touching
+      business rules.
+    - Every way in, whether web UI, REST API, or AI agent, is a thin adapter
+      over the same use cases. Rules are written once.
+    - The model only proposes. The core validates the proposal and decides.
+
+This chapter makes the central argument of the guide: **hexagonal
+architecture, also called ports and adapters, is the best architecture for an
+AI-ready application.** Every later chapter builds on it. Once the business
+logic sits in a core of its own, free of models, protocols, and
+infrastructure, much else gets simpler: choosing and evaluating a model,
+security, human review, and operations.
 
 ## The shape of a hexagonal application
 
-Hexagonal architecture, introduced by Alistair Cockburn, divides an
-application into three parts.
+Alistair Cockburn introduced hexagonal architecture. It divides an
+application into three parts. (The hexagon is only a picture; the number of
+sides has no meaning.)
 
 At the center is **the core**. It holds the domain model and the *use
-cases*: what the application does, expressed in the language of the
-business. The core knows nothing about HTTP, MCP, databases, queues, or model
-providers.
+cases*: what the application does, in the language of the business. The core
+knows nothing about HTTP, MCP, databases, queues, or model providers.
 
-The core talks to the outside world only through **ports**, which are
-interfaces that the core itself owns. They come in two kinds. *Driving
-ports* (inbound) are the use cases that the outside world may invoke.
-*Driven ports* (outbound) are the capabilities the core needs from the outside
-world, such as "load a ticket", "propose a classification", or "record an
-audit event".
+The core talks to the outside world only through **ports**: interfaces that
+the core itself defines. There are two kinds:
 
-**Adapters** connect a port to a specific technology. On the driving side, a
-REST controller, an MCP server, a command-line tool, and a test harness are
-all adapters that call into the core. On the driven side, a PostgreSQL
-repository, a hosted-model client, a local-model client, and an in-memory
-fake are all adapters that the core calls out to.
+- *Driving ports* (inbound) are the use cases that the outside world may
+  call, such as "triage a ticket".
+- *Driven ports* (outbound) describe what the core needs from the outside
+  world, such as "load a ticket", "propose a classification", or "record an
+  audit event".
+
+**Adapters** connect a port to one specific technology. On the driving side,
+a REST controller, an MCP server, a command-line tool, and a test are all
+adapters that call into the core. On the driven side, the core calls out to
+adapters such as a PostgreSQL repository, a client for a hosted or a local
+model, and an in-memory fake for tests.
+
+A wall socket is a fair comparison. The socket is the port: its shape is
+fixed by the house, not by the appliance. Any appliance with the right plug
+can be connected, and swapping one appliance for another does not require
+rewiring the house.
 
 ```mermaid
 flowchart LR
@@ -60,33 +78,34 @@ flowchart LR
     OUT -.implemented by.-> AUD
 ```
 
-The single rule that makes this work is the **dependency rule**: source code
+One rule makes all of this work, the **dependency rule**: source code
 dependencies point inward. Adapters depend on the core. The core never imports
-an adapter, a web framework, a protocol SDK, or a provider SDK.
+an adapter, a web framework, a protocol SDK, or a model provider's SDK.
 
 ## Why hexagonal is the best fit for AI
 
-AI-enabled applications have two properties that make the hexagon not merely
-good but the best available choice.
+Two properties of AI applications make the hexagon not just a good choice but
+the best one.
 
-**1. The most volatile dependency is the model.** Models, providers, prices,
-context limits, and data terms change faster than any other part of the
-system. Chapter 01 lists "changing dependencies" as a defining property of AI
-work. In a hexagonal application the model is just another driven adapter
-behind a port the core defines. Swapping a hosted model for a self-hosted one,
-adding a fallback, or replacing generation with a deterministic rule touches
-one adapter and its configuration, not the business logic.
+**1. The model is the dependency most likely to change.** Models, providers,
+prices, context limits, and data terms change faster than any other part of
+the system (Chapter 01). In a hexagonal application the model is just another
+driven adapter behind a port that the core defines. You might swap a hosted
+model for a self-hosted one, add a fallback, or replace the model with a
+simple rule. Each of these changes touches one adapter and its configuration,
+not the business logic.
 
-**2. The number of entry points is growing.** The same capability is now
-expected through a web UI, a public REST API, an internal batch job, and
-increasingly an AI agent through the Model Context Protocol (MCP). Layered
-architectures tend to tangle the first entry point with the business logic,
-so every new channel duplicates rules or calls back into another channel's
-API. In a hexagonal application each channel is a thin driving adapter over
-the same use cases. Chapter 05 shows this in detail for REST and MCP.
+**2. The number of ways in keeps growing.** The same capability is now
+expected in a web UI, through a public REST API, in an internal batch job,
+and more and more often by an AI agent using the Model Context Protocol
+(MCP). In a traditional layered application, the business logic tends to get
+tangled up with the first way in. Every new channel then either copies the
+rules or calls back into another channel's API. In a hexagonal application,
+each channel is a thin driving adapter over the same use cases. Chapter 05
+shows this for REST and MCP.
 
-Beyond these two, the hexagon directly enforces the guide's core principle,
-*keep deterministic software in control*:
+The hexagon also gives every concern a fixed home, and that keeps
+deterministic code in control:
 
 | Concern | Where it lives in the hexagon |
 | --- | --- |
@@ -98,70 +117,78 @@ Beyond these two, the hexagon directly enforces the guide's core principle,
 | Wiring, configuration, secrets | Composition root |
 
 Model output enters the core through a port, so it arrives as typed data that
-the core must validate. Users and agents enter through driving adapters, so
-they cannot reach the database or the model except through a use case that
-checks who they are and what they may do.
+the core must check. Users and agents enter through driving adapters. They
+cannot reach the database or the model except through a use case, and the use
+case checks who they are and what they may do.
 
 ### Compared with the alternatives
 
-The most common alternative is a **layered (n-tier) architecture**. It
-places the database at the bottom and lets the domain depend on it. Over
-time, the domain absorbs persistence and framework concerns, while the
-presentation layer accumulates business rules. The hexagon inverts the
-dependency on persistence and gives every entry point equal standing.
+The most common alternative is a **layered (n-tier) architecture**, with the
+database at the bottom and the business logic depending on it. Over time, the
+business logic picks up database and framework details, and the user
+interface layer picks up business rules. The hexagon reverses the dependency
+on the database and gives every way in the same standing.
 
 Many applications drift into a **framework-centric architecture**, in which
-controllers call the ORM and the model SDK directly. It is fast to start and
-expensive to change. Adding an MCP server next to the controllers then either
-duplicates logic or, worse, makes the MCP server call the application's own
-REST API.
+controllers call the database layer and the model SDK directly. It is quick to
+start and expensive to change. An MCP server added next to the controllers
+then either copies the logic or, worse, calls the application's own REST
+API.
 
 AI has added a third option, the **agent-centric architecture**. It puts a
 model loop at the center and lets it call tools that talk directly to
-infrastructure. That hands control flow to the least predictable component
-in the system. In a hexagonal application, by contrast, an agent is an
-*external actor* that drives the application through a port, exactly like a
-human using a browser.
+databases and services. That hands control to the least predictable part of
+the system. In a hexagonal application, by contrast, an agent is an
+*outside caller* that uses the application through a port, exactly like a
+person using a browser.
 
-Two older styles are closer relatives. **Entity-Control-Boundary**
-(ECB, also BCE) shares the hexagon's focus on use cases. However, it names
-responsibilities without fixing the direction of dependencies, it uses one
-"boundary" label for both incoming requests and outgoing calls, and it has no
-clear place for the model. Chapter 16 compares the two in depth. **Clean
-architecture** and **onion architecture** share the hexagon's dependency
-rule and are compatible with everything in this guide. This guide uses the
-hexagonal vocabulary because its explicit distinction between the driving and
-the driven side maps directly onto "who calls the application" and "what the
-application calls" — and models belong to the second group.
+Two older styles are closer relatives:
+
+- **Entity-Control-Boundary** (ECB, also known as BCE) also puts use cases
+  at the center. But it does not say which way dependencies point, it uses
+  one label, "boundary", for both incoming requests and outgoing calls, and
+  it has no clear place for the model. Chapter 16 compares the two in depth.
+- **Clean architecture** and **onion architecture** follow the same
+  dependency rule as the hexagon and are compatible with everything in this
+  guide.
+
+This guide uses the hexagonal vocabulary because it separates two things
+clearly: who calls the application (the driving side) and what the
+application calls (the driven side). Models belong to the second group.
 
 ### When it feels like overkill
 
-For a throwaway prototype or a single-purpose script, a hexagon can look like
-ceremony. Keep it light rather than skipping it: one use-case function, one
-model port, one adapter. The cost is a few interfaces; the benefit appears the
-first time you change the model, add a channel, or write a test that must not
-call a paid API. AI prototypes have a way of becoming production systems, and
-retrofitting boundaries is much harder than starting with them.
+For a throwaway prototype or a one-off script, a hexagon can look like
+ceremony. Keep it small rather than skipping it: one use-case function, one
+model port, one adapter. It costs a few interfaces. It pays off the first time
+you change the model, add a channel, or write a test that must not call a
+paid API. AI prototypes have a habit of becoming production systems, and
+adding clean boundaries later is much harder than starting with them.
 
 ## Use cases are the unit of design
 
 A use case is one thing a user or system can ask the application to do, such
-as *triage a ticket*, *draft a reply*, or *approve a refund*. Chapter 02 frames
-the product use case; in the hexagon, that same use case becomes an input
-port with a typed command and a typed result.
+as *triage a ticket*, *draft a reply*, or *approve a refund*. Chapter 02
+describes the use case from the product side. In the hexagon, the same use
+case becomes an input port, with a typed *command* (its input) and a typed
+*result*.
 
 Design use cases around tasks, not tables. "Triage ticket" is a use case;
-"update ticket row" is not. Task-shaped use cases are easier to authorize,
-easier to evaluate, and, as Chapter 05 shows, map naturally to both REST
-operations and MCP tools.
+"update ticket row" is not. Use cases shaped like tasks are easier to
+authorize and easier to evaluate. As Chapter 05 shows, they also map
+naturally to both REST operations and MCP tools.
 
 ## A worked example: ticket triage
 
-The rest of the guide uses a running example. A support application lets an
-agent or a human request an AI-assisted triage of a ticket: a category, a
-priority, and a short summary. A human must review low-confidence or
-high-priority results; Chapter 13 shows where that review belongs and how to
-build it.
+This section builds the running example from Chapter 01 in code. A person or
+an AI agent asks the support application to triage a ticket. A model proposes
+a category, a priority, and a short summary. Results with low confidence or
+high priority need a person to review them; Chapter 13 shows where that
+review belongs and how to build it.
+
+The code below shows the pieces in the order a request meets them: the folder
+layout, the driven ports the core needs, the use case itself, an adapter for
+the model, and the place where everything is wired together.
 
 ### Project layout
 
@@ -275,11 +302,16 @@ class TriageTicket:
                             triage.summary, triage.needs_human_review)
 ```
 
-Every concern from Chapters 10–12 has an obvious home. Authorization happens
-before the model sees anything. The policy validates the proposal against an
-allowlist of categories, enforces length limits, and flags low-confidence or
-high-priority results for human review. The audit event is recorded
-regardless of which channel the request came from.
+Read the use case from top to bottom, and every concern has an obvious home:
+
+1. The ticket is loaded, and authorization happens before the model sees
+   anything.
+2. The model returns a proposal, which is untrusted.
+3. The policy checks the proposal. Only known categories are accepted, text
+   length is limited, and low-confidence or high-priority results are
+   flagged for review.
+4. The result is saved, and an audit event is recorded, whichever channel the
+   request came from.
 
 This first version saves a flagged triage and relies on clients to honor the
 flag. Chapter 13 refines it: a result that needs review is held in the core
@@ -287,9 +319,10 @@ until a person has decided.
 
 ### Driven adapters
 
-The model adapter owns the prompt, the provider client, timeouts, and
-parsing. It converts provider-specific failures into the core's
-`ModelUnavailable` and returns a `TriageProposal`, never raw text:
+The model adapter owns everything specific to the model: the prompt, the
+provider's client library, timeouts, and parsing. It turns the provider's own
+errors into the core's `ModelUnavailable`, and it returns a `TriageProposal`,
+never raw text:
 
 ```python
 # adapters/outbound/hosted_triage_model.py
@@ -310,13 +343,16 @@ class HostedTriageModel:
         return TriageProposal.parse(raw, prompt_version=self.PROMPT_VERSION)
 ```
 
-A `RuleBasedTriageModel` implementing the same port is a legitimate fallback
-and a baseline for evaluation (Chapter 02 asks you to compare against simpler
-alternatives; the hexagon makes that comparison a configuration switch).
+A `RuleBasedTriageModel` that implements the same port is a perfectly good
+fallback. It is also a baseline for evaluation: Chapter 02 asks you to compare
+the AI with simpler alternatives, and the hexagon turns that comparison into a
+configuration switch.
 
 ### The composition root
 
-Only `bootstrap.py` knows which adapters are in use:
+The *composition root* is the one place that creates the adapters and
+connects them to the core. Only `bootstrap.py` knows which adapters are in
+use:
 
 ```python
 # bootstrap.py
@@ -342,38 +378,46 @@ foundation for the next chapter.
 
 ## Keep trusted controls in the core
 
-The model may propose an action, but only the core decides whether it happens.
-Responsibilities split cleanly across the hexagon. Driving adapters
-*authenticate*, because they know the protocol's credentials, and translate
-the result into a protocol-neutral `Actor`. The core *authorizes*: its use
-cases decide what that actor may do. Driven adapters *never* make policy
-decisions; they only perform I/O.
+The model may propose an action, but only the core decides whether it
+happens. The work splits cleanly across the hexagon:
 
-Use typed commands and results at the port boundary. Validate generated
-content in the core before it reaches downstream ports. Put timeouts, input and
-output limits, and retry budgets in the driven adapters, and make the core
-treat `ModelUnavailable` as an expected outcome. Avoid automatic retries for
-operations with side effects unless the use case is idempotent.
+- **Driving adapters authenticate.** They know the protocol's credentials,
+  check them, and turn them into a protocol-neutral `Actor`: a description of
+  who is calling.
+- **The core authorizes.** Its use cases decide what that actor may do.
+- **Driven adapters never decide policy.** They only read and write.
+
+Use typed commands and results at every port. Validate generated content in
+the core before it goes anywhere else. Put timeouts, size limits, and retry
+limits in the driven adapters, and let the core treat `ModelUnavailable` as a
+normal, expected outcome. Do not retry operations that change something
+automatically, unless the use case guarantees that doing it twice has the
+same effect as doing it once (it is *idempotent*).
 
 ## Design for failure
 
-Define fallback behavior as part of the use case contract: what happens on
-timeout, provider outage, quota exhaustion, or validation failure. For some
-tasks the right fallback is a clear error or a handoff to a person, not a
-lower-quality answer. Because the fallback is a port implementation or a
-policy decision, it is testable without a network.
+Decide what happens when things go wrong, and make it part of the use case:
+a timeout, a provider outage, an exhausted quota, or output that fails
+validation. For some tasks the right answer is a clear error or a handoff to
+a person, not a worse answer. Because the fallback is either another adapter
+or a policy decision, you can test it without a network.
 
-Keep provider credentials in a managed secret store and inject them only in
+Keep provider credentials in a managed secret store, and inject them only in
 the composition root. Use separate credentials and resource limits for
 development, test, and production.
 
 ## Make the system inspectable
 
-Give each request a correlation identifier at the driving adapter and pass it
-through the core to every driven adapter. Record the channel (REST, MCP, CLI),
-the use case, model and prompt versions, latency, outcome category, and policy
-decisions. Do not log sensitive prompts or responses by default; the model
-adapter is the single place where redaction for model traffic is applied.
+Give each request a correlation ID in the driving adapter, and pass it through
+the core to every driven adapter. For each request, record:
+
+- the channel (REST, MCP, CLI) and the use case,
+- the model and prompt versions,
+- how long it took and how it ended, and
+- the policy decisions that were made.
+
+Do not log sensitive prompts or responses by default. The model adapter is
+the one place where model traffic is redacted.
 
 ## Architecture review questions
 
