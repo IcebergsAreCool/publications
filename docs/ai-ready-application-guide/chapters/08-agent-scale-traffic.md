@@ -444,7 +444,8 @@ reviewer sees, and what happens when nobody decides in time.
 
 Batch use cases and approvals take longer than one request. Run them as
 **jobs** in the core behind a `JobQueue` port, and expose each job through the
-protocol's own asynchronous pattern:
+protocol's own asynchronous pattern. Chapter 05 compares the two patterns in
+detail; in short:
 
 | | REST | MCP |
 | --- | --- | --- |
