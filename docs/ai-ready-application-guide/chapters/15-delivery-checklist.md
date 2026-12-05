@@ -117,15 +117,23 @@ against the common attacks on REST and MCP (Chapter 12).
 ## Quality and safety
 
 A good demo is not evidence. These items check that quality and safety have
-been measured against agreed thresholds, on realistic and adversarial cases
-(Chapters 10 and 11).
+been measured against agreed thresholds, on realistic and adversarial cases,
+and that the application handles the model's bad and inconsistent answers
+safely (Chapters 10 and 11).
 
+- [ ] Every kind of model answer has a defined outcome in the application:
+  unavailable, refused, unparseable, against the rules, or uncertain.
+- [ ] Accepted answers are stored and reused; the model is called again only
+  when it gave no usable answer.
 - [ ] A representative evaluation set and review rubric exist.
 - [ ] Quality, safety, and task success meet agreed thresholds.
+- [ ] Evaluation runs each example several times and records what the
+  application did with each answer: accepted, rejected, replaced, or
+  reviewed.
 - [ ] Edge cases, adversarial inputs, permissions, and failure paths are
   evaluated.
-- [ ] Regression results are recorded for the model, prompt, and relevant
-  configuration.
+- [ ] Regression results are recorded for every model version, prompt, and
+  relevant setting.
 - [ ] User correction, escalation, and reporting paths are usable.
 
 ## Human oversight
@@ -155,6 +163,8 @@ it (Chapter 14).
 
 - [ ] Owners for product, data, risk, security, and operations are named.
 - [ ] Cost, latency, reliability, and quality signals are monitored.
+- [ ] The model version is pinned, and the rates at which answers are
+  rejected, replaced, or sent to review are monitored and alerted on.
 - [ ] Logs and traces follow privacy and retention requirements.
 - [ ] Rollback, disablement, and incident procedures are ready.
 - [ ] A staged release and post-launch review are planned.

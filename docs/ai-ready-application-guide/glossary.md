@@ -94,9 +94,11 @@ Entity-Control-Boundary
     ([Chapter 16](chapters/16-hexagonal-vs-ecb.md))
 
 Evaluation
-:   Measuring how well an AI feature does its job on a representative set of
-    examples. Unlike a test, which passes or fails, an evaluation produces a
-    score that you compare against a threshold.
+:   Measuring how well an AI feature, as the application delivers it, does
+    its job on a representative set of examples, including what the
+    application does with the model's bad answers. Unlike a test, which passes
+    or fails, an evaluation produces scores and rates that you compare against
+    thresholds.
     ([Chapter 11](chapters/11-evaluation.md))
 
 Hexagonal architecture
