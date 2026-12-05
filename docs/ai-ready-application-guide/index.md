@@ -124,10 +124,10 @@ stands for.
 
 ### Part IV: Quality, safety, and operations
 
-- [10 — Models and interaction](chapters/10-models-and-interaction.md): how to
-  choose a model and write prompts as ordinary engineering work.
+- [10 — Models and interaction](chapters/10-models-and-interaction.md): how
+  the application works with a model whose answers vary and change.
 - [11 — Evaluation](chapters/11-evaluation.md): how to turn "the demo looks
-  good" into evidence.
+  good" into evidence about the feature, not just the model.
 - [12 — Security and governance](chapters/12-security-and-governance.md): the
   common attacks on REST and MCP, and where each defense belongs.
 - [13 — User experience and oversight](chapters/13-user-experience-and-oversight.md):

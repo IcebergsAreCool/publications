@@ -402,6 +402,10 @@ validation. For some tasks the right answer is a clear error or a handoff to
 a person, not a worse answer. Because the fallback is either another adapter
 or a policy decision, you can test it without a network.
 
+Plan as well for answers that differ from one call to the next. Once the core
+has accepted an answer, it stores it, and a repeated request gets the stored
+answer instead of a new one (Chapter 10).
+
 Keep provider credentials in a managed secret store, and inject them only in
 the composition root. Use separate credentials and resource limits for
 development, test, and production.

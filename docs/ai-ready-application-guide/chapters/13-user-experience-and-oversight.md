@@ -92,10 +92,14 @@ the GDPR's rules on decisions based solely on automated processing
 high-risk systems (Article 14). Confirm what applies with qualified reviewers
 (Chapter 12).
 
-Be careful with confidence scores. Models are often more or less sure of
-themselves than they should be. Before you use a score as a threshold, check
-it against your evaluation set (Chapter 11): of the results above the
-threshold, how many were actually correct?
+Be careful with confidence scores that the model reports about itself. They
+are often higher or lower than they should be, and they can shift with a new
+model version, so the application must not take them at face value. Before
+you use a score as a threshold, check it against your evaluation set
+(Chapter 11): of the results above the threshold, how many were actually
+correct? Check again after every model change. Where you can, prefer signals
+that the application controls itself, such as output that validation had to
+repair, a missing source, or a result outside the usual range.
 
 Just as important is knowing when *not* to add a person:
 

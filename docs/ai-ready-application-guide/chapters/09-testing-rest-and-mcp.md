@@ -133,8 +133,9 @@ them, they should reach:
 - human review: which results are held, who may decide, that nobody approves
   their own request, and what happens when a review expires (Chapter 13),
 - idempotency, including the same key arriving twice at the same moment, and
-- every way model output can be wrong, scripted with the fake model: invalid
-  values, missing fields, oversized text, and injected instructions.
+- every way model output can go wrong, scripted with the fake model: invalid
+  values, missing fields, oversized text, injected instructions, refusals,
+  and a different answer when the same request is repeated.
 
 For rules with many possible inputs, such as aggregate limits and validation,
 use *property-based testing* (for example with Hypothesis). You state a rule

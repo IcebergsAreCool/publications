@@ -3,10 +3,13 @@
 !!! abstract "In short"
     - Watch quality, cost, and the effect on users, not only uptime. Tag every
       signal with the channel and the use case.
+    - Watch how often the application rejects, replaces, or holds the model's
+      answers. A sudden change is often the first sign that the model's
+      behavior has changed.
     - Record metadata, not full prompts and answers, unless you have a
       documented reason.
-    - Version everything that affects behavior, release changes gradually,
-      and keep a tested way back.
+    - Pin model versions, release every change gradually, and keep a tested
+      way back.
     - Launch is the start, not the end. Name the people who own the feature
       afterwards.
 
@@ -23,9 +26,17 @@ driving adapter sets these tags, and the core passes them on. Then track:
 - **service health**: availability, response time, errors, and timeouts,
 - **usage and cost**: tokens or other model usage, spending, and rate-limit
   events,
-- **quality**: signals specific to the task, and how often human reviewers
-  change or reject the AI's results (Chapter 13), and
+- **how the application handles model output**: how often validation rejects
+  it, how often the fallback is used, how often results go to review, and how
+  often reviewers change or reject them (Chapter 13),
+- **task outcomes**: signals specific to the task, and
 - **user feedback**, where it can be collected responsibly.
+
+The handling rates deserve special attention. A model's behavior can change
+without any change to your code, for example when a provider updates a model
+behind the same name. A sudden shift in how often answers are rejected,
+replaced, or sent to review is often the first sign. Alert on it, as you
+would on a rise in errors.
 
 Do not treat the amount of AI output, or how much people engage with it, as a
 measure of benefit. Read every metric against task success and potential
@@ -49,9 +60,12 @@ you can: to a small share of traffic first (a *canary*), in stages, or behind
 a feature flag. Test your procedures for rolling back and for switching the
 feature off.
 
-Review provider terms, model availability, prices, and data handling
-regularly. Keep a plan for falling back to, or moving to, another model, in
-proportion to how critical the feature is. With the model behind a port, that
+Pin the model version in the configuration, so that a provider's update
+reaches users only when you decide (Chapter 10). Watch for announcements of
+new versions and retirements, and plan each switch as a release. Review
+provider terms, prices, and data handling regularly, too. Keep a plan for
+falling back to, or moving to, another model, in proportion to how critical
+the feature is. With the model behind a port, that
 plan is concrete: a second adapter, evaluated against the same test set, that
 you can select in configuration. Protocol libraries such as the MCP SDK are
 upgraded in their adapters, without touching the core.

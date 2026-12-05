@@ -1,9 +1,9 @@
 # 01 — Foundations
 
 !!! abstract "In short"
-    - AI output is uncertain. The same input can produce different answers,
-      and a convincing answer can still be wrong. Design for that from the
-      start.
+    - Model output is uncertain. It can differ from one call to the next and
+      change with a new model version. The application must check every
+      answer and know what to do when one is wrong.
     - Use AI only where a simpler tool will not do, and where a wrong result
       can be noticed, corrected, or safely ignored.
     - AI agents call an application far faster and more often than people
@@ -24,28 +24,45 @@ differently. A model produces its answer from patterns it has learned, so the
 same question can get different answers, and an answer can sound right and
 still be wrong.
 
-That one difference has several consequences.
+That one difference changes what the application around the model has to do.
 
-**Results are uncertain.** Output can be incomplete, inconsistent, or simply
-wrong. Decide what the application does with a bad answer before it ever gets
-one, instead of hoping it will not happen.
+**The application receives uncertain answers.** Any model call can return
+something incomplete, inconsistent, or simply wrong, and the next call with
+the same input may return something else. So the application treats every
+answer as a proposal to check, not as a fact. And it decides in advance what
+happens when a check fails: reject the answer, fall back to a simpler method,
+or hand the case to a person.
 
-**Dependencies change under you.** A model's behavior, price, and
-availability can change when the provider releases a new version, sometimes
-without notice.
+**The dependency changes under the application.** A provider can release a
+new model version, change its prices, or retire a model, sometimes without
+notice. Answers that passed every check last month may look different today.
+The application must keep its promises anyway. It pins the model version it
+uses, depends only on its own interface to the model, and can switch to
+another model or a fallback through configuration.
 
-**Quality depends on context.** A model can only be as good as the
-information it receives at the moment it answers. Missing, outdated, or wrong
-data produces wrong answers.
+**The application controls the input.** A model can only work with the
+information it receives at the moment it answers. Choosing that information is
+the application's job: it decides which data the model sees, checks that the
+user may see it, and keeps it current. Missing, outdated, or unauthorized
+data in a prompt is an application bug, not a model problem.
 
 **There are new ways to fail.** A model can produce harmful or irrelevant
 output. Attackers can hide instructions in text the model reads; this is
 called *prompt injection* (Chapter 12). Sensitive data can leak through
 prompts and answers, and costs or response times can jump without warning.
+The application has to contain each of these: it validates output, limits
+what a model's answer can cause, and caps time and cost.
 
-**Checking never ends.** Ordinary software tests still matter, but they are
-not enough. You also have to evaluate the model's answers before launch and
-keep watching them afterwards (Chapters 11 and 14).
+**Checks move into the running application.** With ordinary code, a test
+that passes keeps passing until someone changes the code. With a model, a
+passing test says little about the next call, or about the next model
+version. So the application checks every answer while it runs. It validates
+structure and values in code. It treats refused, malformed, and implausible
+answers as normal outcomes, each with a defined path. And it records how often
+each path is taken, because a sudden change in those numbers is the first sign
+that the model's behavior has changed (Chapter 14). Evaluating the feature
+before launch is still necessary (Chapter 11), but it does not replace these
+checks.
 
 ### Agents work at machine speed
 
@@ -122,9 +139,11 @@ them. Chapter 04 builds the example in code.
 Before committing to an AI feature, try to answer these questions:
 
 - Is there a clear user problem, and someone accountable for solving it?
-- Can a wrong result be noticed, corrected, or safely ignored?
+- Can the application notice a wrong result, and correct it or safely
+  ignore it?
 - Do you know which data you need, and whether you may use it?
-- What happens when the AI service is down or unsure?
+- What does the application do when the model is down, unsure, or answers
+  differently than last time?
 - Can you measure quality, cost, response time, and the effect on users after
   launch?
 - Could you switch to another model, or add a new way in, without rewriting
