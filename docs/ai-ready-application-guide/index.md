@@ -4,9 +4,11 @@ This guide is for teams who want to add AI to a real product, and keep it
 useful, safe, and affordable once real people and AI agents start using it.
 
 Being *AI-ready* is not about picking a model or switching on a feature. It
-means the application can deliver a useful AI capability within its real
-constraints: what users need, which data it may use, how safe and reliable it
-must be, what it may cost, and who looks after it once it is live.
+means that people, other software, and AI agents can all use what the
+application offers, and that it can use AI for some of its steps. And it
+means doing both within the application's real constraints: what users need,
+which data it may use, how safe and reliable it must be, what it may cost, and
+who looks after it once it is live.
 
 The guide applies whether you use hosted models, self-hosted models,
 retrieval, classifiers, agents, or a mix of these.
@@ -97,12 +99,15 @@ stands for.
 
 ### Part I: Decide what to build
 
-- [01 — Foundations](chapters/01-foundations.md): what changes when software
-  uses AI, and when AI is the wrong tool.
+- [01 — Foundations](chapters/01-foundations.md): what an application must
+  provide once agents call it and models work inside it, and when AI is the
+  wrong tool.
 - [02 — Use case and value](chapters/02-use-case-and-value.md): how to turn a
-  vague idea into a job with measurable success.
-- [03 — Data readiness](chapters/03-data-readiness.md): how to make sure you
-  may, and can, use the data the feature needs.
+  vague idea into operations with clear callers, contracts, and measurable
+  success.
+- [03 — Data readiness](chapters/03-data-readiness.md): where the data of
+  each operation goes, and what the application must record about its
+  decisions.
 
 ### Part II: Build the core and its doors
 
