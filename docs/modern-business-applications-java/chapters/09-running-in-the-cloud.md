@@ -382,8 +382,8 @@ reality, and report any change that someone made by hand.
 
 ## Where this is applied
 
-Chapter 21 adds structured logs, metrics, traces, dashboards, alerts, and
-log-monitoring rules. Chapter 22 builds the container image and the
-pipeline, including the checks for infrastructure code. Chapter 23 deploys
+[Chapter 21](21-observability.md) adds structured logs, metrics, traces, dashboards, alerts, and
+log-monitoring rules. [Chapter 22](22-build-and-ship.md) builds the container image and the
+pipeline, including the checks for infrastructure code. [Chapter 23](23-running-on-kubernetes.md) deploys
 the helpdesk into its namespace with Helm and Argo CD, and describes its
 share of the shared services with Terraform.

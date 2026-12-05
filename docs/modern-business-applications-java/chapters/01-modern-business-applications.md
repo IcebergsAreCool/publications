@@ -168,6 +168,6 @@ not added later ([Chapters 07](07-security-and-identity.md) to
 
 ## Where this is applied
 
-Part II builds the helpdesk with these goals in mind. Chapter 11 sets up
+Part II builds the helpdesk with these goals in mind. [Chapter 11](11-project-setup.md) sets up
 the project so that the structure described here is enforced by the build
 from the first commit.

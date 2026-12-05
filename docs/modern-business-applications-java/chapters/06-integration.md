@@ -270,6 +270,6 @@ its format, only the adapter changes.
 
 ## Where this is applied
 
-Chapter 15 builds the REST resources and the MCP server over the same use
-cases. Chapter 16 sets up the topics, event schemas, outbox relay, and
+[Chapter 15](15-rest-and-mcp.md) builds the REST resources and the MCP server over the same use
+cases. [Chapter 16](16-events-with-kafka.md) sets up the topics, event schemas, outbox relay, and
 consumers with Kafka.

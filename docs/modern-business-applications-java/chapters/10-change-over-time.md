@@ -237,7 +237,7 @@ half: they keep the most important decisions true automatically.
 
 ## Where this is applied
 
-Chapter 24 makes several of these changes to the helpdesk. It adds the
+[Chapter 24](24-evolving.md) makes several of these changes to the helpdesk. It adds the
 premium contract end to end, changes the schema and the partner API safely,
 introduces a new event version, and extracts the Service levels module into
 its own service.

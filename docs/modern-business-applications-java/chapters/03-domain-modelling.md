@@ -451,9 +451,9 @@ ceremony as the ticket lifecycle.
 
 ## Where this is applied
 
-Chapter 12 builds the ticket and the service-level clock as aggregates in
+[Chapter 12](12-domain-core.md) builds the ticket and the service-level clock as aggregates in
 plain Java, with value objects as records and ticket states as a sealed
-type. Chapter 13 adds the policies and collects violations in the use
-cases. Chapter 15 turns the violations into error responses for REST and
-MCP, and Chapter 18 shows them next to the fields of the React forms.
-Chapter 16 turns the domain events into Kafka events between the modules.
+type. [Chapter 13](13-use-cases-and-ports.md) adds the policies and collects violations in the use
+cases. [Chapter 15](15-rest-and-mcp.md) turns the violations into error responses for REST and
+MCP, and [Chapter 18](18-react-frontend.md) shows them next to the fields of the React forms.
+[Chapter 16](16-events-with-kafka.md) turns the domain events into Kafka events between the modules.

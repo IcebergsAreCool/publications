@@ -190,7 +190,7 @@ it can log in, read from its schema, and publish to its topic.
 
 ## Where this is applied
 
-Chapter 20 builds the test suite of the helpdesk: core tests with builders
+[Chapter 20](20-testing.md) builds the test suite of the helpdesk: core tests with builders
 and a controllable clock, adapter and module tests with Dev Services,
 contract and architecture tests, the fake model and the evaluation set,
 and end-to-end tests with Playwright.

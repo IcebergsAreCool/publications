@@ -174,7 +174,7 @@ stack, so that every example compiles and runs.
 | Vector search | pgvector in PostgreSQL | A separate vector database |
 | File storage | The Quarkus Amazon S3 extension, which works with any S3-compatible storage | — |
 | Events | Kafka for all events between modules and to other systems, with Quarkus Messaging; a transactional outbox so that no event is lost; idempotent consumers; event schemas in a schema registry | CDI events inside one process; Debezium for reading the outbox |
-| Security | Quarkus OIDC and the Quarkus Keycloak Authorization extension, with Keycloak for login and access control | Any OpenID Connect provider |
+| Security | Quarkus OIDC with Keycloak for login; permissions as Keycloak client roles, checked with `@RolesAllowed` on every endpoint and MCP tool | Keycloak Authorization Services with the Quarkus policy enforcer; any OpenID Connect provider |
 | Frontend | React with TypeScript, built with Vite; API client generated from the OpenAPI description | Server-rendered HTML with Qute and htmx |
 | Backend tests | JUnit, AssertJ, `@QuarkusTest` with Dev Services, ArchUnit | — |
 | Frontend tests | Vitest and React Testing Library; Playwright for end-to-end tests | — |
@@ -289,8 +289,8 @@ flowchart LR
 
 | Concern | Choice | Discussed alternative | Covered in |
 | --- | --- | --- | --- |
-| Authentication | Keycloak as the company's central OpenID Connect identity provider, run outside the application's cluster and shared by all applications. The React app logs in through the backend (backend for frontend): Quarkus OIDC keeps the tokens on the server and gives the browser only a secure session cookie. REST and MCP clients send access tokens. | A managed identity provider such as Entra ID or Auth0; the React app as a public client with PKCE | 07, 17 |
-| Access control | Keycloak is the one place where access is managed: users, groups, roles, and permissions per resource, with Keycloak Authorization Services. The Quarkus policy enforcer applies these permissions to every REST endpoint and MCP tool. The gateway rejects requests without a valid token. Rules that depend on business data, such as "only an agent of the assigned team may close this ticket" or "a customer contact sees only the tickets of their own organization", stay in the core and use the roles from the token. | An external policy engine such as OpenFGA or OPA | 07, 17 |
+| Authentication | Keycloak as the company's central OpenID Connect identity provider, run outside the application's cluster and shared by all applications. The React app logs in through the backend (backend for frontend): Quarkus OIDC keeps the tokens out of reach of the browser's scripts and gives the browser only a secure session cookie. REST and MCP clients send access tokens. | A managed identity provider such as Entra ID or Auth0; the React app as a public client with PKCE | 07, 17 |
+| Access control | Keycloak is the one place where access is managed: users, groups, roles, and permissions. Each permission is a small client role, such as `ticket:resolve`, and job roles such as *support agent* bundle them as composite roles. Quarkus checks the permission on every REST endpoint and MCP tool. The gateway rejects partner and MCP requests with an invalid token. Rules that depend on business data, such as "only an agent of the assigned team may close this ticket" or "a customer contact sees only the tickets of their own organization", stay in the core and use the permissions from the token. | Keycloak Authorization Services with the Quarkus policy enforcer; an external policy engine such as OpenFGA or OPA | 07, 17 |
 | MCP | The application's MCP server, served by Quarkus at its own path behind the API gateway. AI agents log in through Keycloak with OAuth, as the MCP specification requires, and act for a user with exactly that user's permissions. The gateway gives AI agents their own rate limits, separate from people and partner systems. | An MCP gateway that combines several MCP servers behind one address | 06, 15, 17, 23 |
 | AI gateway | Envoy AI Gateway, run outside the application's cluster as a central service that all of the company's applications share. It is the only way from the application to a model: it holds the provider keys, routes each request to the right model, limits tokens per application and per module, falls back to a second model when the first fails, and records usage and cost. The application reaches it over HTTPS with its own credentials, and never holds a provider key itself. | LiteLLM; the application calling one provider directly | 09, 19, 23 |
 | AI models (LLM) | A hosted model from a provider such as Anthropic, OpenAI, or Google where quality matters most; an open-weight model served with vLLM on the company's own GPU servers, next to the AI gateway, where data must not leave the company; Ollama on the developer's machine. The application can switch between them through configuration. | — | 19, 23 |
@@ -301,7 +301,7 @@ flowchart LR
 | AI observability | Every model call is traced with OpenTelemetry: model, tokens, latency, cost, and whether the agent accepted the suggestion. The data goes to the same Grafana dashboards as the rest of the application. Prompt and answer text is stored only where data protection allows it. | Langfuse or another tool for LLM observability | 19, 21 |
 | Observability | The Grafana stack, run outside the application's cluster as a central service for all applications: Mimir stores metrics, Loki logs, and Tempo traces; Grafana shows dashboards and sends alerts. Inside the cluster, Grafana Alloy collects OpenTelemetry data from the application and forwards it; the gateways send their data directly. The application's dashboards and alerts are kept as code in its repository. Locally, Quarkus Dev Services starts the all-in-one Grafana image. | Grafana Cloud, or another backend that accepts OpenTelemetry data | 09, 21 |
 | Log monitoring and incidents | The company's central log monitoring, outside the cluster, run by the operations team. Grafana Alloy forwards the application's logs to it as well as to Loki. Rules watch for known problems, such as a module that cannot reach Kafka or repeated failed logins, and open an incident in the company's IT ticket system, assigned to the application team, with a link to the runbook. The application writes structured JSON logs with fixed fields (time, level, module, error code, trace ID) and never logs personal data or secrets, because other departments read these logs. | Elastic or Splunk for log monitoring; ServiceNow or Jira Service Management as the IT ticket system; Grafana alerts sending incidents directly | 09, 21 |
-| API gateway | Envoy Gateway, run outside the application's cluster as the company's central entry point for all applications. It ends TLS, routes each request to the static content or the application, applies rate limits, and rejects requests without a valid token, all in one place. It forwards requests into the cluster over mutual TLS, so the cluster accepts traffic only from the gateway. | Kong, a cloud provider's API gateway | 06, 23 |
+| API gateway | Envoy Gateway, run outside the application's cluster as the company's central entry point for all applications. It ends TLS, routes each request to the static content or the application, applies rate limits, and checks the access tokens of partner systems and AI agents, all in one place. It forwards requests into the cluster over mutual TLS, so the cluster accepts traffic only from the gateway. | Kong, a cloud provider's API gateway | 06, 23 |
 | Static content | The built React app (HTML, JavaScript, CSS, images), uploaded by the CI pipeline to its own bucket in the S3-compatible storage, outside the cluster. The API gateway serves it under the same address as the API, so the login cookie works without cross-site settings. Files with hashed names are cached for a long time; a CDN in front where users are far away. | A small web server container in the cluster; served by the Quarkus application itself, for small deployments | 09, 18, 22, 23 |
 | Kubernetes | Any conformant cluster, run by a Kubernetes platform team, with a namespace per application and environment; Helm charts deployed with Argo CD (GitOps); cert-manager for certificates; only stateless workloads in the cluster; kind for local development | A managed cluster such as EKS, AKS, or GKE | 09, 22, 23 |
 
@@ -326,7 +326,11 @@ same commits, so a chapter never describes code that does not exist.
 
 ```text
 code/
+├── adr/                     architecture decision records
+├── api/                     helpdesk-api.yaml: the OpenAPI contract of the REST APIs
 ├── backend/                 Maven project, Java 25 and Quarkus
+│   ├── shared-kernel/       plain Java: identifiers, Actor, Violation, UnitOfWork
+│   ├── platform/            Quarkus: outbox, Problem Details, actors from tokens
 │   ├── customers/
 │   │   ├── core/            plain Java: domain model, use cases, ports
 │   │   └── adapters/        Quarkus: REST, MCP, Kafka, persistence, AI
@@ -339,6 +343,7 @@ code/
     ├── compose/             Docker Compose for local development
     ├── helm/                Helm charts for the application and its infrastructure
     ├── argocd/              Argo CD applications for GitOps
+    ├── runbooks/            one runbook for each alert and log-monitoring rule
     └── terraform/           Keycloak roles, Kafka topics, buckets, dashboards, routes
 ```
 
@@ -346,7 +351,9 @@ Each business module is split into a `core` and an `adapters` Maven module.
 The `core` modules have no dependency on Quarkus or any other framework, so
 the build itself enforces the main rule of the book: business logic in plain
 Java. ArchUnit tests check the remaining rules, such as which module may use
-which other module's events.
+which other module's events. A small shared kernel holds the plain Java
+types that every module uses, and a platform module holds the technical
+building blocks that every module's adapters need.
 
 The folder always holds the finished application. Each practice chapter
 names the files it builds or changes, and the code shown in a chapter is
@@ -402,56 +409,57 @@ with the book.
 
 ### Part II: Practice
 
-- **11 — Project setup and module structure:** the `code/` folder, the
+- [11 — Project setup and module structure](chapters/11-project-setup.md): the `code/` folder, the
   Quarkus and Maven project, a framework-free `core` and an `adapters`
   module per business module, and ArchUnit rules that keep the architecture
   intact.
-- **12 — The domain core in plain Java:** the ticket and service-level
+- [12 — The domain core in plain Java](chapters/12-domain-core.md): the ticket and service-level
   aggregates with records, sealed types for ticket states, and tests.
-- **13 — Use cases and ports:** application services, inbound and outbound
+- [13 — Use cases and ports](chapters/13-use-cases-and-ports.md): application services, inbound and outbound
   ports, and transactions.
-- **14 — Persistence with PostgreSQL and file storage:** repositories with
+- [14 — Persistence with PostgreSQL and file storage](chapters/14-persistence.md): repositories with
   Hibernate ORM and Panache, Flyway migrations, mapping aggregates to
   tables, and ticket attachments in S3-compatible object storage.
-- **15 — REST API and MCP server:** Quarkus REST resources and MCP tools as
+- [15 — REST API and MCP server](chapters/15-rest-and-mcp.md): Quarkus REST resources and MCP tools as
   adapters over the same use cases, OpenAPI, validation, and error
   responses.
-- **16 — Domain events with Kafka:** topics and event schemas for the four
+- [16 — Domain events with Kafka](chapters/16-events-with-kafka.md): topics and event schemas for the four
   modules, publishing through the outbox with Quarkus Messaging, idempotent
   consumers, retries, a dead-letter topic, and topics and access rights in
   the central Kafka kept as code.
-- **17 — Security with Keycloak:** login with Quarkus OIDC; the
-  application's clients, roles, groups, and resource permissions in the
-  central Keycloak, kept as code; the Quarkus policy enforcer, OAuth
-  for MCP clients, and the business checks that stay in the core.
-- **18 — Web frontend with React:** a React and TypeScript app built with
+- [17 — Security with Keycloak](chapters/17-security-with-keycloak.md): login with Quarkus OIDC; the
+  application's clients, permission roles, job roles, and groups in the
+  central Keycloak, kept as code; permission checks on every endpoint and
+  MCP tool, OAuth for MCP clients, and the business checks that stay in the
+  core.
+- [18 — Web frontend with React](chapters/18-react-frontend.md): a React and TypeScript app built with
   Vite, a typed API client generated from OpenAPI, login through the
   backend, and forms that show the core's validation errors.
-- **19 — AI features with LangChain4j:** the model behind a port,
+- [19 — AI features with LangChain4j](chapters/19-ai-features.md): the model behind a port,
   suggestions for new tickets as structured output that the core checks,
   similar tickets with pgvector, calls through the central AI gateway, and
   switching between hosted and self-hosted models.
-- **20 — Testing the application:** backend unit tests without a
+- [20 — Testing the application](chapters/20-testing.md): backend unit tests without a
   framework, `@QuarkusTest` with Dev Services, architecture tests, a fake
   model for AI features and an evaluation set for the real one, frontend
   tests with Vitest, and end-to-end tests with Playwright.
-- **21 — Observability with Grafana:** logs, metrics, and traces from
+- [21 — Observability with Grafana](chapters/21-observability.md): logs, metrics, and traces from
   Quarkus with OpenTelemetry, tokens and cost of model calls, dashboards and
   alerts in the central Grafana kept as code, structured logs and the rules
   that let the central log monitoring open incidents in the IT ticket
   system, and finding one slow ticket update across frontend, gateway,
   backend, and Kafka.
-- **22 — Build and ship:** the backend container image with Jib, the
+- [22 — Build and ship](chapters/22-build-and-ship.md): the backend container image with Jib, the
   frontend build uploaded to its storage bucket, the choice between JVM and
   native image, Dev Services and Docker Compose for local development, and
   a CI/CD pipeline.
-- **23 — Running on Kubernetes:** deploying the application and Grafana
+- [23 — Running on Kubernetes](chapters/23-running-on-kubernetes.md): deploying the application and Grafana
   Alloy into the namespace the platform team provides, with Helm and
   Argo CD; and connecting to the services other departments provide: the
   API gateway, the static content, Keycloak, PostgreSQL, Kafka, file
   storage, the AI gateway, and Grafana, with the application's share of
   them described in Terraform.
-- **24 — Evolving the application:** adding a feature end to end, changing
+- [24 — Evolving the application](chapters/24-evolving.md): adding a feature end to end, changing
   the schema and the API safely, and moving a module into its own service.
 
 ### Reference

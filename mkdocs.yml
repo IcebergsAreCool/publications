@@ -126,5 +126,20 @@ nav:
         - "08 Testing strategy": modern-business-applications-java/chapters/08-testing-strategy.md
         - "09 Running in the cloud": modern-business-applications-java/chapters/09-running-in-the-cloud.md
         - "10 Change over time": modern-business-applications-java/chapters/10-change-over-time.md
+      - "Part II: Practice":
+        - "11 Project setup and module structure": modern-business-applications-java/chapters/11-project-setup.md
+        - "12 The domain core in plain Java": modern-business-applications-java/chapters/12-domain-core.md
+        - "13 Use cases and ports": modern-business-applications-java/chapters/13-use-cases-and-ports.md
+        - "14 Persistence with PostgreSQL and file storage": modern-business-applications-java/chapters/14-persistence.md
+        - "15 REST API and MCP server": modern-business-applications-java/chapters/15-rest-and-mcp.md
+        - "16 Domain events with Kafka": modern-business-applications-java/chapters/16-events-with-kafka.md
+        - "17 Security with Keycloak": modern-business-applications-java/chapters/17-security-with-keycloak.md
+        - "18 Web frontend with React": modern-business-applications-java/chapters/18-react-frontend.md
+        - "19 AI features with LangChain4j": modern-business-applications-java/chapters/19-ai-features.md
+        - "20 Testing the application": modern-business-applications-java/chapters/20-testing.md
+        - "21 Observability with Grafana": modern-business-applications-java/chapters/21-observability.md
+        - "22 Build and ship": modern-business-applications-java/chapters/22-build-and-ship.md
+        - "23 Running on Kubernetes": modern-business-applications-java/chapters/23-running-on-kubernetes.md
+        - "24 Evolving the application": modern-business-applications-java/chapters/24-evolving.md
       - Reference:
         - Glossary: modern-business-applications-java/glossary.md

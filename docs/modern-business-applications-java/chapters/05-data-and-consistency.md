@@ -243,6 +243,6 @@ does not belong there at all.
 
 ## Where this is applied
 
-Chapter 14 maps the ticket aggregate to tables, adds optimistic locking and
-Flyway migrations, and stores attachments in object storage. Chapter 16
+[Chapter 14](14-persistence.md) maps the ticket aggregate to tables, adds optimistic locking and
+Flyway migrations, and stores attachments in object storage. [Chapter 16](16-events-with-kafka.md)
 builds the outbox, the relay, and the idempotent consumers with Kafka.

@@ -54,7 +54,7 @@ by Keycloak? Is it still valid? And is it meant for this application?
 
 | Client | How it logs in |
 | --- | --- |
-| React web app | Through the backend. The backend handles the login with Keycloak, keeps the tokens on the server, and gives the browser only a session cookie. |
+| React web app | Through the backend. The backend handles the login with Keycloak, keeps the tokens out of reach of the browser's scripts, and gives the browser only a session cookie. |
 | Partner system | With its own client ID and secret, without a user. Its tokens allow only partner functions for one organization. |
 | AI agent via MCP | On behalf of a user. The user logs in at Keycloak and agrees that the agent may act for them; the agent receives a token for that user. MCP specifies this flow, based on OAuth. |
 
@@ -72,10 +72,10 @@ idea in this chapter.
 **Keycloak manages who may use which part of the application.** Roles such
 as *support agent* and *team lead*, groups such as *second-level support*,
 and permissions such as "may resolve tickets" are maintained in Keycloak,
-in one place, by the people responsible for access. Keycloak Authorization
-Services define which role may use which resource. In the application, the
-Quarkus policy enforcer checks every REST endpoint and every MCP tool
-against these permissions, before any code of the application runs.
+in one place, by the people responsible for access. The token that
+Keycloak issues carries the user's permissions, and Quarkus checks them for
+every REST endpoint and every MCP tool, before any code of the application
+runs.
 
 **The core decides rules that depend on business data.** Whether *this*
 agent may resolve *this* ticket depends on which team the ticket is
@@ -91,8 +91,8 @@ is business data that changes every minute.
 | May this team lead change this ticket's priority? | Core | Depends on whether the ticket is in their team |
 | May partner systems open tickets? | Keycloak | Depends only on the client |
 
-The two checks work together. The policy enforcer rejects a customer
-contact who calls the resolve endpoint, before the request reaches the use
+The two checks work together. Quarkus rejects a customer contact who
+calls the resolve endpoint, before the request reaches the use
 case. The core rejects an agent of the database team who tries to resolve a
 ticket of the network team.
 
@@ -101,14 +101,14 @@ ticket of the network team.
 The core must not depend on tokens, HTTP headers, or MCP sessions. The
 driving adapter therefore turns the verified token into a plain Java object,
 the **actor**. It says who is acting, for which organization, with which
-roles and in which teams, through which channel, and on behalf of whom.
+permissions and in which teams, through which channel, and on behalf of whom.
 Every use case receives the actor as a parameter:
 
 ```java
 public record Actor(
         UserId user,
         Optional<CustomerId> organization,   // set for customer contacts
-        Set<Role> roles,
+        Set<Permission> permissions,
         Set<TeamId> teams,
         Channel channel,                     // WEB, PARTNER_API, MCP, EVENT
         Optional<ClientId> actingClient) {   // the AI agent or partner system
@@ -170,11 +170,18 @@ one application, such as the helpdesk's *support agent*, from **realm
 roles**, which apply to all applications, such as *employee*. The helpdesk
 rarely needs the latter. **Groups** often mirror the company's organization
 chart, and are filled automatically from the company's directory, such as
-Active Directory. **Keycloak Authorization Services** then connect roles to
-the application's resources and actions, in rules like "the role *support
-agent* may use the scope *resolve* on the resource *ticket*". These are the
-permissions that the policy enforcer checks for every endpoint and MCP
-tool.
+Active Directory.
+
+Permissions can be modelled in Keycloak in two ways. The simpler way makes
+each permission a small client role of its own, such as `ticket:resolve`,
+and each job role a composite role that contains its permissions; the token
+then carries every permission the user has. The richer way, **Keycloak
+Authorization Services**, describes resources, scopes, and policies, in
+rules like "the role *support agent* may use the scope *resolve* on the
+resource *ticket*", and a policy enforcer in the application checks each
+request against them. This book uses permission roles, because they work in
+the same way for a REST endpoint and an MCP tool;
+[Chapter 17](17-security-with-keycloak.md) explains the choice.
 
 The roles a user has arrive in the access token. The application reads them
 from there, and does not call Keycloak for every request. This has one
@@ -197,9 +204,9 @@ should carry only the permissions its work needs. This principle is called
 **least privilege**, and it is why an auditor may read everything but
 change nothing.
 
-In code, check permissions rather than role names. The policy enforcer asks
-"may this user resolve tickets?", not "is this user a team lead?". When a
-new role also needs to resolve tickets, only Keycloak has to change.
+In code, check permissions rather than role names. The code asks "may this
+user resolve tickets?", not "is this user a team lead?". When a new role
+also needs to resolve tickets, only Keycloak has to change.
 
 Some duties must not be combined in one person. The administrator who
 assigns roles should not be able to give roles to themselves, and the
@@ -266,9 +273,9 @@ app.
 
 The token also names the **agent's client**. That lets the audit trail say
 "resolved by agent-0815 through AI assistant X", and lets the gateway give
-AI agents their own rate limits. Through Keycloak permissions per client,
-the agent's client can even be allowed fewer tools than the user, for
-example only reading and commenting. And actions with serious
+AI agents their own rate limits. Through the role scope of the agent's
+client in Keycloak, the agent can even be allowed fewer permissions than
+the user, for example only reading and commenting. And actions with serious
 consequences, such as closing a ticket, can require the user to confirm
 them in the web app before they take effect.
 
@@ -305,8 +312,10 @@ entry needs.
 
 ## Where this is applied
 
-Chapter 17 sets up the login with Quarkus OIDC, defines the application's
-clients, roles, and permissions in Keycloak as code, adds the policy
-enforcer, and writes the permission checks of the core. Chapter 15 applies
-the same permissions to the MCP tools, and Chapter 20 adds the tests that
-try to read another organization's tickets.
+[Chapter 17](17-security-with-keycloak.md) sets up the login with Quarkus
+OIDC, defines the application's clients, roles, and permissions in Keycloak
+as code, checks the permissions on every endpoint and tool, and builds the
+actor. [Chapter 13](13-use-cases-and-ports.md) writes the permission checks
+of the core, [Chapter 15](15-rest-and-mcp.md) applies the same permissions
+to the MCP tools, and [Chapter 20](20-testing.md) adds the tests that try
+to read another organization's tickets.

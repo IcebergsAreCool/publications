@@ -245,7 +245,7 @@ building one application, which is how most applications start.
 The modular monolith keeps the option open. Because modules already own
 their data and communicate through Kafka, moving the Service levels module
 into its own service later means building it as its own application,
-deploying it, and no longer starting it inside the monolith. Chapter 24
+deploying it, and no longer starting it inside the monolith. [Chapter 24](24-evolving.md)
 does exactly that.
 
 ## Compared with other styles
@@ -264,7 +264,7 @@ compares it with the hexagon in detail.
 
 ## Where this is applied
 
-Chapter 11 sets up the Maven modules and the architecture tests. Chapter 13
+[Chapter 11](11-project-setup.md) sets up the Maven modules and the architecture tests. [Chapter 13](13-use-cases-and-ports.md)
 builds the use cases and ports of the Tickets module. Chapters 14 to 19
-build the adapters, one technology at a time, and Chapter 19 puts the AI
+build the adapters, one technology at a time, and [Chapter 19](19-ai-features.md) puts the AI
 model behind its port.

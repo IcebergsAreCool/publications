@@ -81,7 +81,7 @@ public record TicketCreated(
 
 They are not a good fit for objects whose state changes over time and that
 have an identity of their own, such as a ticket. Those remain ordinary
-classes, as Chapter 12 shows.
+classes, as [Chapter 12](12-domain-core.md) shows.
 
 ## Sealed types for states and outcomes
 
@@ -361,6 +361,6 @@ may still change before they become final.
 
 ## Where this is applied
 
-Every chapter in Part II uses these features. Chapter 11 sets up Java 25 in
-the build, and Chapter 12 models tickets and service levels with records
+Every chapter in Part II uses these features. [Chapter 11](11-project-setup.md) sets up Java 25 in
+the build, and [Chapter 12](12-domain-core.md) models tickets and service levels with records
 and sealed types.
