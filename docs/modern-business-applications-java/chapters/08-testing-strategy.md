@@ -23,7 +23,7 @@ reasons nobody understands, and developers stop running it before they
 push.
 
 In the second, everything outside the class under test is replaced by
-mocks. The tests are fast and green, and the application still fails in
+mocks. The tests are fast and green, and yet the application fails in
 production, because the SQL was wrong, the Kafka message had a different
 format, or the token had no organization in it.
 
@@ -33,9 +33,9 @@ possible.
 
 ## The shape of the test suite
 
-The hexagon ([Chapter 04](04-architecture.md)) divides the code into a
-core without dependencies and adapters with exactly one technology each.
-The test suite follows that division:
+The hexagon ([Chapter 04](04-architecture.md)) divides the code into a core
+without dependencies and adapters with exactly one technology each. The
+test suite follows that division:
 
 | Level | What it proves | Runs with | Speed | How many |
 | --- | --- | --- | --- | --- |
@@ -46,7 +46,8 @@ The test suite follows that division:
 | Architecture tests | Module borders and the dependency rule hold | ArchUnit | Seconds | A small fixed set |
 | End-to-end tests | The main paths work in a deployed system | Browser automation | Minutes | A handful |
 
-The largest group is at the top, and the smallest at the bottom.
+The largest group is at the top of the table, and the smallest at the
+bottom.
 
 ## Core tests
 
@@ -66,101 +67,100 @@ void a_resolved_ticket_cannot_be_reopened_after_14_days() {
 }
 ```
 
-Some habits make core tests easy to write and read:
+The test is named after the business rule it checks, so a failing test
+explains itself. It also controls time. The core receives a `Clock`
+([Chapter 02](02-modern-java.md)), and the test moves it forward, so
+deadlines over weekends and public holidays are tested in milliseconds.
+And it builds its ticket with a **test data builder**, `aTicket()`, which
+creates valid objects with sensible defaults. Each test then only states
+what matters to it.
 
-- **Name tests after the business rule** they check, so a failing test
-  explains itself.
-- **Control time.** The core receives a `Clock`
-  ([Chapter 02](02-modern-java.md)); tests move it forward. Deadlines over
-  weekends and public holidays are tested in milliseconds.
-- **Use test data builders** such as `aTicket()`, which create valid
-  objects with sensible defaults, so each test states only what matters to
-  it.
-- **Use fakes, not mocks, for driven ports.** An in-memory `Tickets`
-  repository that really stores tickets in a map behaves like the real
-  thing. A mock that is told what to return tests only what the test
-  already assumed.
+For driven ports, core tests use fakes rather than mocks. An in-memory
+`Tickets` repository that really stores tickets in a map behaves like the
+real thing. A mock that is told what to return only tests what the test
+already assumed.
 
-Use cases are tested the same way: with the fake adapters, and with an
+Use cases are tested the same way, with the fake adapters and with an
 `Actor` value for the user ([Chapter 07](07-security-and-identity.md)).
 Every permission rule of the core has its own test.
 
 ## Adapter tests against real infrastructure
 
 An adapter's job is to talk to one technology correctly. Whether the SQL
-runs, whether the Kafka event can be read by the schema, whether the REST
-resource returns the right status code: none of this can be tested with a
-mock. Test adapters against the real thing.
+runs, whether the Kafka event matches the schema, whether the REST resource
+returns the right status code: none of this can be tested with a mock.
+Adapters are therefore tested against the real thing.
 
 Locally, the real thing runs in containers. Quarkus **Dev Services** start
 PostgreSQL, Kafka, Keycloak, and others automatically when a test needs
-them, and stop them afterwards. The same versions as in production are
-used, so the test finds the same problems.
+them, and stop them afterwards. They use the same versions as production,
+so the tests find the same problems.
 
-Typical adapter tests in the helpdesk:
-
-- The repository saves a ticket and loads it again, with all states and
-  comments, and rejects a save with an outdated version.
-- The outbox relay publishes an event exactly as the schema describes it.
-- The Kafka consumer processes an event twice and changes the data once.
-- The REST resource turns a "ticket not open" outcome into a Problem
-  Details response with status 409.
-- The MCP tool `get_ticket` refuses a ticket of another organization.
+In the helpdesk, a typical repository test saves a ticket and loads it
+again, with all its states and comments, and checks that a save with an
+outdated version is rejected. A test of the outbox relay checks that it
+publishes an event exactly as the schema describes it, and a consumer test
+processes the same event twice and expects the data to change only once.
+On the driving side, a test checks that the REST resource turns a "ticket
+not open" outcome into a Problem Details response with status 409, and
+another checks that the MCP tool `get_ticket` refuses a ticket of another
+organization.
 
 ## Contract tests
 
 Some failures only appear between two parties: the helpdesk changes a
-field, and a partner's system breaks. **Contract tests** catch these
-changes before they are released.
+field, and a partner's system breaks. **Contract tests** catch such changes
+before they are released.
 
-- **REST APIs.** The build compares the OpenAPI description with the last
-  released version and fails on changes that would break callers.
-- **Events.** The schema registry, or a check in the build, rejects event
-  schemas that are not compatible with the previous version.
-- **Partners.** For important partners, both sides can agree on example
-  requests and responses, and each side tests against them. This is called
-  *consumer-driven contract testing*.
+For REST APIs, the build compares the OpenAPI description with the last
+released version, and fails on any change that would break callers. For
+events, the schema registry, or a check in the build, rejects schemas that
+are not compatible with the previous version. And for important partners,
+both sides can agree on example requests and responses, which each side
+then tests against. This is called *consumer-driven contract testing*.
 
 ## Architecture tests
 
-The module borders and the dependency rule erode quietly, one shortcut at a
+Module borders and the dependency rule erode quietly, one shortcut at a
 time. **Architecture tests** check the structure of the code instead of its
-behavior, and fail the build when a rule is broken:
+behavior, and fail the build when a rule is broken.
 
-- The domain does not depend on the application part of the core.
-- No class in a core module uses Quarkus, Jakarta, or Kafka. (The build
-  already prevents this; the test gives a clearer message.)
-- The adapters of one module do not use classes of another module.
-- Only the persistence adapter of a module uses its tables.
+In the helpdesk, they check that the domain does not depend on the
+application part of the core, and that no class in a core module uses
+Quarkus, Jakarta, or Kafka. The build already prevents the latter, but the
+test gives a clearer message. They also check that the adapters of one
+module do not use classes of another module, and that only the persistence
+adapter of a module uses its tables.
 
 ## End-to-end tests
 
-A small number of tests use the deployed system the way a user does, with
-a real browser: a customer contact opens a ticket, a support agent resolves
-it, the contact sees the solution. They prove that the frontend, gateway,
-backend, Keycloak, and Kafka work together.
+A small number of tests use the deployed system the way a user does, with a
+real browser. A customer contact opens a ticket, a support agent resolves
+it, and the contact sees the solution. These tests prove that the
+frontend, gateway, backend, Keycloak, and Kafka work together.
 
 Keep them few. They are slow, they break for reasons outside the
-application, and every rule they check is already checked faster at a
-lower level. Their job is to prove that the pieces are connected, not to
-test the rules again.
+application, and every rule they check is already checked faster at a lower
+level. Their job is to prove that the pieces are connected, not to test the
+rules again.
 
 ## Testing AI features
 
-The triage suggestion uses a model whose answers vary. Two kinds of tests
-handle this:
+The triage suggestion uses a model whose answers vary, and two kinds of
+tests handle this.
 
-- **Tests with a fake model.** Almost all tests replace the `TriageAdvisor`
-  port with a fake that returns fixed proposals. They check what the core
-  does with a proposal: that an unknown category is rejected, that a team
-  that does not serve this customer is not accepted, and that a timeout of
-  the model leaves the ticket unassigned instead of failing. These tests are
-  fast, free, and always give the same result.
-- **An evaluation against real examples.** An **evaluation set** is a
-  collection of past tickets with their correct category and team. Running
-  the real model over it measures how often it is right. The result is a
-  number that is tracked over time, not a pass or fail on each ticket. A
-  new model or prompt is accepted when the number does not get worse.
+Almost all tests replace the `TriageAdvisor` port with a **fake model** that
+returns fixed proposals. These tests check what the core does with a
+proposal: that an unknown category is rejected, that a team that does not
+serve this customer is not accepted, and that a timeout of the model leaves
+the ticket unassigned instead of failing. They are fast, free, and always
+give the same result.
+
+The real model is measured with an **evaluation set**: a collection of past
+tickets with their correct category and team. Running the model over it
+shows how often it is right. The result is a number that is tracked over
+time, not a pass or fail for each ticket. A new model or prompt is accepted
+when the number does not get worse.
 
 The [AI-Ready Application Guide](../../ai-ready-application-guide/chapters/11-evaluation.md)
 covers evaluation in depth.
@@ -168,18 +168,16 @@ covers evaluation in depth.
 ## Tests and other departments
 
 In a large enterprise, the real database, Kafka, and Keycloak belong to
-other departments ([Chapter 09](09-running-in-the-cloud.md)). Tests must not
-depend on them:
+other departments ([Chapter 09](09-running-in-the-cloud.md)), and tests must
+not depend on them. Every test that needs infrastructure starts its own
+local copy, so it never waits for another department, or competes with
+other teams for a shared environment.
 
-- Every test that needs infrastructure starts its own local copy, so it
-  never waits for another department or competes for a shared
-  environment.
-- What the application supplies to those departments, such as Keycloak
-  clients, Kafka topics, and Grafana dashboards, is kept as code and
-  checked in the build.
-- After each deployment, a few **smoke tests** check that the application
-  reaches the real services in that environment: it can log in, read from
-  its schema, and publish to its topic.
+What the application supplies to those departments, such as Keycloak
+clients, Kafka topics, and Grafana dashboards, is kept as code and checked
+in the build as well. After each deployment, a few **smoke tests** then
+check that the application reaches the real services in that environment:
+it can log in, read from its schema, and publish to its topic.
 
 ## What else to test
 

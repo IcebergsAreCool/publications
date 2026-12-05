@@ -27,16 +27,16 @@ and the compiler checks more of it.
 
 ## How Java releases work today
 
-Java has a new release every six months, in March and September. Every
-two years, one release is a **long-term support (LTS)** release that
-vendors maintain for many years. Java 21 (2023) and Java 25 (2025) are LTS
+Java has a new release every six months, in March and September. Every two
+years, one of them is a **long-term support (LTS)** release that vendors
+maintain for many years. Java 21 (2023) and Java 25 (2025) are LTS
 releases; the next one is planned for 2027.
 
 New language features usually arrive as *preview* features first. They can
 still change, and they must be switched on explicitly. A business
-application that should run for years uses LTS releases and final
-features only. This book follows that rule: everything in it is final in
-Java 25.
+application that should run for years is better off with LTS releases and
+final features only. This book follows that rule: everything in it is
+final in Java 25.
 
 ## Records for values and events
 
@@ -44,11 +44,11 @@ A **record** is a class that only carries data. Java generates the
 constructor, the accessors, `equals`, `hashCode`, and `toString`. Records
 are immutable: once created, their values do not change.
 
-Records are a natural fit for **value objects**: small domain objects that
-are defined only by their values, such as a ticket number, a priority, or
-a time span ([Chapter 03](03-domain-modelling.md) explains the term). A
-*compact constructor* checks the values, so an invalid value object can
-never exist:
+That makes records a natural fit for **value objects**, the small domain
+objects that are defined only by their values, such as a ticket number, a
+priority, or a time span ([Chapter 03](03-domain-modelling.md) explains the
+term). A *compact constructor* checks the values, so an invalid value
+object can never exist:
 
 ```java
 public record TicketNumber(String value) {
@@ -64,10 +64,10 @@ public record TicketNumber(String value) {
 }
 ```
 
-Any code that receives a `TicketNumber` can rely on it being valid. No
-other part of the application has to check the format again.
+Any code that receives a `TicketNumber` can rely on it being valid. No other
+part of the application has to check the format again.
 
-Records are just as good for **domain events** and for the commands and
+Records are just as good for **domain events**, and for the commands and
 results of use cases:
 
 ```java
@@ -79,14 +79,14 @@ public record TicketCreated(
 }
 ```
 
-Records are not a good fit for objects whose state changes over time and
-that have an identity of their own, such as a ticket. Those remain ordinary
+They are not a good fit for objects whose state changes over time and that
+have an identity of their own, such as a ticket. Those remain ordinary
 classes, as Chapter 12 shows.
 
 ## Sealed types for states and outcomes
 
-A **sealed** interface lists all of its subtypes. Nobody outside the list
-can add another one. That makes it the right tool for a value that is
+A **sealed** interface lists all of its subtypes, and nobody outside the
+list can add another one. That makes it the right tool for a value that is
 always *one of a fixed set of cases*, such as the state of a ticket:
 
 ```java
@@ -106,8 +106,8 @@ has a solution; a new ticket does not. With a plain enum and a set of
 nullable fields, that rule would live only in comments.
 
 Sealed types also suit the **outcome of a use case** when there are several
-expected results. Assigning a ticket can succeed, or find that no team has
-the required skill. Both are normal business outcomes, not errors:
+expected results. Assigning a ticket can succeed, or it can find that no
+team has the required skill. Both are normal business outcomes, not errors:
 
 ```java
 public sealed interface AssignmentOutcome {
@@ -122,8 +122,8 @@ database that does not answer, a bug.
 ## Pattern matching
 
 **Pattern matching** tests the type and shape of a value and takes it apart
-in one step. With a `switch` over a sealed type, the compiler checks that
-every case is handled:
+in one step. Used in a `switch` over a sealed type, it lets the compiler
+check that every case is handled:
 
 ```java
 boolean deadlineClockRuns = switch (ticket.state()) {
@@ -134,10 +134,10 @@ boolean deadlineClockRuns = switch (ticket.state()) {
 ```
 
 The underscore `_` means "this value is not used". There is no `default`
-branch, on purpose. When someone adds a new state to `TicketState`, this
-`switch` no longer compiles, and the compiler lists every place where the
-new state needs a decision. That is the opposite of the old `if` chain,
-which silently ignored the new case.
+branch, and that is on purpose. When someone adds a new state to
+`TicketState`, this `switch` no longer compiles, and the compiler lists
+every place where the new state needs a decision. That is the opposite of
+the old `if` chain, which silently ignored the new case.
 
 **Record patterns** go one step further and take a record apart:
 
@@ -157,21 +157,19 @@ A `when` clause adds a condition, for example
 ## Immutability and collections
 
 Business objects that do not change are easier to reason about, to share
-between threads, and to test. Make values immutable by default:
+between threads, and to test. So make values immutable by default. Records
+take care of values, events, commands, and results. Where a domain object
+receives a collection, it copies it with `List.copyOf` or `Set.copyOf`,
+which also rejects `null` elements. And where it hands a collection out, it
+returns an unmodifiable one, never its internal list.
 
-- Use records for values, events, commands, and results.
-- Copy incoming collections with `List.copyOf` or `Set.copyOf`, which also
-  rejects `null` elements.
-- Return unmodifiable collections from domain objects, never the internal
-  list.
-
-**Sequenced collections** give lists and ordered sets a common way to
-reach their ends: `comments.getFirst()` and `comments.getLast()` replace
+**Sequenced collections** give lists and ordered sets a common way to reach
+their ends: `comments.getFirst()` and `comments.getLast()` replace
 `comments.get(comments.size() - 1)`.
 
-Use `Optional` as a return type when a result may be absent, such as
-`findTicket(id)`. Do not use it for fields or parameters; there, a clear
-design or a separate method is better.
+`Optional` is the right return type when a result may be absent, such as
+`findTicket(id)`. It is not meant for fields or parameters; there, a clearer
+design or a separate method works better.
 
 ## Lambdas and streams
 
@@ -179,8 +177,8 @@ A **lambda expression** is a short, unnamed function that can be passed
 around like a value: `ticket -> ticket.isOpen()` takes a ticket and returns
 whether it is open. A **method reference** such as `Ticket::isOpen` says the
 same thing even more briefly. Lambdas arrived in Java 8 and are now part of
-almost every Java program; this section shows where they help business
-code and where they hurt it.
+almost every Java program. This section shows where they help business
+code, and where they hurt it.
 
 ### Functional interfaces
 
@@ -189,9 +187,9 @@ single abstract method. Java provides general ones, such as `Predicate`
 (a test), `Function` (a conversion), `Supplier` (something that delivers a
 value), and `Comparator` (an order).
 
-In the core, prefer interfaces named in the language of the business over
-the general ones. A `Function<NewTicket, Optional<TeamId>>` says little; a
-`RoutingRule` says what it is for:
+In the core, interfaces named in the language of the business are better
+than the general ones. A `Function<NewTicket, Optional<TeamId>>` says
+little; a `RoutingRule` says what it is for:
 
 ```java
 @FunctionalInterface
@@ -200,8 +198,8 @@ public interface RoutingRule {
 }
 ```
 
-Small rules can then be written as lambdas and kept in a list. The first
-rule that has an answer wins:
+Small rules can then be written as lambdas and kept in a list, where the
+first rule that has an answer wins:
 
 ```java
 List<RoutingRule> rules = List.of(
@@ -215,14 +213,14 @@ Optional<TeamId> team = rules.stream()
         .findFirst();
 ```
 
-When a rule grows beyond one line, give it a name: a class that implements
-`RoutingRule`, with its own tests.
+When a rule grows beyond one line, it deserves a name: a class that
+implements `RoutingRule`, with its own tests.
 
 ### Comparators
 
 The queue of a support agent is sorted: highest priority first, and among
 equal priorities, the oldest ticket first. `Comparator` builds such an
-order from method references, and the code reads like the rule:
+order from method references, and the code reads like the rule itself:
 
 ```java
 Comparator<Ticket> queueOrder =
@@ -232,9 +230,10 @@ Comparator<Ticket> queueOrder =
 
 ### Streams
 
-A **stream** processes the elements of a collection step by step: filter
-some, convert them, then collect a result. Each step takes a lambda.
-Streams suit questions that business code asks about collections:
+A **stream** processes the elements of a collection step by step: it
+filters some, converts them, and collects a result, with a lambda for each
+step. Streams suit the questions that business code asks about
+collections:
 
 ```java
 // Tickets that have waited more than seven days for the customer: send a reminder
@@ -254,25 +253,27 @@ immutability above.
 
 ### When a loop is better
 
-Lambdas and streams make code shorter, but not always clearer. Some
-guidelines:
+Lambdas and streams make code shorter, but not always clearer.
 
-- **No side effects in streams.** A stream that changes tickets, saves
-  them, or sends emails from inside `map` or `forEach` hides what the code
-  does. Use a stream to compute a result, and a plain `for` loop to act on
-  it.
-- **Name long chains.** When a stream has more than a few steps, or a
-  lambda more than one line, move parts into methods with names from the
-  business. `tickets.stream().filter(this::needsEscalation)` explains
-  itself; a five-line lambda does not.
-- **Mind checked exceptions.** The standard functional interfaces cannot
-  throw them. If the code inside a lambda must handle a checked exception,
-  a loop is usually clearer than wrapping it.
-- **No parallel streams in requests.** `parallelStream()` uses a shared
-  pool of threads for the whole application. In a server that already
-  handles many requests at once, it rarely makes anything faster.
-- **Loops are fine.** A simple loop that anyone can read is better than a
-  clever stream that only its author understands.
+The most important rule is to keep **side effects** out of streams. A
+stream that changes tickets, saves them, or sends emails from inside `map`
+or `forEach` hides what the code does. Use a stream to compute a result,
+and a plain `for` loop to act on it.
+
+Long chains need names. When a stream has more than a few steps, or a
+lambda runs over more than one line, move the parts into methods named
+after the business. `tickets.stream().filter(this::needsEscalation)`
+explains itself; a five-line lambda does not.
+
+Two technical limits are worth knowing. The standard functional interfaces
+cannot throw checked exceptions, so code inside a lambda that must handle
+one is usually clearer as a loop. And `parallelStream()` uses a pool of
+threads shared by the whole application; in a server that already handles
+many requests at once, it rarely makes anything faster, so leave it out of
+request handling.
+
+Above all, loops are fine. A simple loop that anyone can read is better
+than a clever stream that only its author understands.
 
 Since Java 24, *stream gatherers* let you add your own steps to a stream,
 such as sliding windows over a series of values. Business code rarely
@@ -280,8 +281,8 @@ needs them.
 
 ## Time: deadlines need care
 
-Deadlines are the heart of the helpdesk, and time is easy to get wrong.
-The `java.time` package gives each concept its own type:
+Deadlines are the heart of the helpdesk, and time is easy to get wrong. The
+`java.time` package gives each concept its own type:
 
 | Type | Use it for |
 | --- | --- |
@@ -293,7 +294,7 @@ The `java.time` package gives each concept its own type:
 Never call `Instant.now()` inside the core. Pass a `java.time.Clock` in
 instead. In production, it is the system clock; in a test, it is a fixed
 clock that can be moved forward. That way, a test can check what happens
-when a deadline passes over a weekend without waiting for one.
+when a deadline passes over a weekend, without waiting for one.
 
 ## Virtual threads
 
@@ -304,10 +305,11 @@ answered with reactive programming, which scales well but makes business
 code hard to read, debug, and test.
 
 **Virtual threads** solve the problem in the runtime instead. They are
-lightweight threads managed by the JVM; an application can run hundreds of
-thousands of them. When a virtual thread waits for I/O, it releases its
-operating system thread for other work. Simple, blocking code, read from
-top to bottom, now scales as well as reactive code for this kind of load.
+lightweight threads managed by the JVM, and an application can run
+hundreds of thousands of them. When a virtual thread waits for I/O, it
+releases its operating system thread for other work. Simple, blocking
+code, read from top to bottom, now scales as well as reactive code for this
+kind of load.
 
 ```java
 try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -316,15 +318,12 @@ try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
 }   // waits until both tasks are done
 ```
 
-Three things to know:
-
-- Virtual threads help when code *waits*. They do not make calculations
-  faster.
-- Since Java 24, `synchronized` blocks no longer tie a virtual thread to
-  its operating system thread, a problem in Java 21 that many older
-  articles still warn about.
-- Limit access to scarce resources, such as database connections, with
-  pools or semaphores, not by limiting threads.
+Virtual threads help when code *waits*; they do not make calculations
+faster. Many older articles warn that `synchronized` blocks tie a virtual
+thread to its operating system thread. That was true in Java 21, but has no
+longer been the case since Java 24. What remains true is that scarce
+resources, such as database connections, still need limits. Set them with
+pools or semaphores, not by limiting the number of threads.
 
 In this book, the core does not start threads at all. The framework runs
 requests and Kafka consumers on virtual threads, and the core stays plain,
@@ -332,19 +331,19 @@ synchronous Java.
 
 **Scoped values**, final in Java 25, are the modern replacement for
 `ThreadLocal`: a value that is visible to everything a piece of code calls,
-for a limited time. Adapters can use them for technical context such as a
+for a limited time. Adapters can use them for technical context, such as a
 request ID. The core receives what it needs, such as the user who is
 acting, as an explicit parameter instead.
 
 ## What this book does not use
 
-- **Lombok.** Records cover most of what it was used for, and the rest is
-  better written out.
-- **Framework annotations in the core.** The core is plain Java; see
-  [Chapter 04](04-architecture.md).
-- **Checked exceptions for business outcomes.** Expected outcomes are
-  sealed types; real errors are unchecked exceptions.
-- **Preview features.** They may change before they become final.
+Some familiar tools are missing from this book on purpose. Records cover
+most of what **Lombok** was used for, and the rest is better written out.
+**Framework annotations** stay out of the core, which remains plain Java
+([Chapter 04](04-architecture.md)). **Checked exceptions** are not used for
+business outcomes: expected outcomes are sealed types, and real errors are
+unchecked exceptions. And **preview features** are left out, because they
+may still change before they become final.
 
 ## Summary
 

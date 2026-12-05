@@ -14,23 +14,21 @@
 
 ## The problem: a resolved ticket and a running clock
 
-A support agent resolves a ticket. Two things must happen: the Tickets
+A support agent resolves a ticket. Two things must now happen: the Tickets
 module saves the new state in its database, and the Service levels module
 stops the deadline clock.
 
 The obvious code does both in a row: save the ticket, then send a
-`TicketResolved` event to Kafka. Now consider what can go wrong:
+`TicketResolved` event to Kafka. But consider what can go wrong. If the
+database commit succeeds and the application crashes before the event is
+sent, the ticket is resolved but the clock keeps running, and an hour later
+the team lead receives a warning about a solved ticket. If the code sends
+the event first and the database commit then fails, the clock stops for a
+ticket that is still open, and its deadline is never watched again.
 
-- The database commit succeeds, then the application crashes before the
-  event is sent. The ticket is resolved, but the clock keeps running, and
-  an hour later the team lead receives a warning about a solved ticket.
-- The event is sent first, then the database commit fails. The clock
-  stops for a ticket that is still open, and its deadline is never
-  watched again.
-
-This is the **dual-write problem**: two systems, the database and Kafka,
-cannot be updated together in one transaction. This chapter shows how to
-design data and transactions so that such problems cannot occur.
+This is the **dual-write problem**. Two systems, here the database and
+Kafka, cannot be updated together in one transaction. This chapter shows
+how to design data and transactions so that such problems cannot occur.
 
 ## Transactions follow aggregates
 
@@ -50,37 +48,42 @@ app, the partner API, or an AI agent, the transaction is the same.
 
 ### Two people, one ticket
 
-Two support agents open the same ticket. One adds a comment, the other
+Two support agents open the same ticket. One adds a comment while the other
 resolves it. Without protection, the second save silently overwrites the
 first.
 
 **Optimistic locking** prevents this. Each aggregate has a version number
 that increases with every change. When an agent saves, the database checks
-that the version is still the one the agent loaded. If not, the save is
-rejected, and the agent sees a message: "This ticket was changed in the
-meantime. Please reload." Conflicts are rare, so nobody waits for locks.
+that the version is still the one the agent loaded. If it is not, the save
+is rejected, and the agent sees a message: "This ticket was changed in the
+meantime. Please reload." Because such conflicts are rare, nobody has to
+wait for locks.
 
 ## Strong inside, eventual between
 
 Inside an aggregate, consistency is **strong**: after the transaction,
 everything is right. Between aggregates, and especially between modules,
-consistency is **eventual**: for a short time, two modules may see
+consistency is **eventual**. For a short time, two modules may see
 different states, until the event between them has been processed.
 
-In the helpdesk, this is usually a few hundred milliseconds. The business
-can live with that, as long as the design takes it into account:
+In the helpdesk, this short time is usually a few hundred milliseconds.
+The business can live with that, as long as the design takes it into
+account.
 
-- **Use the time of the event, not the time of processing.** When the
-  Service levels module receives `TicketResolved`, it stops the clock at
-  the time in the event. If the event arrives a second late, the deadline
-  is still measured correctly.
-- **Expect events for things you have not seen yet.** A `TicketAssigned`
-  event may arrive before the module has processed `TicketCreated`, if the
-  two travel on different topics. The consumer either waits for the
-  missing data or creates a placeholder.
-- **Ask the business what a short delay means.** For a deadline warning,
-  a second does not matter. For a payment, it might. If strong consistency
-  across two parts is truly needed, they probably belong in one aggregate.
+The first thing to get right is time. When the Service levels module
+receives `TicketResolved`, it stops the clock at the time recorded in the
+event, not at the time it processes the event. If the event arrives a
+second late, the deadline is still measured correctly.
+
+The second is order. A `TicketAssigned` event may arrive before the module
+has processed `TicketCreated`, if the two travel on different topics. A
+consumer must be ready for events about things it has not seen yet, either
+by waiting for the missing data or by creating a placeholder.
+
+Finally, ask the business what a short delay means. For a deadline
+warning, a second does not matter. For a payment, it might. And if two
+parts truly need strong consistency between them, they probably belong in
+one aggregate.
 
 ## The transactional outbox
 
@@ -105,11 +108,11 @@ sequenceDiagram
 ```
 
 Either both the ticket and the event are saved, or neither is. A separate
-step, the **outbox relay**, reads new entries and publishes them to Kafka.
-If the relay crashes after publishing but before marking the entry, it
-publishes the event again after a restart. The outbox therefore delivers
-every event **at least once**, possibly more than once, and consumers must
-cope with that.
+step, the **outbox relay**, then reads new entries and publishes them to
+Kafka. If the relay crashes after publishing but before marking the entry
+as sent, it publishes the event again after a restart. The outbox therefore
+delivers every event **at least once**, possibly more than once, and
+consumers must be able to cope with that.
 
 The relay can be part of the application, polling the outbox table, or a
 tool that reads the database's change log, such as Debezium. This book
@@ -119,28 +122,27 @@ starts with the simpler first option.
 
 Kafka, like the outbox, delivers events at least once. A consumer that
 processes the same `TicketResolved` twice must not do any harm. Such a
-consumer is **idempotent**: processing an event once or several times has
-the same effect.
+consumer is called **idempotent**: processing an event once or several
+times has the same effect.
 
-There are two ways to get there:
+Many operations are naturally idempotent when designed with care. Stopping
+a clock that is already stopped, for example, changes nothing. Where that
+is not the case, the consumer remembers which events it has processed.
+Every event carries a unique ID, and the consumer stores the IDs it has
+seen, in the same transaction as its own changes. Any ID it has already
+seen is skipped.
 
-- **Natural idempotence.** Stopping a clock that is already stopped
-  changes nothing. Many operations are idempotent when designed with care.
-- **Remembering processed events.** Every event carries a unique ID. The
-  consumer stores the IDs it has processed, in the same transaction as its
-  own changes, and skips any ID it has already seen.
-
-Order matters too. Events for the same ticket must be processed in the
-order they happened. Kafka guarantees order within a *partition*, and all
-events with the same key go to the same partition. Using the ticket ID as
-the key keeps every ticket's events in order
+Order matters as well. Events for the same ticket must be processed in the
+order in which they happened. Kafka guarantees order within a *partition*,
+and all events with the same key go to the same partition. Using the ticket
+ID as the key therefore keeps each ticket's events in order
 ([Chapter 06](06-integration.md)).
 
 ## Local copies instead of shared tables
 
-The Tickets module needs to know a customer's contract level, to show it
-to the support agent and to sort the queue. The Customers module owns
-that data. There are three ways to get it:
+The Tickets module needs to know a customer's contract level, to show it to
+the support agent and to sort the queue. But the Customers module owns that
+data. There are three ways to get it:
 
 | Approach | Problem |
 | --- | --- |
@@ -149,85 +151,83 @@ that data. There are three ways to get it:
 | **Keep a local copy, updated from events** | The copy may be a moment out of date, which is acceptable here |
 
 This book uses local copies. The Tickets module listens to
-`ContractChanged` events and keeps a small table with the data it needs:
-customer ID, contract level, and calendar. It never stores more than it
-uses. Such a copy is also called a **read model**.
+`ContractChanged` events and keeps a small table with exactly the data it
+needs: customer ID, contract level, and calendar. It never stores more than
+it uses. Such a copy is also called a **read model**.
 
 A local copy can always be rebuilt by reading the events again from the
 beginning, as long as the topic keeps them. That is a good test of whether
-a copy is really just a copy.
+a copy really is just a copy.
 
 ## Data ownership
 
-Each module owns its data, and the infrastructure makes the borders real:
-
-- **Database.** Each module has its own schema and its own database user.
-  The user of the Tickets module cannot read the schema of the Customers
-  module, so an accidental join fails immediately.
-- **Kafka.** Each module writes only to its own topics. Other modules may
-  read them.
-- **Files.** Each module has its own storage bucket.
+Each module owns its data, and the infrastructure makes those borders real.
+In the database, each module has its own schema and its own database user.
+The user of the Tickets module cannot read the schema of the Customers
+module, so an accidental join fails at once. In Kafka, each module writes
+only to its own topics, which other modules may read. And in file storage,
+each module has its own bucket.
 
 Reports that need data from several modules are not built with
-cross-module joins. They read the events into a separate reporting store,
-or each module offers the figures it owns.
+cross-module joins. Instead, they read the events into a separate reporting
+store, or each module offers the figures it owns.
 
 ## Files and other kinds of data
 
 ### Attachments
 
 Ticket attachments, such as screenshots and log files, do not belong in
-the database. They are stored in **object storage**, a service that stores
+the database. They are stored in **object storage**, a service that keeps
 whole files under a name in a *bucket*. The database holds what the core
 needs to know about each file: its name, type, size, and a checksum.
 
-The file and its record cannot be saved in one transaction. The order
-makes this safe: first store the file, then save the record. If the
-record is never saved, an unused file remains in the bucket, which a
-regular clean-up removes. The reverse order would create records that
-point to missing files.
+The file and its record cannot be saved in one transaction, but the right
+order makes this safe. First store the file, then save the record. If the
+record is never saved, an unused file remains in the bucket, and a regular
+clean-up removes it. The reverse order would create records that point to
+missing files.
 
 ### Embeddings
 
 The AI feature "similar tickets" needs an **embedding** for each solved
 ticket: a list of numbers that represents the meaning of its text. The
 Tickets module stores them with the pgvector extension in its own
-PostgreSQL schema. Embeddings are derived data: if the model changes, they
-are calculated again from the tickets.
+PostgreSQL schema. Embeddings are derived data; if the model changes, they
+are simply calculated again from the tickets.
 
 ### History and audit
 
 The business wants to know how a ticket developed: who changed the
 priority, when it was assigned, what the customer was told. The domain
-events already contain this history. The Tickets module keeps an **audit
-trail** of who did what, when, and through which channel, in its own
-schema.
+events already contain this history. In addition, the Tickets module keeps
+an **audit trail** of who did what, when, and through which channel, in
+its own schema.
 
 Some applications go further and store *only* the events, rebuilding the
-current state from them. This is called **event sourcing**. It is powerful,
-but it adds complexity that most business applications do not need. This
-book stores the current state and the events, but not one instead of the
-other.
+current state from them each time. This is called **event sourcing**. It is
+powerful, but it adds complexity that most business applications do not
+need. This book stores both the current state and the events, rather than
+one instead of the other.
 
 ## Retention and deletion
 
-Tickets contain personal data: names, email addresses, sometimes more in
-the text and the attachments. Data protection law, such as the GDPR in the
-European Union, requires that it is not kept longer than needed and that
-it can be deleted on request.
+Tickets contain personal data: names, email addresses, and sometimes more
+in the text and the attachments. Data protection law, such as the GDPR in
+the European Union, requires that such data is not kept longer than needed,
+and that it can be deleted on request. Both are much easier when they are
+planned into the design.
 
-Plan for this in the design:
+Start by deciding how long tickets, attachments, and events are kept, and
+enforce those periods automatically. For deletion on request, use events
+again. When a customer contact must be erased, the Customers module
+publishes an event such as `ContactErased`, and every module that holds a
+copy of the contact's data reacts to it.
 
-- Decide how long tickets, attachments, and events are kept, and enforce
-  it automatically.
-- When a customer contact must be erased, the Customers module publishes
-  an event such as `ContactErased`. Every module that holds a copy of the
-  contact's data reacts to it.
-- Keep personal data in Kafka events to what is needed, because events
-  are copied to many places and kept for a while. An event can carry a
-  contact ID instead of a name and email address.
-- Remember the logs ([Chapter 09](09-running-in-the-cloud.md)). Personal
-  data does not belong there at all.
+Events need particular care, because they are copied to many places and
+kept for a while. Keep personal data in them to what is needed; an event
+can often carry a contact ID instead of a name and an email address. And
+remember the logs ([Chapter 09](09-running-in-the-cloud.md)): personal data
+does not belong there at all.
 
 ## Summary
 

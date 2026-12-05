@@ -17,15 +17,12 @@
 
 ## The problem: one word, four meanings
 
-Ask four people in the support company what a "customer" is.
-
-- Sales says: an organization with a contract, a contract level, and a
-  renewal date.
-- A support agent says: the person who wrote the ticket and is waiting for
-  an answer.
-- The team lead says: an organization whose tickets go to a particular
-  team.
-- The service-level manager says: a set of deadlines per priority.
+Ask four people in the support company what a "customer" is, and you get
+four answers. For sales, a customer is an organization with a contract, a
+contract level, and a renewal date. For a support agent, it is the person
+who wrote the ticket and is waiting for an answer. The team lead thinks of
+an organization whose tickets go to a particular team. And the
+service-level manager sees a set of deadlines per priority.
 
 All four are right. A single `Customer` class that tries to serve all of
 them grows into a class with forty fields, half of which are empty in any
@@ -82,9 +79,9 @@ the borders between contexts become visible on the wall.
 
 ## Bounded contexts
 
-A **bounded context** is a part of the business in which every term has
-one meaning. Inside it, a model is consistent; between contexts, the same
-word may mean different things, and that is fine.
+A **bounded context** is a part of the business in which every term has one
+meaning. Inside it, a model is consistent. Between contexts, the same word
+may mean different things, and that is fine.
 
 The helpdesk has four bounded contexts, and each becomes one business
 module of the application:
@@ -109,8 +106,8 @@ flowchart LR
     S -- "DeadlineAtRisk" --> M
 ```
 
-Each context publishes what happened in it, and other contexts react.
-None of them reads another's data directly. [Chapter 04](04-architecture.md)
+Each context publishes what happened in it, and other contexts react. None
+of them reads another's data directly. [Chapter 04](04-architecture.md)
 turns this into the module structure, and
 [Chapter 05](05-data-and-consistency.md) explains how each module keeps the
 data it needs from the others.
@@ -144,8 +141,8 @@ flowchart LR
     ACL -- "CreateTicket,<br/>AddComment" --> CORE[Tickets core:<br/>tickets, contacts,<br/>priorities, comments]
 ```
 
-For incoming emails, the translation has several steps, each a decision in
-the language of the helpdesk:
+For incoming emails, the translation has several steps, and each one is a
+decision in the language of the helpdesk:
 
 | Foreign model | Translation | Helpdesk model |
 | --- | --- | --- |
@@ -171,36 +168,35 @@ Priority priorityFor(PartnerAlarm alarm) {
 ```
 
 The translation works in the other direction too. When a support agent
-answers a ticket, the core produces a comment; the adapter turns it into an
-email with the right `In-Reply-To` header, so the customer's mail program
-shows the whole conversation.
+answers a ticket, the core produces a comment, and the adapter turns it
+into an email with the right `In-Reply-To` header, so the customer's mail
+program shows the whole conversation.
 
-Three properties make an anti-corruption layer work:
+For this to work, the anti-corruption layer must live in the adapters,
+never in the core. In the hexagon ([Chapter 04](04-architecture.md)), it is
+a driving adapter for incoming data and a driven adapter for outgoing data.
+The core offers use cases such as `CreateTicket` and `AddComment`, and does
+not know that some of them are called because an email arrived.
 
-- **It lives in the adapters, never in the core.** In the hexagon
-  ([Chapter 04](04-architecture.md)), it is a driving adapter for incoming
-  data and a driven adapter for outgoing data. The core offers use cases
-  such as `CreateTicket` and `AddComment`, and does not know that some of
-  them are called because an email arrived.
-- **It keeps foreign identifiers to itself.** The email's `Message-ID` or
-  the partner's alarm ID are stored in the adapter's own table, next to the
-  ticket number they belong to. The ticket itself does not carry them.
-- **It decides what to do with what does not fit.** An email from an
-  unknown sender, an alarm for a host that belongs to no customer: the
-  adapter rejects, parks, or reports them, according to a rule the business
-  has agreed. It does not pass half-translated data to the core.
+The layer also keeps foreign identifiers to itself. The email's
+`Message-ID` and the partner's alarm ID are stored in the adapter's own
+table, next to the ticket number they belong to; the ticket itself does not
+carry them. And the layer decides what to do with whatever does not fit.
+An email from an unknown sender, or an alarm for a host that belongs to no
+customer, is rejected, parked, or reported according to a rule the
+business has agreed. Half-translated data never reaches the core.
 
 The benefit shows when a foreign system changes. If the partner moves from
 five severities to three, or the company replaces its email system, only
 the anti-corruption layer changes. The business rules, and their tests,
 stay as they are.
 
-An anti-corruption layer costs mapping code that has to be maintained. It
-is worth it for systems the context does not control: external partners,
-standard software, and legacy applications
-([Chapter 10](10-change-over-time.md) uses one to replace the old
-helpdesk). Between the helpdesk's own modules, it is usually not needed,
-because their events are designed together, in a shared language.
+The price is mapping code that has to be maintained. It is worth paying
+for systems the context does not control: external partners, standard
+software, and legacy applications ([Chapter 10](10-change-over-time.md)
+uses an anti-corruption layer to replace the old helpdesk). Between the
+helpdesk's own modules, it is usually not needed, because their events are
+designed together, in a shared language.
 
 ## The building blocks inside a context
 
@@ -215,50 +211,45 @@ tickets.
 
 ### Value objects
 
-A **value object** is defined only by its values and has no identity of
-its own. Priority, ticket number, email address, and a duration of four
+A **value object** is defined only by its values and has no identity of its
+own. Priority, ticket number, email address, and a duration of four
 business hours are value objects. Two value objects with the same values
 are equal and interchangeable.
 
 Value objects are small, immutable, and check themselves when they are
 created ([Chapter 02](02-modern-java.md) shows records for this). They take
-rules out of the entities: the rule that a ticket number has the form
-`HD-` plus six digits lives in `TicketNumber`, nowhere else. A good model
-has many value objects and few entities.
+rules out of the entities: the rule that a ticket number has the form `HD-`
+plus six digits lives in `TicketNumber`, nowhere else. A good model has
+many value objects and few entities.
 
 ### Aggregates
 
 An **aggregate** is a group of objects that is always changed together and
-kept consistent in one transaction. One entity is the *root*; other code
-may only reach the aggregate through it.
+kept consistent in one transaction. One entity is the *root*, and other
+code may only reach the aggregate through it.
 
 In the helpdesk, a ticket with its comments and attachment references is
-one aggregate. Its rules, called **invariants**, hold after every change:
+one aggregate. Its rules, called **invariants**, hold after every change. A
+ticket can only be resolved with a solution text. Only an open ticket can
+receive comments from a support agent. A resolved ticket can be reopened
+within 14 days; after that, the customer opens a new ticket. And a comment
+marked as internal is never shown to the customer.
 
-- A ticket can only be resolved with a solution text.
-- Only an open ticket can receive comments from a support agent.
-- A resolved ticket can be reopened within 14 days; after that, the
-  customer opens a new ticket.
-- A comment marked as internal is never shown to the customer.
-
-Four rules guide the design of aggregates:
-
-1. **Keep them small.** An aggregate holds only what its invariants need.
-   A ticket does not contain its customer or its team.
-2. **Change one aggregate per transaction.** If a use case seems to need
-   two, one of them reacts to an event later.
-3. **Refer to other aggregates by ID.** A ticket stores a `CustomerId`, not
-   a `Customer` object.
-4. **Let the aggregate enforce its own rules.** Methods such as
-   `resolve(solution)` and `reopen(now)` check the invariants; there are no
-   setters that bypass them.
+Designing aggregates well comes down to a few habits. Keep them small: an
+aggregate holds only what its invariants need, so a ticket does not contain
+its customer or its team. It refers to them by ID instead, storing a
+`CustomerId` rather than a `Customer` object. Change only one aggregate per
+transaction; if a use case seems to need two, one of them can react to an
+event a moment later. And let the aggregate enforce its own rules. Methods
+such as `resolve(solution)` and `reopen(now)` check the invariants, and
+there are no setters that bypass them.
 
 ### Domain events
 
 A **domain event** records something that happened in the business, named
 in the past tense: `TicketCreated`, `TicketAssigned`, `DeadlineMissed`.
-Aggregates produce events when they change. Other parts of the same module,
-and other modules, react to them.
+Aggregates produce events when they change, and other parts of the same
+module, as well as other modules, react to them.
 
 Events are facts. They are never changed after they happen, and they carry
 the data that a reader needs to understand them without asking back.
@@ -278,9 +269,9 @@ contract ended last week. May they open a ticket at all?
 
 Every business application checks values like these, and in many
 applications the checks are scattered: some in the React app, some in the
-REST resource, some in a database constraint, and some nowhere. The
-result is rules that contradict each other, and data that breaks rules
-nobody remembers. A model gives each kind of check a fixed place.
+REST resource, some in a database constraint, and some nowhere. The result
+is rules that contradict each other, and data that breaks rules nobody
+remembers. A model gives each kind of check a fixed place.
 
 ### Four kinds of checks
 
@@ -314,12 +305,12 @@ public record TicketTitle(String value) {
 }
 ```
 
-Code that receives a `TicketTitle` never checks the length again; it
-cannot be wrong. Aggregates follow the same principle: their methods check
-the invariants before they change anything, and there are no setters that
-skip the check. Such a model is called an **always-valid domain model**.
-The alternative, objects that may be invalid plus an `isValid()` method
-that someone has to remember to call, fails sooner or later.
+Code that receives a `TicketTitle` never checks the length again; it cannot
+be wrong. Aggregates follow the same principle: their methods check the
+invariants before they change anything, and there are no setters that skip
+the check. Such a model is called an **always-valid domain model**. The
+alternative, objects that may be invalid plus an `isValid()` method that
+someone has to remember to call, fails sooner or later.
 
 ### Rules that need more than one value
 
@@ -348,25 +339,25 @@ public final class CriticalPriorityPolicy {
 The use case loads the data the policy needs, here the contract level from
 the module's local copy ([Chapter 05](05-data-and-consistency.md)), and
 calls the policy before it creates the ticket. The policy itself loads
-nothing, so it is tested with plain values.
+nothing, so it can be tested with plain values.
 
 ### Rules across modules
 
 "The assigned team must serve this customer" depends on data that the
 Teams module owns. The Tickets module checks it against its local copy,
 which may be a moment out of date. For rules like this, ask the business
-what happens in the rare case that the copy was wrong. Usually the answer
-is a correction afterwards, not a refusal in advance: when the Teams module
-learns of an assignment that no longer fits, it publishes an event, and
-the ticket is reassigned. Trying to make such a rule hold at every moment
-across modules would couple the modules tightly again.
+what should happen in the rare case that the copy was wrong. Usually the
+answer is a correction afterwards, not a refusal in advance: when the Teams
+module learns of an assignment that no longer fits, it publishes an event,
+and the ticket is reassigned. Trying to make such a rule hold at every
+moment across modules would couple the modules tightly again.
 
 ### Telling the user what is wrong
 
 A customer contact who fills in a form wants to see every problem at once,
 not one after the other. Value objects and aggregates stop at the first
-broken rule, which is right for them. The use case collects the results
-for the user: it creates each value, catches the `InvalidValue` of each
+broken rule, which is right for them. So the use case collects the results
+for the user. It creates each value, catches the `InvalidValue` of each
 field, runs the policies, and returns all **violations** together as an
 expected outcome:
 
@@ -381,64 +372,63 @@ public record Violation(String field, String code, String message) {}
 
 Each violation names the field, a stable code, and a message in the
 language of the business. The REST adapter turns `Rejected` into an error
-response that lists them; the MCP adapter returns them to the AI agent; the
-React app shows each message next to its field. Callers react to the
-code, never to the message text, so messages can be reworded and
-translated freely.
+response that lists them, the MCP adapter returns them to the AI agent, and
+the React app shows each message next to its field. Callers react to the
+code, never to the message text, so messages can be reworded and translated
+freely.
 
 ### What the other layers do
 
 The core is the authority on every business rule, but it is not the only
-place that checks input:
+place that checks input. The frontend checks formats as a convenience, so
+that users get feedback while they type. It never decides a business rule,
+though: a request that passes the frontend can still be rejected by the
+core.
 
-- **The frontend** checks formats as a convenience, so users get feedback
-  while typing. It never decides a business rule; a request that passes
-  the frontend can still be rejected by the core.
-- **The driving adapter** rejects input that cannot even be read: missing
-  fields, wrong types, text far beyond any limit. Bean Validation
-  annotations, such as `@NotBlank` and `@Size`, are useful there, in the
-  adapter's request classes, never in the core.
-- **The database** has constraints such as `NOT NULL` and unique keys as a
-  last line of defense against bugs, not as the place where rules live.
+The driving adapter rejects input that cannot even be read, such as
+missing fields, wrong types, or text far beyond any limit. Bean Validation
+annotations like `@NotBlank` and `@Size` are useful there, in the adapter's
+request classes, but never in the core. Behind everything, the database has
+constraints such as `NOT NULL` and unique keys. They are a last line of
+defense against bugs, not the place where rules live.
 
-Repeating a format check in the frontend or adapter is fine; it is cheap,
-and the value object still has the final word. Repeating a business rule
-outside the core is not: the copies drift apart.
+Repeating a format check in the frontend or the adapter is fine; it is
+cheap, and the value object still has the final word. Repeating a business
+rule outside the core is not, because the copies drift apart.
 
-### Rules change: keep them findable
+### Keeping rules easy to change
 
-Business rules change more often than any other part of the code. Some
-habits keep that cheap:
+Business rules change more often than any other part of the code, and a
+few habits keep that cheap. The most important one is to keep each rule in
+exactly one place; if it appears in two, one of them will be forgotten at
+the next change. Name the rule after the business, too. A class called
+`CriticalPriorityPolicy` is found by anyone who hears "the rule about
+critical priority".
 
-- **One rule, one place.** If a rule appears in two places, one of them
-  will be forgotten at the next change.
-- **Name rules after the business.** A class `CriticalPriorityPolicy` is
-  found by anyone who hears "the rule about critical priority".
-- **Put limits that differ per contract into the contract,** not into the
-  code. The maximum number of attachments may be one of them.
-- **Test every rule,** including its edge cases: exactly 5 characters,
-  exactly 200, a contract that ends today.
+Limits that differ from contract to contract, such as the maximum number
+of attachments, belong in the contract rather than in the code. And every
+rule deserves a test, including its edge cases: exactly 5 characters,
+exactly 200, a contract that ends today.
 
 ## The service-level clock: a worked example
 
 The Service levels context shows why modelling pays off. A naive design
 adds two date fields, `responseDue` and `resolutionDue`, to the ticket
-table. Then the rules arrive:
-
-- Deadlines count in business hours, according to the customer's
-  contract and calendar.
-- The clock stops while the ticket waits for the customer and starts
-  again when the customer replies.
-- A premium contract counts around the clock.
-- When 80 percent of the time has passed, the team lead is warned.
+table. Then the rules arrive. Deadlines count in business hours, according
+to the customer's contract and calendar. The clock stops while the ticket
+waits for the customer, and starts again when the customer replies. A
+premium contract counts around the clock. And when 80 percent of the time
+has passed, the team lead must be warned. Two date fields cannot carry
+these rules.
 
 In a model, the Service levels context has its own aggregate, a
 `ServiceLevelClock` for each ticket. It reacts to the ticket's events: it
-starts on `TicketCreated`, pauses on "waiting for customer", resumes on a
-customer reply, and stops on `TicketResolved`. It knows the contract's
-calendar, and it emits `DeadlineAtRisk` and `DeadlineMissed`. The Tickets
-context knows nothing about business hours, and the Service levels context
-knows nothing about comments. Each can change without the other.
+starts on `TicketCreated`, pauses while the ticket waits for the customer,
+resumes on a customer reply, and stops on `TicketResolved`. It knows the
+contract's calendar, and it emits `DeadlineAtRisk` and `DeadlineMissed`.
+The Tickets context knows nothing about business hours, and the Service
+levels context knows nothing about comments, so each can change without the
+other.
 
 ## Keep simple things simple
 
@@ -463,7 +453,7 @@ ceremony as the ticket lifecycle.
 
 Chapter 12 builds the ticket and the service-level clock as aggregates in
 plain Java, with value objects as records and ticket states as a sealed
-type. Chapter 13 adds the policies and collects violations in the
-use cases, Chapter 15 turns them into error responses for REST and MCP, and
-Chapter 18 shows them next to the fields of the React forms. Chapter 16 turns the domain events into Kafka events between the
-modules.
+type. Chapter 13 adds the policies and collects violations in the use
+cases. Chapter 15 turns the violations into error responses for REST and
+MCP, and Chapter 18 shows them next to the fields of the React forms.
+Chapter 16 turns the domain events into Kafka events between the modules.
