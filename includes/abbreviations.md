@@ -1,4 +1,5 @@
 *[ACID]: Atomicity, consistency, isolation, durability: the guarantees of a database transaction
+*[ADR]: Architecture decision record
 *[AKS]: Azure Kubernetes Service
 *[API]: Application programming interface
 *[BCE]: Boundary-Control-Entity
@@ -10,6 +11,7 @@
 *[CI]: Continuous integration: the automated build and test pipeline
 *[CLI]: Command-line interface
 *[CORS]: Cross-origin resource sharing: rules for which websites may call an API from the browser
+*[CPU]: Central processing unit
 *[CRUD]: Create, read, update, delete
 *[CSP]: Content Security Policy: a browser header that restricts what a page may load and run
 *[CSRF]: Cross-site request forgery: a foreign website making the browser send a request as the user

@@ -366,36 +366,36 @@ with the book.
 
 ### Part I: Theory
 
-- **01 — What makes a business application modern:** long life, changing
+- [01 — What makes a business application modern](chapters/01-modern-business-applications.md): long life, changing
   rules, many clients including AI agents, compliance, and the cloud, and
   what each demands from the design.
-- **02 — Modern Java for business code:** records, sealed types, pattern
+- [02 — Modern Java for business code](chapters/02-modern-java.md): records, sealed types, pattern
   matching, virtual threads, and how they make business code clearer and
   simpler.
-- **03 — Modelling the business domain:** domain-driven design in practice:
+- [03 — Modelling the business domain](chapters/03-domain-modelling.md): domain-driven design in practice:
   bounded contexts, aggregates, value objects, and domain events.
-- **04 — Architecture: hexagon and modular monolith:** core, ports, and
+- [04 — Architecture: hexagon and modular monolith](chapters/04-architecture.md): core, ports, and
   adapters; AI models as adapters that only propose; modules with clear
   borders; when microservices are worth their cost.
-- **05 — Data, transactions, and consistency:** where transactions begin and
+- [05 — Data, transactions, and consistency](chapters/05-data-and-consistency.md): where transactions begin and
   end, strong consistency inside a module, eventual consistency between
   modules, the transactional outbox, and where files belong.
-- **06 — Integration: APIs and events:** contract-first REST APIs for the
+- [06 — Integration: APIs and events](chapters/06-integration.md): contract-first REST APIs for the
   own frontend and for partners, MCP for AI agents, errors, and versioning;
   event-driven integration with Kafka: topics, partitions, ordering,
   delivery guarantees, and event schemas.
-- **07 — Security and identity:** authentication with OpenID Connect,
+- [07 — Security and identity](chapters/07-security-and-identity.md): authentication with OpenID Connect,
   central access control in the identity provider, what the core still
   decides, AI agents acting for a user, multi-tenancy, and audit.
-- **08 — Testing strategy:** what to test at each level, why most tests
+- [08 — Testing strategy](chapters/08-testing-strategy.md): what to test at each level, why most tests
   should run without a framework, and how to test features whose answers
   vary.
-- **09 — Running in the cloud:** configuration, health, logs, metrics, and
+- [09 — Running in the cloud](chapters/09-running-in-the-cloud.md): configuration, health, logs, metrics, and
   traces; log monitoring and incidents; API gateways, AI gateways, static content, and running on
   Kubernetes with a stateless cluster; and working with the departments
   that provide the shared services: what to ask for, what to supply as
   code, and what to agree on.
-- **10 — Change over time:** evolving the database, APIs, and module
+- [10 — Change over time](chapters/10-change-over-time.md): evolving the database, APIs, and module
   borders, and modernizing a legacy application step by step.
 
 ### Part II: Practice

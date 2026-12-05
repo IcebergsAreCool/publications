@@ -115,5 +115,16 @@ nav:
         - Glossary: ai-ready-application-guide/glossary.md
   - Modern Business Applications in Java:
       - modern-business-applications-java/index.md
+      - "Part I: Theory":
+        - "01 What makes a business application modern": modern-business-applications-java/chapters/01-modern-business-applications.md
+        - "02 Modern Java for business code": modern-business-applications-java/chapters/02-modern-java.md
+        - "03 Modelling the business domain": modern-business-applications-java/chapters/03-domain-modelling.md
+        - "04 Architecture: hexagon and modular monolith": modern-business-applications-java/chapters/04-architecture.md
+        - "05 Data, transactions, and consistency": modern-business-applications-java/chapters/05-data-and-consistency.md
+        - "06 Integration: APIs and events": modern-business-applications-java/chapters/06-integration.md
+        - "07 Security and identity": modern-business-applications-java/chapters/07-security-and-identity.md
+        - "08 Testing strategy": modern-business-applications-java/chapters/08-testing-strategy.md
+        - "09 Running in the cloud": modern-business-applications-java/chapters/09-running-in-the-cloud.md
+        - "10 Change over time": modern-business-applications-java/chapters/10-change-over-time.md
       - Reference:
         - Glossary: modern-business-applications-java/glossary.md
