@@ -48,7 +48,7 @@ flowchart LR
         RL[Admission control:<br/>rate, concurrency,<br/>size limits per client]
     end
     subgraph Core
-        IDEM[Idempotency]
+        IDEM[Idempotency,<br/>repeat guard]
         BR[Blast-radius policy:<br/>per-action and aggregate caps]
         BUD[Budgets]
         APP[Approval of<br/>held proposals]
@@ -71,6 +71,7 @@ explains each row.
 | Rate and concurrency limits per client, actor, and operation | Driving adapter (or gateway in front of it) | Cheapest place to reject; knows the client profile (Chapter 06) |
 | Signaling back-off (`429`, `Retry-After`, tool errors) | Driving adapter | Protocol-specific translation |
 | Idempotency | Core, with a store behind a port | A use-case guarantee that holds for every channel |
+| Repeat guard: the same request from the same user only once per window | Core policy, with a store behind a port | Whether a repeat is a mistake is a business rule |
 | Per-action and aggregate limits ("blast radius") | Core policy | These are business rules: how much may change, how fast, by whom |
 | Cost budgets | Core, with a ledger behind a port | Spend is a business decision. The model adapter reports usage |
 | Human approval above thresholds | Core (held proposal, approved by another person, Chapter 13) | Must hold whatever the client or channel |
@@ -156,6 +157,40 @@ in a central store, and updated *atomically*, in one indivisible step.
 Otherwise parallel requests at machine speed slip through in the gap between
 reading a counter and writing it back.
 
+!!! tip "Let an API gateway take the first hit"
+    You do not have to build all of this protection into the application
+    yourself. An API gateway in front of the REST API and the MCP endpoint,
+    often together with a web application firewall or your cloud provider's
+    protection against denial-of-service attacks, can take over the generic
+    part for both channels:
+
+    - absorb floods of traffic before they reach your servers,
+    - terminate TLS, check `Origin` and `Host`, and reject requests that are
+      too large, malformed, or lack a valid token,
+    - block known bad addresses and bots, and
+    - apply coarse rate limits and quotas per client.
+
+    Cheap attacks then stay cheap: the application never spends a worker on
+    a request the gateway could have turned away.
+
+    For REST, this is the familiar setup. Each operation has its own method
+    and path, so the gateway can set limits per route, and many gateways
+    already identify the calling client (Chapter 06).
+
+    MCP needs more care. All tool calls arrive at the same URL, so a plain
+    HTTP gateway sees only `POST /mcp`. To limit individual tools, it must
+    look inside the request body for the tool name, or be a gateway built
+    for MCP. On the plus side, the MCP revision of 2026-07-28 made each
+    request self-contained, so that it no longer depends on an earlier
+    session. A gateway can therefore route, count, and rate-limit
+    individual requests without sending them all to the same server.
+
+    Gateway limits add to the adapters' limits; they do not replace them.
+    The gateway usually does not know the cost weight of each operation,
+    and it cannot know the business limits and budgets in the core, which
+    the rest of this chapter describes. Chapter 12 places the gateway as the
+    first layer of its defense in depth.
+
 ### Telling clients to slow down
 
 Agents respond well to clear signals that tell them to back off. The core
@@ -179,12 +214,6 @@ treat the format as subject to change.
 On MCP, the error message is read by a model, so write it for one. Say whether
 retrying makes sense, when to retry, and what to do instead. An agent that is
 told "use the batch tool" makes one call instead of a hundred.
-
-The MCP revision of 2026-07-28 made each request self-contained, so that it
-no longer depends on an earlier session. One benefit is that gateways can
-route, count, and rate-limit individual requests without sending them all to
-the same server. Such gateway limits add to the adapter's limits. They do not
-replace the business limits in the core, which the next sections describe.
 
 ## Shape the use cases for agents
 
@@ -304,6 +333,82 @@ As with idempotency, the reservation in the ledger must be **atomic**, for
 example a conditional database update or an atomic counter. A check followed
 by a separate write lets parallel requests slip through.
 
+### Refuse identical repeats within a time window
+
+The limits above count actions, whatever they contain. A simpler rule looks
+at the content instead: **the same request from the same user is accepted
+only once within a short period.**
+
+Take a system that creates tickets. It can refuse a second ticket from the
+same user with exactly the same text within five minutes. The first request
+opens the ticket, and any identical request in the next five minutes is
+refused. After five minutes the clock resets and the same text is accepted
+again, because by then a repeat is more likely to be intended.
+
+This catches a failure that is typical for agents. A model that missed the
+result of its first call, or lost track of what it has already done, sends
+the same request again, and then again. Idempotency keys do not help here,
+because the agent picks a new key for each attempt: from its point of view,
+every call is a new action. The velocity limit catches such a loop only after
+several actions. A repeat guard stops it at the first repeat.
+
+The rule extends to every operation. For operations with side effects, it
+prevents duplicates. For expensive reads, such as a search or a summary that
+calls a model, it stops an agent from asking the same question over and over;
+there, returning the earlier result is often friendlier than a refusal. The
+core builds a *fingerprint* from the user, the operation, and the input, and
+claims it for the operation's time window behind a `RepeatGuard` port:
+
+```python
+# domain/repeat_guard.py
+def fingerprint(actor: Actor, operation: str, payload: dict) -> str:
+    """Same user, same operation, same input: same fingerprint."""
+    fields = {k: v for k, v in payload.items() if k != "idempotency_key"}
+    canonical = json.dumps(fields, sort_keys=True, separators=(",", ":"))
+    return sha256(f"{actor.tenant}|{actor.user_id}|{operation}|{canonical}"
+                  .encode()).hexdigest()
+```
+
+```python
+# application/ports.py
+class RepeatGuard(Protocol):
+    def try_claim(self, fingerprint: str, window: timedelta) -> bool:
+        """Atomically record the fingerprint until the window ends if, and
+        only if, it is not recorded already. Return False for a repeat."""
+
+    def release(self, fingerprint: str) -> None:
+        """Forget the fingerprint, for example because the use case failed."""
+```
+
+Like the ledger, the claim must be atomic, for example an insert under a
+unique key, or a key-value store's "set if absent, with expiry" command. Two
+identical requests that arrive at the same moment must not both get through.
+
+A few details decide whether the guard helps or gets in the way:
+
+- **Check the idempotency key first.** A genuine retry with the same key
+  should get the stored outcome, not a refusal. And leave the key out of the
+  fingerprint, as above, or every request looks new.
+- **Release the claim when the use case fails.** Otherwise a legitimate
+  second attempt is refused for the rest of the window.
+- **Set the window per operation.** Five minutes suits ticket creation; a
+  refund of the same amount on the same order may deserve a day. Operations
+  that set a state, such as "set priority to `high`", need no guard, because
+  repeating them changes nothing. Like the blast-radius limits, these windows
+  are business rules, set by the people who own the operation.
+- **Decide what counts as "the same".** Exact text is the safe default.
+  Normalizing, for example trimming whitespace, catches more repeats, but go
+  no further than the business agrees that two requests mean the same thing.
+
+Unlike the other limits, a repeat is **refused, not held for approval**,
+because the first request has already done the work. Tell the agent so, and
+point it to the result: "An identical ticket was opened 2 minutes ago as
+T-1042. Do not open it again; add a comment to T-1042 if something is
+missing." On REST, return `409 Conflict` with a problem type such as
+`/errors/duplicate-request` and a link to the existing resource. Count these
+refusals, too. Many of them from one actor are a strong sign of a loop, and a
+good input for the behavior breakers later in this chapter.
+
 ### Budgets: count cost, not calls
 
 Model calls make the cost of a request vary widely. So the core keeps a
@@ -339,7 +444,8 @@ reviewer sees, and what happens when nobody decides in time.
 
 Batch use cases and approvals take longer than one request. Run them as
 **jobs** in the core behind a `JobQueue` port, and expose each job through the
-protocol's own asynchronous pattern:
+protocol's own asynchronous pattern. Chapter 05 compares the two patterns in
+detail; in short:
 
 | | REST | MCP |
 | --- | --- | --- |
@@ -472,6 +578,8 @@ fail, or throttle.
 - [ ] Agents have batch, preview, and counting operations, so they need not
   loop over single-item calls.
 - [ ] Consequential use cases require idempotency keys, reserved atomically.
+- [ ] Identical repeats from the same user within an operation's window are
+  refused, with a pointer to the earlier result.
 - [ ] Per-action, aggregate, and velocity limits live in core policy;
   exceeding them leads to approval, not silent failure.
 - [ ] Budgets are reserved before work starts, settled with actual usage, and

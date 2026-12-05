@@ -10,6 +10,9 @@
       from an existing REST API.
     - Confirmation of risky actions, idempotency, and limits belong in the
       core, so they hold on both doors.
+    - Long-running work is one job in the core. REST exposes it by
+      convention, with `202` and a status resource; MCP through its Tasks
+      extension, where the server decides per request.
 
 Most AI-ready applications now serve two kinds of clients. Ordinary software,
 such as web front ends, mobile apps, and partner systems, calls a REST API. AI
@@ -360,6 +363,120 @@ Accept the key on both doors: as an `Idempotency-Key` header on REST, and as a
 tool parameter (or request metadata) on MCP. Require it from agent clients for
 consequential use cases (Chapter 08).
 
+## Long-running work: REST jobs and MCP tasks
+
+Some use cases take longer than a request should wait: triaging a batch of 50
+tickets, building a report over a year of data, or anything that is held for
+approval. Both protocols have a way to say "accepted, check back later", but
+the two work quite differently. Chapter 08 shows how the core runs such work
+as a `Job`. This section compares how the two adapters expose it.
+
+**On REST, it is a convention.** The usual pattern, described for example in
+[REST API design for long-running tasks](https://restfulapi.net/rest-api-design-for-long-running-tasks/),
+works like this. The client posts the request. The server answers
+`202 Accepted`, with a `Location` header that points to a new status
+resource. The client polls that resource with `GET`, and it reports the
+current state and, if you like, the progress. When the work is done, the
+status resource contains the result or links to it. A `DELETE` on the status
+resource cancels the job.
+
+```text
+POST /triage-batches   Idempotency-Key: 4b1e9c…   {"ticket_ids": [50 IDs]}
+  → 202 Accepted       Location: /jobs/J-981   Retry-After: 5
+GET /jobs/J-981
+  → 200 {"status": "working", "progress": {"done": 12, "total": 50}}
+GET /jobs/J-981
+  → 200 {"status": "completed",
+         "result": {"triaged": 48, "held_for_review": 2}}
+```
+
+Everything beyond this skeleton is up to you: the names of the states, the
+fields, where the result lives, how long the status resource stays, and
+whether clients can be notified instead of polling. So write the states down
+in the contract, and include the unhappy ones, `failed` and `cancelled`, not
+only the path where everything works. Report a failure as problem details
+inside the status resource.
+
+**On MCP, it is part of the protocol.** The
+[Tasks extension](https://modelcontextprotocol.io/extensions/tasks/overview)
+(`io.modelcontextprotocol/tasks`) standardizes the same idea. A client that
+supports tasks says so with its requests. The server can then answer a
+`tools/call` with a task instead of the result: a task ID, the initial state,
+a suggested polling interval (`pollIntervalMs`), and a lifetime (`ttlMs`). The
+client polls with `tasks/get` until the task reaches a final state. The states
+are fixed: `working`, `input_required`, `completed`, `failed`, and
+`cancelled`. The last three are final and never change. A completed task
+carries the same result the tool would have returned directly.
+
+The two patterns differ in more than names:
+
+**Who decides.** On REST, the decision is made when the API is designed. The
+contract says that `POST /triage-batches` returns `202`, and every client is
+written for it. On MCP, the server decides for each request. The same
+`triage_tickets` tool can answer directly for three tickets and start a task
+for three hundred, and the tool looks the same to the model either way. But
+the server may return a task only to a client that has declared support for
+the extension, and support in AI applications still varies.
+
+**Who waits.** On REST, the client's own code polls, written by a developer
+who read the documentation. On MCP, the AI application polls, and it can hand
+the model the final result as if the call had returned directly. That spares
+the model from calling a status tool in a loop, which costs tokens and
+invites mistakes.
+
+**Asking for input along the way.** MCP has a state for this,
+`input_required`. The task then lists what it needs, for example a question
+for the user, and the client answers with `tasks/update`. REST has no
+standard for this; you would add a state and an endpoint for the answer
+yourself. Either way, use this only for input from the person who made the
+request. Approval by someone else goes through the approval flow
+(Chapters 08 and 13), never through the agent that is waiting for the result.
+
+**Notifications.** Both default to polling. On REST, push is your own
+design, such as webhooks, Server-Sent Events, or a message topic. MCP defines
+it: a client that subscribes with `subscriptions/listen` receives
+`notifications/tasks` messages that carry the full task state.
+
+**Cancellation.** `DELETE` on REST and `tasks/cancel` on MCP both *ask* for
+a cancel, but the work may already be finished. The MCP extension says so
+explicitly: a canceled task may still end as `completed` or `failed`. Treat a
+REST cancel the same way, and let the core decide what a late cancel means
+(Chapter 08).
+
+| | REST (convention) | MCP (Tasks extension) |
+| --- | --- | --- |
+| Defined by | Your API contract | The protocol extension |
+| Who decides that the work runs in the background | The API design, per endpoint | The server, per request, only for clients that declared support |
+| Start | `202 Accepted` with `Location` | `tools/call` returns a task with a `taskId` |
+| Check progress | `GET` on the status resource | `tasks/get` |
+| Pace of polling | `Retry-After` | `pollIntervalMs` |
+| States | Your own; document them | `working`, `input_required`, `completed`, `failed`, `cancelled` |
+| Result | In the status resource, or linked from it | In the completed task: the tool's normal result |
+| Input along the way | Not standardized | `input_required`, answered with `tasks/update` |
+| Push instead of polling | Your own: webhooks, Server-Sent Events, a message topic | Opt-in `notifications/tasks` |
+| Cancel | `DELETE` on the status resource | `tasks/cancel`, which the server may not honor |
+| Lifetime | Your own; afterwards `404` or `410 Gone` | `ttlMs` in the task |
+
+Behind both doors stands the same `Job` in the core, and the adapters only
+translate. Four rules keep the two doors consistent:
+
+1. **Use the MCP states on REST, too.** Then both adapters translate the same
+   core states, and the channel parity tests later in this chapter can compare
+   them.
+2. **Make the start idempotent.** A retried `POST` or `tools/call` with the
+   same idempotency key returns the existing job instead of starting a second
+   one.
+3. **Bind every job to the actor who started it.** A job ID is not a
+   credential. On every status, result, and cancel call, on both doors, the
+   core checks that this actor may see this job. Otherwise anyone who guesses
+   or overhears an ID can read the result: broken object-level authorization
+   (Chapter 12).
+4. **Have a fallback for MCP clients without task support.** Either finish
+   the work within the call, or offer such clients two ordinary tools backed
+   by the same job: `start_triage_batch`, which returns a job ID, and
+   `get_job_status`. Say in the descriptions how long the model should wait
+   before checking again.
+
 ## Limits and observability per channel
 
 Agent traffic can arrive in bursts, and it can be expensive, because each tool
@@ -446,4 +563,8 @@ is simple: one use case, one tool.
 - [ ] Consequential actions are confirmed in the core, not only by tool
   annotations or UI.
 - [ ] Idempotency, rate limits, and channel tagging apply to both adapters.
+- [ ] Long-running use cases run as one core job, exposed as `202` and a
+  status resource on REST and as tasks on MCP, with the same states, bound
+  to the actor who started them, and with a fallback for MCP clients without
+  task support.
 - [ ] Channel parity tests run in CI.
