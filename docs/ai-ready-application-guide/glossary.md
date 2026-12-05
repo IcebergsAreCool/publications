@@ -26,6 +26,11 @@ Agent
     to call. In this guide, agents reach your application through MCP and are
     treated like any other outside caller.
 
+AI-ready
+:   Describes an application that people, other software, and AI agents can
+    all use, and that can use AI for some of its steps, while its own rules
+    decide what happens. ([Chapter 01](chapters/01-foundations.md))
+
 Approval
 :   A decision by a *different* person with the authority to allow an action,
     for example a supervisor approving a refund above a limit. Compare
@@ -150,6 +155,12 @@ OAuth 2 and OpenID Connect
     and give an application limited access on their behalf. OpenID Connect
     (OIDC) adds user login on top of OAuth 2.
     ([Chapter 06](chapters/06-access-control.md))
+
+Operation
+:   One thing the application offers to its callers, such as "triage a
+    ticket", with a name, an input, a result, and a known list of outcomes.
+    In the core it is a *use case*; on REST it is an endpoint, and on MCP a
+    tool. ([Chapter 02](chapters/02-use-case-and-value.md))
 
 PKCE
 :   Proof Key for Code Exchange, pronounced "pixie". A safeguard in the OAuth

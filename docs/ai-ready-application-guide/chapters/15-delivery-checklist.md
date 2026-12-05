@@ -11,11 +11,17 @@
 
 ## Product and scope
 
-No model can rescue a feature whose problem was never pinned down. These
-items confirm that the team knows what it is building, for whom, and when it
-would stop (Chapters 01 and 02).
+A feature whose problem was never pinned down cannot be rescued later. These
+items confirm that the team knows which operations it is building, for which
+callers, and when it would stop (Chapters 01 and 02).
 
 - [ ] The user, task, expected benefit, and non-goals are documented.
+- [ ] Each capability is described as an operation: callers, input, result,
+  effect, outcomes, rules, and limits.
+- [ ] Rules that only a screen or a controller enforced have been moved into
+  the operations.
+- [ ] It is decided which callers get which operation; agents get them in
+  steps (read, prepare, act).
 - [ ] Baseline measures, acceptance criteria, and stop conditions are defined.
 - [ ] Simpler non-AI approaches have been considered.
 - [ ] Known limitations and affected users are identified.
@@ -80,8 +86,12 @@ doors behave alike (Chapter 09).
 These items cover the data the feature uses and the controls that keep it from
 acting outside its authority (Chapters 03, 04, and 06).
 
+- [ ] Callers and outside services reach data only through operations;
+  agents receive only the fields their task needs.
 - [ ] Data ownership, permitted use, retention, and provider handling are
   understood.
+- [ ] Proposed and accepted values, review status, and their origin are
+  stored, with an owner and a retention period.
 - [ ] Sensitive data is minimized and protected across requests, logs, and
   derived stores.
 - [ ] Access controls are enforced before context reaches the model.
