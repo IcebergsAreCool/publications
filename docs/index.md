@@ -21,4 +21,14 @@ as a reference.
 
     [:lucide-arrow-right: Start reading](ai-ready-application-guide/index.md)
 
+-   :lucide-coffee:{ .lg .middle } __Modern Business Applications in Java__
+
+    ---
+
+    The ideas behind a modern business application, then one complete
+    helpdesk ticket system built step by step: a modular, hexagonal
+    Java backend with Quarkus and a React frontend.
+
+    [:lucide-arrow-right: Start reading](modern-business-applications-java/index.md)
+
 </div>

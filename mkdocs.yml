@@ -113,3 +113,7 @@ nav:
         - 15 Delivery checklist: ai-ready-application-guide/chapters/15-delivery-checklist.md
         - 16 Hexagonal versus Entity-Control-Boundary: ai-ready-application-guide/chapters/16-hexagonal-vs-ecb.md
         - Glossary: ai-ready-application-guide/glossary.md
+  - Modern Business Applications in Java:
+      - modern-business-applications-java/index.md
+      - Reference:
+        - Glossary: modern-business-applications-java/glossary.md

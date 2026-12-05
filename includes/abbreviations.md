@@ -1,41 +1,60 @@
+*[ACID]: Atomicity, consistency, isolation, durability: the guarantees of a database transaction
+*[AKS]: Azure Kubernetes Service
 *[API]: Application programming interface
 *[BCE]: Boundary-Control-Entity
 *[BFF]: Backend-for-frontend: a server-side part of your web app that holds the user's tokens
 *[BOLA]: Broken object-level authorization: access to another user's object by naming its ID
+*[CD]: Continuous delivery: automatically deploying every change that passes the pipeline
+*[CDI]: Contexts and Dependency Injection: the Jakarta standard for dependency injection
+*[CDN]: Content delivery network: servers close to users that cache static content
 *[CI]: Continuous integration: the automated build and test pipeline
 *[CLI]: Command-line interface
 *[CORS]: Cross-origin resource sharing: rules for which websites may call an API from the browser
 *[CRUD]: Create, read, update, delete
 *[CSP]: Content Security Policy: a browser header that restricts what a page may load and run
 *[CSRF]: Cross-site request forgery: a foreign website making the browser send a request as the user
+*[CSS]: Cascading Style Sheets
 *[DAST]: Dynamic application security testing: probing a running application for vulnerabilities
+*[DDD]: Domain-driven design
 *[DNS]: Domain Name System
 *[DPoP]: Demonstrating Proof of Possession: binds a token to a key held by the client
 *[ECB]: Entity-Control-Boundary
+*[EKS]: Amazon Elastic Kubernetes Service
 *[GDPR]: General Data Protection Regulation (EU)
+*[GKE]: Google Kubernetes Engine
 *[HAL]: Hypertext Application Language
+*[HTML]: Hypertext Markup Language
 *[HTTP]: Hypertext Transfer Protocol
 *[HTTPS]: HTTP over an encrypted (TLS) connection
 *[IdP]: Identity provider: the service where users log in
 *[IETF]: Internet Engineering Task Force
+*[ITSM]: IT service management: how a company's IT departments handle incidents, requests, and changes
+*[JPA]: Jakarta Persistence: the standard Java API for object-relational mapping
 *[JSON]: JavaScript Object Notation
+*[JVM]: Java Virtual Machine
 *[JWKS]: JSON Web Key Set: the public keys used to check token signatures
 *[JWT]: JSON Web Token
 *[LLM]: Large language model
+*[LTS]: Long-term support
 *[MCP]: Model Context Protocol: the open protocol AI agents use to call tools
 *[MFA]: Multi-factor authentication
 *[mTLS]: Mutual TLS: both sides of a connection prove their identity with certificates
 *[OIDC]: OpenID Connect: user login built on OAuth 2
+*[OPA]: Open Policy Agent: a general-purpose policy engine
 *[ORM]: Object-relational mapper
+*[OTLP]: OpenTelemetry Protocol: the format for sending logs, metrics, and traces
 *[OWASP]: Open Worldwide Application Security Project
 *[PKCE]: Proof Key for Code Exchange: protects the OAuth login flow against stolen codes
 *[ReBAC]: Relationship-based access control
 *[REST]: Representational State Transfer: the common style for HTTP APIs
 *[RFC]: Request for Comments: an Internet standard document
+*[S3]: Simple Storage Service: Amazon's object storage, whose API many other storage products also offer
 *[SAML]: Security Assertion Markup Language
 *[SDK]: Software development kit
 *[SEP]: Specification Enhancement Proposal (MCP)
 *[SLA]: Service-level agreement
+*[SPA]: Single-page application
+*[SQL]: Structured Query Language
 *[SSRF]: Server-side request forgery: making a server fetch a URL the attacker chose
 *[TLS]: Transport Layer Security
 *[TTL]: Time to live

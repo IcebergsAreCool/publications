@@ -40,3 +40,11 @@
 .md-typeset table:not([class]) td {
   line-height: 1.6;
 }
+
+/* Use the full width of the screen. The theme caps the page at 61rem and
+   leaves empty space on wide screens; header, tabs, content, and footer all
+   share the .md-grid container, so lifting the cap here widens all of them,
+   in every book. */
+.md-grid {
+  max-width: none;
+}
