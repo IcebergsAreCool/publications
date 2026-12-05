@@ -156,6 +156,40 @@ in a central store, and updated *atomically*, in one indivisible step.
 Otherwise parallel requests at machine speed slip through in the gap between
 reading a counter and writing it back.
 
+!!! tip "Let an API gateway take the first hit"
+    You do not have to build all of this protection into the application
+    yourself. An API gateway in front of the REST API and the MCP endpoint,
+    often together with a web application firewall or your cloud provider's
+    protection against denial-of-service attacks, can take over the generic
+    part for both channels:
+
+    - absorb floods of traffic before they reach your servers,
+    - terminate TLS, check `Origin` and `Host`, and reject requests that are
+      too large, malformed, or lack a valid token,
+    - block known bad addresses and bots, and
+    - apply coarse rate limits and quotas per client.
+
+    Cheap attacks then stay cheap: the application never spends a worker on
+    a request the gateway could have turned away.
+
+    For REST, this is the familiar setup. Each operation has its own method
+    and path, so the gateway can set limits per route, and many gateways
+    already identify the calling client (Chapter 06).
+
+    MCP needs more care. All tool calls arrive at the same URL, so a plain
+    HTTP gateway sees only `POST /mcp`. To limit individual tools, it must
+    look inside the request body for the tool name, or be a gateway built
+    for MCP. On the plus side, the MCP revision of 2026-07-28 made each
+    request self-contained, so that it no longer depends on an earlier
+    session. A gateway can therefore route, count, and rate-limit
+    individual requests without sending them all to the same server.
+
+    Gateway limits add to the adapters' limits; they do not replace them.
+    The gateway usually does not know the cost weight of each operation,
+    and it cannot know the business limits and budgets in the core, which
+    the rest of this chapter describes. Chapter 12 places the gateway as the
+    first layer of its defense in depth.
+
 ### Telling clients to slow down
 
 Agents respond well to clear signals that tell them to back off. The core
@@ -179,12 +213,6 @@ treat the format as subject to change.
 On MCP, the error message is read by a model, so write it for one. Say whether
 retrying makes sense, when to retry, and what to do instead. An agent that is
 told "use the batch tool" makes one call instead of a hundred.
-
-The MCP revision of 2026-07-28 made each request self-contained, so that it
-no longer depends on an earlier session. One benefit is that gateways can
-route, count, and rate-limit individual requests without sending them all to
-the same server. Such gateway limits add to the adapter's limits. They do not
-replace the business limits in the core, which the next sections describe.
 
 ## Shape the use cases for agents
 
