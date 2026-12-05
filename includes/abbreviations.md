@@ -28,6 +28,7 @@
 *[HTML]: Hypertext Markup Language
 *[HTTP]: Hypertext Transfer Protocol
 *[HTTPS]: HTTP over an encrypted (TLS) connection
+*[IaC]: Infrastructure as code
 *[IdP]: Identity provider: the service where users log in
 *[IETF]: Internet Engineering Task Force
 *[ITSM]: IT service management: how a company's IT departments handle incidents, requests, and changes
@@ -47,6 +48,7 @@
 *[OTLP]: OpenTelemetry Protocol: the format for sending logs, metrics, and traces
 *[OWASP]: Open Worldwide Application Security Project
 *[PKCE]: Proof Key for Code Exchange: protects the OAuth login flow against stolen codes
+*[RBAC]: Role-based access control
 *[ReBAC]: Relationship-based access control
 *[REST]: Representational State Transfer: the common style for HTTP APIs
 *[RFC]: Request for Comments: an Internet standard document

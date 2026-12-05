@@ -11,12 +11,10 @@ Access control
     part of the application, and the core decides rules that depend on a
     specific ticket or contract. ([Chapter 07](chapters/07-security-and-identity.md) and Chapter 17)
 
-
 Access token
 :   A short-lived credential that a client sends with each request to show
     that it may act for a user. Keycloak issues it after the user logs in.
     ([Chapter 07](chapters/07-security-and-identity.md))
-
 
 Actor
 :   The application's description of who is acting: the user, their
@@ -31,7 +29,6 @@ Adapter
     requests, such as storing a ticket in PostgreSQL. Adapters translate;
     they do not make business decisions. ([Chapter 04](chapters/04-architecture.md))
 
-
 Agent
 :   Two different things in this book. A *support agent* is a person in a
     support team who works on tickets. An *AI agent* is software that works
@@ -39,12 +36,10 @@ Agent
     application through MCP. When the meaning is not clear from the context,
     the book uses the full term.
 
-
 Aggregate
 :   A group of domain objects that are always changed together and kept
     consistent in one transaction, such as a ticket with its comments. Other
     code refers to an aggregate only by its ID. ([Chapter 03](chapters/03-domain-modelling.md))
-
 
 AI gateway
 :   The single way from the application to AI models. It holds the
@@ -53,7 +48,10 @@ AI gateway
     book, it runs outside the application's cluster as a central service that
     all applications share, built with Envoy AI Gateway. ([Chapter 09](chapters/09-running-in-the-cloud.md) and Chapter 19)
 
-
+Always-valid domain model
+:   A model in which every object checks its rules when it is created or
+    changed, so that an object that exists is always valid. No one has to
+    remember to call an `isValid()` method. ([Chapter 03](chapters/03-domain-modelling.md))
 
 Anemic domain model
 :   A model whose classes have only data and getters and setters, while all
@@ -61,9 +59,11 @@ Anemic domain model
     design but protects no invariants. ([Chapter 03](chapters/03-domain-modelling.md))
 
 Anti-corruption layer
-:   An adapter that translates the model of a foreign system into the
-    language of a bounded context, so that foreign terms and quirks never
-    reach the core. ([Chapter 03](chapters/03-domain-modelling.md) and [Chapter 06](chapters/06-integration.md))
+:   An adapter between a bounded context and a system it does not control,
+    such as an email system or a partner's monitoring. It translates the
+    foreign model into the context's own language and back, keeps foreign
+    identifiers to itself, and rejects what does not fit, so that foreign
+    terms never reach the core. ([Chapter 03](chapters/03-domain-modelling.md) and [Chapter 06](chapters/06-integration.md))
 
 API gateway
 :   The single entry point in front of the application. It ends TLS, routes
@@ -71,7 +71,6 @@ API gateway
     requests without a valid token. In this book, it runs outside the
     application's cluster as the company's central entry point, built with
     Envoy Gateway. ([Chapter 09](chapters/09-running-in-the-cloud.md) and Chapter 23)
-
 
 Architecture decision record
 :   A short text in the repository that records one design decision: the
@@ -83,17 +82,14 @@ Architecture test
     module does not read another module's tables. This book uses ArchUnit.
     (Chapter 11 and Chapter 20)
 
-
 Argo CD
 :   A tool that keeps a Kubernetes cluster in the state described in a Git
     repository. See *GitOps*. (Chapter 23)
-
 
 Backend for frontend
 :   A part of the backend that serves one particular frontend. In this book,
     it handles the login for the React app: Quarkus keeps the user's tokens on
     the server and gives the browser only a session cookie. (Chapter 17 and Chapter 18)
-
 
 Bounded context
 :   A part of the business in which every term has one clear meaning. The
@@ -102,17 +98,20 @@ Bounded context
     just the organization a ticket belongs to. In this book, each bounded
     context becomes one business module. ([Chapter 03](chapters/03-domain-modelling.md))
 
-
 Business module
 :   One of the four parts of the helpdesk application: Customers, Tickets,
     Teams, and Service levels. Each has its own core, adapters, database
     tables, and events. ([Chapter 04](chapters/04-architecture.md) and Chapter 11)
 
-
 Change data capture
 :   Reading the change log of a database and publishing each change as an
     event, for example with Debezium. Useful to keep a new system in step
     with an old one. ([Chapter 10](chapters/10-change-over-time.md))
+
+Composite role
+:   A role that contains other roles. In the helpdesk, *team lead* contains
+    *support agent*, so team leads automatically get every permission of
+    support agents. ([Chapter 07](chapters/07-security-and-identity.md))
 
 Consumer group
 :   A set of Kafka consumers that share the work of reading a topic. Each
@@ -121,7 +120,6 @@ Consumer group
 Container image
 :   A packaged application with everything it needs to run, which a container
     runtime such as Kubernetes can start anywhere. (Chapter 22)
-
 
 Context map
 :   A picture of the bounded contexts of a domain and how they depend on
@@ -132,40 +130,38 @@ Contract
     organization. It sets the response and resolution times for each ticket
     priority.
 
-
 Core
 :   The center of a hexagonal application: the domain model and the use
     cases, written in plain Java, with no dependency on frameworks,
     databases, or protocols. ([Chapter 04](chapters/04-architecture.md))
-
 
 Dead-letter topic
 :   A Kafka topic that receives events a consumer could not process, even
     after retries, so that they do not block the events behind them and can
     be examined later. (Chapter 16)
 
-
 Dev Services
 :   A Quarkus feature that starts the infrastructure an application needs,
     such as PostgreSQL, Kafka, Keycloak, or Grafana, in containers
     automatically during development and tests. (Chapter 20 and Chapter 22)
-
 
 Domain event
 :   A record of something that happened in the business, named in the past
     tense, such as `TicketCreated` or `DeadlineMissed`. Modules inform each
     other through domain events instead of calling each other. ([Chapter 03](chapters/03-domain-modelling.md) and Chapter 16)
 
-
 Domain model
 :   The classes that represent the business concepts and their rules, such
     as tickets, priorities, and deadlines. ([Chapter 03](chapters/03-domain-modelling.md) and Chapter 12)
-
 
 Domain-driven design
 :   An approach to software design that starts from the business: its
     language, its rules, and the borders between its parts. ([Chapter 03](chapters/03-domain-modelling.md))
 
+Drift
+:   A difference between the infrastructure described in code and the
+    infrastructure as it really is, usually caused by a change made by hand.
+    ([Chapter 09](chapters/09-running-in-the-cloud.md))
 
 Dual-write problem
 :   The risk of writing to two systems, such as the database and Kafka,
@@ -177,26 +173,20 @@ Embedding
     similar meaning have embeddings that are close to each other, which makes
     *vector search* possible. (Chapter 19)
 
-
-
 End-to-end test
 :   A test that uses the whole running system the way a user does, from the
     browser through the gateway to the database. This book uses Playwright.
     (Chapter 20)
 
-
 Escalation
 :   In the running example, raising a ticket's attention when its deadline
     is at risk, for example by notifying the team lead. (Chapter 12)
-
 
 Evaluation set
 :   A fixed collection of real examples with known good answers, such as
     past tickets with their correct team. It measures how well an AI feature
     works, and whether a new model or prompt makes it better or worse.
     (Chapter 20)
-
-
 
 Event sourcing
 :   Storing only the events of an aggregate and rebuilding its current state
@@ -213,7 +203,6 @@ Eventual consistency
     events between them have been processed. The opposite is *strong
     consistency* inside one aggregate. ([Chapter 05](chapters/05-data-and-consistency.md))
 
-
 Expand and contract
 :   Changing a database or an interface in separate steps: add the new
     structure, move all users to it, then remove the old one. The running
@@ -227,18 +216,20 @@ Flyway
 :   A tool that changes the database schema step by step, with versioned SQL
     scripts that run when the application starts. (Chapter 14)
 
+Functional interface
+:   An interface with a single abstract method, which a lambda expression
+    can implement. In the core, it is named after a business concept, such
+    as `RoutingRule`. ([Chapter 02](chapters/02-modern-java.md))
 
 GitOps
 :   Running a system from a Git repository: every change to the deployment is
     a commit, and a tool such as Argo CD applies it to the cluster. (Chapter 23)
-
 
 Grafana stack
 :   The observability tools used in this book. Grafana Alloy collects the
     data inside the cluster; Mimir stores metrics, Loki stores logs, Tempo
     stores traces, and Grafana shows dashboards and sends alerts. All but
     Alloy run outside the cluster as a central service. (Chapter 21)
-
 
 Health check
 :   An endpoint through which Kubernetes asks an instance whether it is
@@ -248,18 +239,15 @@ Helm chart
 :   A package that describes how to install an application on Kubernetes,
     with settings that can differ per environment. (Chapter 23)
 
-
 Hexagonal architecture
 :   An architecture with a core of business logic and adapters around it,
     connected through ports that the core defines. Also called *ports and
     adapters*. ([Chapter 04](chapters/04-architecture.md))
 
-
 Hibernate ORM with Panache
 :   The persistence library used in the adapters of this book. Hibernate maps
     Java objects to database tables; Panache makes the common cases shorter.
     (Chapter 14)
-
 
 Idempotency key
 :   A unique key that a caller sends with a request, so that a retry of the
@@ -270,17 +258,19 @@ Idempotent consumer
     or several times. Kafka may deliver an event more than once, so every
     consumer in this book is idempotent. (Chapter 16)
 
-
 Identity provider
 :   The service where users log in and that issues tokens. This book uses
     Keycloak. ([Chapter 07](chapters/07-security-and-identity.md))
-
 
 Incident
 :   An unplanned problem with a running system, such as a module that cannot
     reach Kafka. In this book, the central log monitoring opens incidents in
     the IT ticket system automatically. (Chapter 21)
 
+Infrastructure as code
+:   Describing infrastructure, such as Kafka topics, Keycloak roles, and
+    Kubernetes deployments, in versioned files that a tool reads and
+    applies, instead of setting it up by hand. ([Chapter 09](chapters/09-running-in-the-cloud.md))
 
 Invariant
 :   A business rule that must hold after every change of an aggregate, such
@@ -292,13 +282,11 @@ IT ticket system
     confused with the helpdesk this book builds, which serves the company's
     customers. ([Chapter 09](chapters/09-running-in-the-cloud.md) and Chapter 21)
 
-
 Kafka
 :   A platform that stores events in topics and delivers them to any number
     of consumers. In this book, all events between modules and to other
     systems travel through a central Kafka cluster outside the application's
     cluster. ([Chapter 06](chapters/06-integration.md) and Chapter 16)
-
 
 Keycloak
 :   An open-source identity provider. In this book, it runs outside the
@@ -306,18 +294,19 @@ Keycloak
     handles login, and manages access control: users, groups, roles, and
     permissions. (Chapter 17)
 
-
 Kubernetes
 :   A platform that runs containers on a cluster of machines and keeps them
     running. ([Chapter 09](chapters/09-running-in-the-cloud.md) and Chapter 23)
 
+Lambda expression
+:   A short, unnamed function that can be passed around like a value, such
+    as `ticket -> ticket.isOpen()`. A *method reference* such as
+    `Ticket::isOpen` is a shorter form. ([Chapter 02](chapters/02-modern-java.md))
 
 LangChain4j
 :   A Java library for working with AI models: prompts, structured
     output, embeddings, and tools. Quarkus integrates it with the Quarkus
     LangChain4j extension. (Chapter 19)
-
-
 
 Large language model
 :   An AI model trained on large amounts of text that can understand and
@@ -325,13 +314,14 @@ Large language model
     team for new tickets and writes summaries. It only proposes; the core
     decides. ([Chapter 04](chapters/04-architecture.md) and Chapter 19)
 
-
+Least privilege
+:   The principle that every user, role, and client gets only the
+    permissions its work needs, and nothing more. ([Chapter 07](chapters/07-security-and-identity.md))
 
 Log monitoring
 :   A central service that collects the logs of many applications and
     watches them for known problems. When a rule matches, it opens an
     incident in the IT ticket system. ([Chapter 09](chapters/09-running-in-the-cloud.md) and Chapter 21)
-
 
 MCP server
 :   The adapter that offers the application's use cases to AI agents as
@@ -339,19 +329,15 @@ MCP server
     the Quarkus MCP Server extension and checks the same permissions as the
     REST API. ([Chapter 06](chapters/06-integration.md) and Chapter 15)
 
-
-
 Modular monolith
 :   One deployable application that is divided into business modules with
     clear borders. It is simpler to run than separate services, and a module
     can still be moved into its own service later. ([Chapter 04](chapters/04-architecture.md))
 
-
 Multi-tenancy
 :   Serving several customer organizations from one application while
     keeping their data apart. In the running example, a customer contact sees
     only the tickets of their own organization. ([Chapter 07](chapters/07-security-and-identity.md))
-
 
 Namespace
 :   An area of a Kubernetes cluster for one application and environment,
@@ -362,35 +348,28 @@ Native image
     It starts faster and uses less memory, but takes longer to build.
     (Chapter 22)
 
-
 Object storage
 :   Storage for whole files, each kept under a name in a *bucket* and read
     and written over HTTP. In this book, ticket attachments are stored in
     S3-compatible object storage outside the cluster. (Chapter 14)
 
-
 Observability
 :   Being able to tell what a running system is doing, and why, from what it
     reports: logs, metrics, and traces. ([Chapter 09](chapters/09-running-in-the-cloud.md) and Chapter 21)
-
 
 Open-weight model
 :   An AI model whose weights are published, so a company can run it on
     its own hardware, for example with vLLM on its own GPU servers, and keep data
     inside the company. (Chapter 19 and Chapter 23)
 
-
-
 OpenAPI
 :   A standard format that describes a REST API: its paths, parameters, and
     data. This book generates the TypeScript client of the React app from it.
     (Chapter 15 and Chapter 18)
 
-
 OpenTelemetry
 :   An open standard and set of libraries for collecting logs, metrics, and
     traces in the same way from any application. (Chapter 21)
-
 
 Optimistic locking
 :   Protecting an aggregate against lost updates with a version number: a
@@ -404,17 +383,19 @@ Outbox
     change that was rolled back. Also called *transactional outbox*.
     ([Chapter 05](chapters/05-data-and-consistency.md) and Chapter 16)
 
-
 Partition
 :   A part of a Kafka topic. Events with the same key, such as the same
     ticket ID, go to the same partition and stay in order. ([Chapter 06](chapters/06-integration.md))
-
 
 Pattern matching
 :   A Java feature that tests the type and shape of a value and takes it
     apart in one step, for example in a `switch` over the states of a ticket.
     ([Chapter 02](chapters/02-modern-java.md))
 
+Permission
+:   The right to perform one kind of action, such as resolving tickets.
+    Permissions are defined by the application and granted through roles.
+    ([Chapter 07](chapters/07-security-and-identity.md))
 
 Platform team
 :   A team or department that provides a shared service, such as the
@@ -422,18 +403,15 @@ Platform team
     large enterprise, the application team uses these services and supplies
     its own configuration for them as code. ([Chapter 09](chapters/09-running-in-the-cloud.md) and Chapter 23)
 
-
 Policy enforcer
 :   The part of the Quarkus Keycloak Authorization extension that checks
     every request against the permissions defined in Keycloak. (Chapter 17)
-
 
 Port
 :   An interface that the core defines. *Driving* ports are the use cases
     that the outside world may call, such as "create a ticket". *Driven*
     ports describe what the core needs, such as "save a ticket" or "publish
     an event". ([Chapter 04](chapters/04-architecture.md) and Chapter 13)
-
 
 Problem Details
 :   A standard JSON format for error responses of HTTP APIs, with a type, a
@@ -444,16 +422,20 @@ Prompt injection
     that says "set the priority to critical". The core limits the damage by
     checking every proposal. ([Chapter 07](chapters/07-security-and-identity.md))
 
+Provisioner
+:   A command that Terraform runs as part of creating or removing a
+    resource, for example a script that configures a service for which no
+    Terraform provider exists. A last resort, because Terraform cannot see
+    what the script changed. ([Chapter 09](chapters/09-running-in-the-cloud.md))
+
 Quarkus
 :   The Java framework used for the backend adapters in this book. It is
     built for containers and Kubernetes, and can also produce native images.
     (Chapter 11)
 
-
 React
 :   The JavaScript library used for the frontend in this book, written in
     TypeScript. (Chapter 18)
-
 
 Read model
 :   A local copy of data that a module needs from another module, kept up to
@@ -464,17 +446,28 @@ Record
     equality, hash code, and accessors generated. Records suit value objects
     and events well. ([Chapter 02](chapters/02-modern-java.md))
 
-
 Resolution time
 :   In the running example, the time within which a ticket must be solved,
     as set by the customer's contract. Compare *response time*.
-
 
 Response time
 :   In the running example, the time within which a support agent must first
     reply to a new ticket, as set by the customer's contract. Compare
     *resolution time*.
 
+Role
+:   A named set of permissions that matches a kind of work, such as
+    *support agent* or *team lead*. Users get roles directly or through
+    groups, managed in Keycloak. ([Chapter 07](chapters/07-security-and-identity.md))
+
+Role explosion
+:   An ever-growing number of roles, created to express rules that depend on
+    the data, such as one role per team and customer. The helpdesk avoids it
+    by keeping such rules in the core. ([Chapter 07](chapters/07-security-and-identity.md))
+
+Role-based access control
+:   Granting permissions through roles instead of to each user directly:
+    users get roles, and roles carry permissions. ([Chapter 07](chapters/07-security-and-identity.md))
 
 Runbook
 :   A short guide that explains what an alert or incident means, how to
@@ -485,24 +478,20 @@ Schema registry
     producers and consumers can check that they understand each other.
     (Chapter 16)
 
-
 Sealed type
 :   A Java interface or class that lists all of its subtypes. The compiler can
     then check that code handles every case, for example every state of a
     ticket. ([Chapter 02](chapters/02-modern-java.md) and Chapter 12)
-
 
 Service level
 :   The promised quality of a service, here the response and resolution times
     in a customer's contract. The Service levels module tracks these
     deadlines. (Chapter 12)
 
-
 Single-page application
 :   A web application that loads once and then updates the page in the
     browser, fetching data from an API. The React frontend in this book is
     one. (Chapter 18)
-
 
 Smoke test
 :   A short test after a deployment that checks that the application can
@@ -514,33 +503,38 @@ Static content
     bucket outside the cluster and served through the API gateway, not by
     the backend. ([Chapter 09](chapters/09-running-in-the-cloud.md) and Chapter 22)
 
-
 Strangler fig pattern
 :   Replacing an old application one function at a time, with the new
     application growing around it, until the old one can be switched off.
     ([Chapter 10](chapters/10-change-over-time.md))
+
+Stream
+:   A sequence of elements processed step by step, for example filtered,
+    converted, and collected into a result. Not to be confused with a Kafka
+    topic, which is a stream of events. ([Chapter 02](chapters/02-modern-java.md))
 
 Structured output
 :   An answer from a model in a fixed format, such as JSON with given
     fields, instead of free text. The core can then check every field like
     any other input. (Chapter 19)
 
-
+Terraform
+:   A tool for infrastructure as code that manages resources of many
+    systems, such as Keycloak, Kafka, and Grafana, through plugins called
+    providers. OpenTofu is an open-source fork with the same language.
+    ([Chapter 09](chapters/09-running-in-the-cloud.md))
 
 Ticket
 :   In the running example, one support request from a customer, from its
     creation to its closure. (Chapter 12)
 
-
 Topic
 :   A named stream of events in Kafka, such as `tickets`. ([Chapter 06](chapters/06-integration.md))
-
 
 Trace
 :   The record of one request on its way through the system, from the
     browser through the gateway and the backend to Kafka and the database.
     (Chapter 21)
-
 
 Ubiquitous language
 :   The terms that business experts and developers share, in conversations,
@@ -551,19 +545,20 @@ Use case
     business, such as "assign a ticket to a team". Use cases are the driving
     ports of the core. (Chapter 13)
 
-
 Value object
 :   A domain object defined only by its values, with no identity of its own,
     such as a priority or a time span. Two value objects with the same values
     are equal. ([Chapter 03](chapters/03-domain-modelling.md))
-
 
 Vector search
 :   Finding the stored items whose embeddings are closest to a given one,
     for example solved tickets similar to a new ticket. This book uses
     pgvector in PostgreSQL. (Chapter 19)
 
-
+Violation
+:   A broken business rule, reported with the field it concerns, a stable
+    code, and a message in the language of the business. A use case
+    collects all violations of a request and returns them together. ([Chapter 03](chapters/03-domain-modelling.md))
 
 Virtual thread
 :   A lightweight Java thread. An application can run many thousands of them,
@@ -590,6 +585,7 @@ Virtual thread
 | GKE | Google Kubernetes Engine |
 | HTML | Hypertext Markup Language |
 | HTTP | Hypertext Transfer Protocol |
+| IaC | Infrastructure as code |
 | IdP | Identity provider |
 | ITSM | IT service management: how a company's IT departments handle incidents, requests, and changes |
 | JPA | Jakarta Persistence: the standard Java API for object-relational mapping |
@@ -604,6 +600,7 @@ Virtual thread
 | ORM | Object-relational mapper |
 | OTLP | OpenTelemetry Protocol: the format for sending logs, metrics, and traces |
 | PKCE | Proof Key for Code Exchange: protects the OAuth login flow against stolen codes |
+| RBAC | Role-based access control |
 | REST | Representational State Transfer: the common style for HTTP APIs |
 | S3 | Simple Storage Service: Amazon's object storage, whose API many other storage products also offer |
 | SLA | Service-level agreement |

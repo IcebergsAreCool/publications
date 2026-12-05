@@ -10,6 +10,9 @@
     - Inside a context, model with **entities**, **value objects**,
       **aggregates**, and **domain events**. An aggregate keeps its rules
       true in every single change.
+    - Check every value against the business rules in one fixed place:
+      formats in value objects, invariants in aggregates, rules that need
+      more data in policies. An object that exists is valid.
     - Model the important parts carefully, and keep the simple parts simple.
 
 ## The problem: one word, four meanings
@@ -112,11 +115,92 @@ turns this into the module structure, and
 [Chapter 05](05-data-and-consistency.md) explains how each module keeps the
 data it needs from the others.
 
-When a context talks to a system outside the company's control, such as
-the email system that turns emails into tickets, it protects its own model
-with an **anti-corruption layer**: an adapter that translates the foreign
-model into the context's own language, so that foreign terms never leak
-into the core.
+### Protecting the model: the anti-corruption layer
+
+The helpdesk does not only talk to its own modules. Customers send emails
+that should become tickets. A partner's monitoring system reports outages.
+An old helpdesk still holds tickets from before. Each of these systems has
+its own model, with its own words, codes, and habits, and none of them was
+designed for the helpdesk.
+
+The email system knows *messages* with a sender, a subject, a body in HTML,
+attachments, and header fields such as `Message-ID` and `In-Reply-To`. The
+partner's monitoring knows *alarms* with a *severity* from 1 to 5 and a
+*host name*. If the Tickets core worked with these terms directly, it would
+soon contain code such as `if (alarm.severity <= 2)` and
+`subject.replace("RE: ", "")`. The model would slowly take on the shape of
+every system it talks to, and a change in any of them would reach into the
+business rules. That is the *corruption* the pattern is named after.
+
+An **anti-corruption layer** prevents this. It is an adapter that stands
+between the foreign system and the context, and translates in both
+directions. The core sees only its own language: tickets, customer
+contacts, priorities, and comments. The foreign terms end at the adapter.
+
+```mermaid
+flowchart LR
+    E[Email system:<br/>messages, headers,<br/>HTML bodies] --> ACL[Anti-corruption layer<br/>in the adapters]
+    P[Partner monitoring:<br/>alarms, severities,<br/>host names] --> ACL
+    ACL -- "CreateTicket,<br/>AddComment" --> CORE[Tickets core:<br/>tickets, contacts,<br/>priorities, comments]
+```
+
+For incoming emails, the translation has several steps, each a decision in
+the language of the helpdesk:
+
+| Foreign model | Translation | Helpdesk model |
+| --- | --- | --- |
+| Sender address | Look up the customer contact; unknown senders get a polite reply instead of a ticket | Customer contact |
+| Subject | Remove prefixes such as "RE:" and "FWD:", shorten to the allowed length | Ticket title |
+| HTML body | Convert to plain text, remove the quoted earlier mail and the signature | Description or comment |
+| `In-Reply-To` header | If it refers to a mail the helpdesk sent about a ticket, the email becomes a comment on that ticket instead of a new ticket | Comment on an existing ticket |
+| `Message-ID` header | Remember it, so the same email delivered twice creates only one ticket | Nothing: stays in the adapter |
+| Attachments | Check size and type, store them | Attachments |
+
+The partner's alarms are translated the same way. The severity becomes a
+priority, in one place that both sides can review:
+
+```java
+Priority priorityFor(PartnerAlarm alarm) {
+    return switch (alarm.severity()) {
+        case 1    -> Priority.CRITICAL;
+        case 2    -> Priority.HIGH;
+        case 3, 4 -> Priority.NORMAL;
+        default   -> Priority.LOW;
+    };
+}
+```
+
+The translation works in the other direction too. When a support agent
+answers a ticket, the core produces a comment; the adapter turns it into an
+email with the right `In-Reply-To` header, so the customer's mail program
+shows the whole conversation.
+
+Three properties make an anti-corruption layer work:
+
+- **It lives in the adapters, never in the core.** In the hexagon
+  ([Chapter 04](04-architecture.md)), it is a driving adapter for incoming
+  data and a driven adapter for outgoing data. The core offers use cases
+  such as `CreateTicket` and `AddComment`, and does not know that some of
+  them are called because an email arrived.
+- **It keeps foreign identifiers to itself.** The email's `Message-ID` or
+  the partner's alarm ID are stored in the adapter's own table, next to the
+  ticket number they belong to. The ticket itself does not carry them.
+- **It decides what to do with what does not fit.** An email from an
+  unknown sender, an alarm for a host that belongs to no customer: the
+  adapter rejects, parks, or reports them, according to a rule the business
+  has agreed. It does not pass half-translated data to the core.
+
+The benefit shows when a foreign system changes. If the partner moves from
+five severities to three, or the company replaces its email system, only
+the anti-corruption layer changes. The business rules, and their tests,
+stay as they are.
+
+An anti-corruption layer costs mapping code that has to be maintained. It
+is worth it for systems the context does not control: external partners,
+standard software, and legacy applications
+([Chapter 10](10-change-over-time.md) uses one to replace the old
+helpdesk). Between the helpdesk's own modules, it is usually not needed,
+because their events are designed together, in a shared language.
 
 ## The building blocks inside a context
 
@@ -186,6 +270,155 @@ ticket compares the ticket's category with the skills and workload of
 several teams. Such logic lives in a **domain service** or a **policy**: a
 class in the core that takes the needed data and returns a decision.
 
+## Checking values against business rules
+
+A customer contact opens a ticket with the priority *critical*. Is that
+allowed? The title has three characters. Is that enough? The contact's
+contract ended last week. May they open a ticket at all?
+
+Every business application checks values like these, and in many
+applications the checks are scattered: some in the React app, some in the
+REST resource, some in a database constraint, and some nowhere. The
+result is rules that contradict each other, and data that breaks rules
+nobody remembers. A model gives each kind of check a fixed place.
+
+### Four kinds of checks
+
+| Kind | Question | Example in the helpdesk | Checked in |
+| --- | --- | --- | --- |
+| Format | Is the input well-formed? | The title is text of 5 to 200 characters; the email address has a valid form | Value object, and early in the adapter |
+| Invariant | Does the change keep the aggregate's rules true? | A ticket is only resolved with a solution text; at most 10 attachments per ticket | Aggregate |
+| Rule that needs other data | Is it allowed given the rest of what the module knows? | *Critical* is only allowed for premium contracts or outages; the contact's contract must be active | Use case, with a policy |
+| Rule across modules | Is it still true in another module? | The team still serves this customer | Use case, against a local copy; corrected later by events |
+
+The kinds build on each other. A value that is not well-formed never
+reaches an invariant, and an invariant never has to check a format.
+
+### Values that are always valid
+
+The most effective rule is simple: **an object that exists is valid.** A
+value object checks its values when it is created and refuses to exist
+otherwise ([Chapter 02](02-modern-java.md) shows this with records):
+
+```java
+public record TicketTitle(String value) {
+
+    public TicketTitle {
+        Objects.requireNonNull(value, "value");
+        value = value.strip();
+        if (value.length() < 5 || value.length() > 200) {
+            throw new InvalidValue("title.length",
+                    "The title must have between 5 and 200 characters.");
+        }
+    }
+}
+```
+
+Code that receives a `TicketTitle` never checks the length again; it
+cannot be wrong. Aggregates follow the same principle: their methods check
+the invariants before they change anything, and there are no setters that
+skip the check. Such a model is called an **always-valid domain model**.
+The alternative, objects that may be invalid plus an `isValid()` method
+that someone has to remember to call, fails sooner or later.
+
+### Rules that need more than one value
+
+Some rules combine several values, or data that the aggregate does not
+hold. "Critical priority is only allowed for premium contracts or for
+outages" needs the requested priority, the ticket's category, and the
+customer's contract level. Such a rule lives in a **policy**: a small class
+in the domain, named after the rule, that takes the data and returns a
+decision.
+
+```java
+public final class CriticalPriorityPolicy {
+
+    public Optional<Violation> check(Priority requested, Category category, ContractLevel contract) {
+        if (requested == Priority.CRITICAL
+                && category != Category.OUTAGE
+                && contract != ContractLevel.PREMIUM) {
+            return Optional.of(new Violation("priority", "priority.critical-not-allowed",
+                    "Critical priority is reserved for outages and premium contracts."));
+        }
+        return Optional.empty();
+    }
+}
+```
+
+The use case loads the data the policy needs, here the contract level from
+the module's local copy ([Chapter 05](05-data-and-consistency.md)), and
+calls the policy before it creates the ticket. The policy itself loads
+nothing, so it is tested with plain values.
+
+### Rules across modules
+
+"The assigned team must serve this customer" depends on data that the
+Teams module owns. The Tickets module checks it against its local copy,
+which may be a moment out of date. For rules like this, ask the business
+what happens in the rare case that the copy was wrong. Usually the answer
+is a correction afterwards, not a refusal in advance: when the Teams module
+learns of an assignment that no longer fits, it publishes an event, and
+the ticket is reassigned. Trying to make such a rule hold at every moment
+across modules would couple the modules tightly again.
+
+### Telling the user what is wrong
+
+A customer contact who fills in a form wants to see every problem at once,
+not one after the other. Value objects and aggregates stop at the first
+broken rule, which is right for them. The use case collects the results
+for the user: it creates each value, catches the `InvalidValue` of each
+field, runs the policies, and returns all **violations** together as an
+expected outcome:
+
+```java
+public sealed interface CreateTicketOutcome {
+    record Created(TicketNumber number) implements CreateTicketOutcome {}
+    record Rejected(List<Violation> violations) implements CreateTicketOutcome {}
+}
+
+public record Violation(String field, String code, String message) {}
+```
+
+Each violation names the field, a stable code, and a message in the
+language of the business. The REST adapter turns `Rejected` into an error
+response that lists them; the MCP adapter returns them to the AI agent; the
+React app shows each message next to its field. Callers react to the
+code, never to the message text, so messages can be reworded and
+translated freely.
+
+### What the other layers do
+
+The core is the authority on every business rule, but it is not the only
+place that checks input:
+
+- **The frontend** checks formats as a convenience, so users get feedback
+  while typing. It never decides a business rule; a request that passes
+  the frontend can still be rejected by the core.
+- **The driving adapter** rejects input that cannot even be read: missing
+  fields, wrong types, text far beyond any limit. Bean Validation
+  annotations, such as `@NotBlank` and `@Size`, are useful there, in the
+  adapter's request classes, never in the core.
+- **The database** has constraints such as `NOT NULL` and unique keys as a
+  last line of defense against bugs, not as the place where rules live.
+
+Repeating a format check in the frontend or adapter is fine; it is cheap,
+and the value object still has the final word. Repeating a business rule
+outside the core is not: the copies drift apart.
+
+### Rules change: keep them findable
+
+Business rules change more often than any other part of the code. Some
+habits keep that cheap:
+
+- **One rule, one place.** If a rule appears in two places, one of them
+  will be forgotten at the next change.
+- **Name rules after the business.** A class `CriticalPriorityPolicy` is
+  found by anyone who hears "the rule about critical priority".
+- **Put limits that differ per contract into the contract,** not into the
+  code. The maximum number of attachments may be one of them.
+- **Test every rule,** including its edge cases: exactly 5 characters,
+  exactly 200, a contract that ends today.
+
 ## The service-level clock: a worked example
 
 The Service levels context shows why modelling pays off. A naive design
@@ -230,5 +463,7 @@ ceremony as the ticket lifecycle.
 
 Chapter 12 builds the ticket and the service-level clock as aggregates in
 plain Java, with value objects as records and ticket states as a sealed
-type. Chapter 16 turns the domain events into Kafka events between the
+type. Chapter 13 adds the policies and collects violations in the
+use cases, Chapter 15 turns them into error responses for REST and MCP, and
+Chapter 18 shows them next to the fields of the React forms. Chapter 16 turns the domain events into Kafka events between the
 modules.

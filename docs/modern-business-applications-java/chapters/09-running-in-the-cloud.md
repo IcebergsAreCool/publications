@@ -10,6 +10,8 @@
     - The application tells the world how it is doing through health
       checks, logs, metrics, and traces. Known problems in the logs open
       incidents in the IT ticket system automatically.
+    - Everything the application needs from the infrastructure is described
+      as code, reviewed, and applied by a pipeline, never set up by hand.
     - Gateways in front of the application handle what every application
       needs: TLS, routing, rate limits, token checks, and access to AI
       models.
@@ -74,7 +76,8 @@ shared service is described in files in the application's repository:
 
 Changes are reviewed like code, versioned, and handed to the providing
 department in the same way every time, often automatically through a
-pipeline that the department offers.
+pipeline that the department offers. The section
+[Infrastructure as code](#infrastructure-as-code) below shows how.
 
 **Agree on the service.** For each shared service, know the agreed
 availability, the maintenance windows, the contact for problems, and what
@@ -230,11 +233,166 @@ differs.
 Deployments follow **GitOps**: the desired state of each environment is
 described in a Git repository, and Argo CD, run by the platform team,
 applies every change to the cluster. A release is a commit; a rollback is
-another commit.
+another commit. GitOps is one form of infrastructure as code, described
+next.
+
+## Infrastructure as code
+
+A new test environment is needed for a large customer project. In many
+companies, that means a week of tickets to other departments, a wiki page
+with forty manual steps, and an environment that differs from production
+in ways nobody notices until something breaks. Two years later, nobody
+knows why a certain Kafka topic has twelve partitions, or who created the
+Keycloak client that a partner still uses.
+
+**Infrastructure as code** (IaC) means describing infrastructure in files
+that a tool reads and applies, instead of setting it up by hand. The files
+live in Git, are reviewed like code, and produce the same result every
+time they are applied.
+
+### Principles
+
+| Principle | What it means |
+| --- | --- |
+| Declarative | The files describe the desired state, such as "a topic `helpdesk.tickets` with 12 partitions". The tool works out what to change to get there. |
+| Versioned and reviewed | Every change is a commit with a review. The history shows who changed what, when, and why. |
+| Repeatable | Applying the same files twice changes nothing the second time. Applying them to a new environment creates the same setup. |
+| One source, values per environment | All environments use the same files. Only a small set of values differs, such as sizes, host names, and the number of instances. |
+| Plan before apply | The tool first shows what it would change. A person, or a rule, approves the plan before it is applied. |
+| No manual changes | Changes made by hand are overwritten or reported as *drift*: a difference between the files and reality. |
+| No secrets in the files | The files refer to entries in the secret store; the secrets themselves never enter Git. |
+
+### Tools for each layer
+
+No single tool covers everything. The helpdesk uses the tools that the
+platform departments support:
+
+| Layer | Tool | Applied by |
+| --- | --- | --- |
+| The application in Kubernetes: deployments, services, configuration | Helm chart with values per environment | Argo CD, continuously (GitOps) |
+| The application's share of the shared services: Keycloak clients and roles, Kafka topics and access rights, buckets, Grafana dashboards and alerts, gateway routes | Terraform or OpenTofu, with the providers of each service | The pipeline of the providing department, after review |
+| The database schema | Flyway migrations | The application itself, at startup |
+| Event schemas | Schema files | The pipeline, which registers them in the schema registry |
+
+Terraform describes resources of many systems in one language, through
+*providers*: plugins for Keycloak, Kafka, Grafana, S3-compatible storage,
+and many others. OpenTofu is an open-source fork of Terraform with the same
+language. A short example from the helpdesk:
+
+```hcl
+resource "kafka_topic" "tickets" {
+  name               = "helpdesk.tickets"
+  partitions         = 12
+  replication_factor = 3
+  config = {
+    "retention.ms" = "1209600000" # 14 days
+  }
+}
+
+resource "keycloak_role" "support_agent" {
+  realm_id    = var.realm_id
+  client_id   = keycloak_openid_client.helpdesk.id
+  name        = "support-agent"
+  description = "Reads, comments on, and resolves tickets"
+}
+```
+
+The topic and the role are now part of the application's repository. Their
+reason is in the commit that created them, and a new environment gets the
+same ones automatically.
+
+### When there is no provider: scripts
+
+Not every service has a Terraform provider. The company's log monitoring
+may only offer a REST API for its rules; the IT ticket system may need a
+call to set up the team that receives the helpdesk's incidents; an
+in-house system may only be configured through a command-line tool. For
+such custom integrations, Terraform can run a script as part of its run.
+
+The usual way is a `terraform_data` resource with a `local-exec`
+*provisioner*: a command that Terraform runs on the machine where it runs,
+typically the pipeline. The example uploads the helpdesk's log-monitoring
+rules whenever the rules file changes:
+
+```hcl
+resource "terraform_data" "log_monitoring_rules" {
+  # Run again whenever the content of the rules file changes
+  triggers_replace = [filesha256("${path.module}/log-rules.yaml")]
+
+  provisioner "local-exec" {
+    command = "./scripts/upload-log-rules.sh ${path.module}/log-rules.yaml"
+    environment = {
+      LOG_MONITORING_URL = var.log_monitoring_url
+    }
+  }
+}
+```
+
+The rules stay in the repository, are reviewed like any other change, and
+reach every environment through the same pipeline. To *read* data from a
+custom system instead, for example the ID of a team in the IT ticket
+system, the `external` data source runs a script that returns JSON, which
+other resources can then use.
+
+Scripts are a useful escape hatch, but Terraform knows much less about
+what they do than about a real resource:
+
+| Limit | Consequence | What to do |
+| --- | --- | --- |
+| Terraform does not know the state the script created | No drift detection, and the plan only says "the script will run" | Let the script replace the whole configuration each time, rather than change parts of it |
+| The script may run more than once | A script that adds a rule on every run creates duplicates | Make the script idempotent: running it twice gives the same result as once |
+| Nothing is removed automatically | Deleting the resource does not undo what the script did | Add a second provisioner with `when = destroy` that removes it |
+| The script runs on the pipeline's machine | It needs its tools, network access, and credentials there | Keep scripts small, take credentials from the pipeline's secret store through environment variables, never from the files |
+| Errors are only as good as the script | A script that ignores a failed call reports success | Stop on the first error and return a non-zero exit code |
+
+When a custom integration is used by many applications, a script is no
+longer the right tool. The department that owns the service can offer a
+proper Terraform provider, or a generic provider for REST APIs can manage
+its resources with real state, plans, and drift detection. A script is
+best for the one integration that only the helpdesk needs.
+
+### Who owns which files
+
+In a large enterprise, infrastructure as code follows the same split as
+the services themselves ([the enterprise setting](#the-enterprise-setting)):
+
+- **The providing department owns the platform.** The Kafka team writes and
+  runs the code for the Kafka cluster itself. It often offers reusable
+  *modules*, such as "a topic with the company's standard settings", and
+  rules that every request must follow, for example a maximum retention
+  time.
+- **The application team owns its share.** It describes its topics, roles,
+  dashboards, and routes, using the department's modules, in its own
+  repository.
+- **The pipeline connects the two.** A change to the application's share is
+  reviewed by the application team, checked automatically against the
+  department's rules, and then applied by the department's pipeline, or
+  sent to the department as a pull request.
+
+This replaces most service requests to other departments with reviewed
+code. It is faster for the application team, and safer for the
+department, because every change is checked in the same way.
+
+### Testing infrastructure code
+
+Infrastructure code can be wrong like any other code. The pipeline checks
+it on every change:
+
+- **Format and lint checks** catch syntax errors and common mistakes.
+- **A plan** against each environment shows exactly what would change, and
+  is attached to the review.
+- **Policy checks** test the plan against the company's rules, such as "no
+  topic without a retention time" or "no public bucket". Tools such as OPA
+  or Conftest run them.
+- **A local cluster** started with kind installs the Helm chart in every
+  build, so a broken chart fails before it reaches a shared environment.
+- **Drift checks** compare the files with reality on a schedule, and report
+  any manual change.
 
 ## Where this is applied
 
 Chapter 21 adds structured logs, metrics, traces, dashboards, alerts, and
 log-monitoring rules. Chapter 22 builds the container image and the
-pipeline. Chapter 23 deploys the helpdesk into its namespace and connects
-it to the services of the other departments.
+pipeline, including the checks for infrastructure code. Chapter 23 deploys
+the helpdesk into its namespace with Helm and Argo CD, and describes its
+share of the shared services with Terraform.

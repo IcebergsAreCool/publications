@@ -180,6 +180,7 @@ stack, so that every example compiles and runs.
 | Frontend tests | Vitest and React Testing Library; Playwright for end-to-end tests | — |
 | Observability | Quarkus OpenTelemetry and Micrometer extensions, sending to Grafana | — |
 | Deployment | JVM container image built with Jib, deployed to Kubernetes | Native image with GraalVM or Mandrel |
+| Infrastructure as code | Helm for the application, applied by Argo CD; Terraform for the application's share of the shared services; policy checks with OPA | OpenTofu instead of Terraform; Crossplane; Pulumi |
 
 The core of the application uses none of these libraries. Only the adapters
 do, so each choice can be replaced without touching business rules.
@@ -337,7 +338,8 @@ code/
 └── deploy/
     ├── compose/             Docker Compose for local development
     ├── helm/                Helm charts for the application and its infrastructure
-    └── argocd/              Argo CD applications for GitOps
+    ├── argocd/              Argo CD applications for GitOps
+    └── terraform/           Keycloak roles, Kafka topics, buckets, dashboards, routes
 ```
 
 Each business module is split into a `core` and an `adapters` Maven module.
@@ -394,7 +396,7 @@ with the book.
   traces; log monitoring and incidents; API gateways, AI gateways, static content, and running on
   Kubernetes with a stateless cluster; and working with the departments
   that provide the shared services: what to ask for, what to supply as
-  code, and what to agree on.
+  code, and what to agree on; infrastructure as code.
 - [10 — Change over time](chapters/10-change-over-time.md): evolving the database, APIs, and module
   borders, and modernizing a legacy application step by step.
 
@@ -447,7 +449,8 @@ with the book.
   Alloy into the namespace the platform team provides, with Helm and
   Argo CD; and connecting to the services other departments provide: the
   API gateway, the static content, Keycloak, PostgreSQL, Kafka, file
-  storage, the AI gateway, and Grafana.
+  storage, the AI gateway, and Grafana, with the application's share of
+  them described in Terraform.
 - **24 — Evolving the application:** adding a feature end to end, changing
   the schema and the API safely, and moving a module into its own service.
 

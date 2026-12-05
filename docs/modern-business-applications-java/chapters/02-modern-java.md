@@ -6,6 +6,8 @@
       in far fewer lines.
     - Records suit values and events. Sealed types suit states and outcomes.
       Pattern matching lets the compiler check that every case is handled.
+    - Lambdas and streams express small rules and questions about
+      collections in a few lines, as long as they stay free of side effects.
     - Virtual threads make simple, blocking code scale, so business code does
       not need complex asynchronous programming.
     - This book uses Java 25, the long-term support release from September
@@ -171,6 +173,111 @@ Use `Optional` as a return type when a result may be absent, such as
 `findTicket(id)`. Do not use it for fields or parameters; there, a clear
 design or a separate method is better.
 
+## Lambdas and streams
+
+A **lambda expression** is a short, unnamed function that can be passed
+around like a value: `ticket -> ticket.isOpen()` takes a ticket and returns
+whether it is open. A **method reference** such as `Ticket::isOpen` says the
+same thing even more briefly. Lambdas arrived in Java 8 and are now part of
+almost every Java program; this section shows where they help business
+code and where they hurt it.
+
+### Functional interfaces
+
+A lambda always implements a **functional interface**: an interface with a
+single abstract method. Java provides general ones, such as `Predicate`
+(a test), `Function` (a conversion), `Supplier` (something that delivers a
+value), and `Comparator` (an order).
+
+In the core, prefer interfaces named in the language of the business over
+the general ones. A `Function<NewTicket, Optional<TeamId>>` says little; a
+`RoutingRule` says what it is for:
+
+```java
+@FunctionalInterface
+public interface RoutingRule {
+    Optional<TeamId> teamFor(NewTicket ticket);
+}
+```
+
+Small rules can then be written as lambdas and kept in a list. The first
+rule that has an answer wins:
+
+```java
+List<RoutingRule> rules = List.of(
+        ticket -> ticket.customer().isPremium() ? Optional.of(PREMIUM_TEAM) : Optional.empty(),
+        ticket -> ticket.category() == Category.NETWORK ? Optional.of(NETWORK_TEAM) : Optional.empty(),
+        ticket -> Optional.of(FIRST_LEVEL_TEAM));
+
+Optional<TeamId> team = rules.stream()
+        .map(rule -> rule.teamFor(ticket))
+        .flatMap(Optional::stream)
+        .findFirst();
+```
+
+When a rule grows beyond one line, give it a name: a class that implements
+`RoutingRule`, with its own tests.
+
+### Comparators
+
+The queue of a support agent is sorted: highest priority first, and among
+equal priorities, the oldest ticket first. `Comparator` builds such an
+order from method references, and the code reads like the rule:
+
+```java
+Comparator<Ticket> queueOrder =
+        Comparator.comparing(Ticket::priority, Comparator.reverseOrder())
+                  .thenComparing(Ticket::createdAt);
+```
+
+### Streams
+
+A **stream** processes the elements of a collection step by step: filter
+some, convert them, then collect a result. Each step takes a lambda.
+Streams suit questions that business code asks about collections:
+
+```java
+// Tickets that have waited more than seven days for the customer: send a reminder
+List<TicketNumber> remindCustomer = tickets.stream()
+        .filter(ticket -> ticket.waitingForCustomerLongerThan(Duration.ofDays(7), now))
+        .map(Ticket::number)
+        .toList();
+
+// Open tickets per priority, for the team lead's overview
+Map<Priority, Long> openByPriority = tickets.stream()
+        .filter(Ticket::isOpen)
+        .collect(Collectors.groupingBy(Ticket::priority, Collectors.counting()));
+```
+
+`toList()` returns an unmodifiable list, which fits the advice on
+immutability above.
+
+### When a loop is better
+
+Lambdas and streams make code shorter, but not always clearer. Some
+guidelines:
+
+- **No side effects in streams.** A stream that changes tickets, saves
+  them, or sends emails from inside `map` or `forEach` hides what the code
+  does. Use a stream to compute a result, and a plain `for` loop to act on
+  it.
+- **Name long chains.** When a stream has more than a few steps, or a
+  lambda more than one line, move parts into methods with names from the
+  business. `tickets.stream().filter(this::needsEscalation)` explains
+  itself; a five-line lambda does not.
+- **Mind checked exceptions.** The standard functional interfaces cannot
+  throw them. If the code inside a lambda must handle a checked exception,
+  a loop is usually clearer than wrapping it.
+- **No parallel streams in requests.** `parallelStream()` uses a shared
+  pool of threads for the whole application. In a server that already
+  handles many requests at once, it rarely makes anything faster.
+- **Loops are fine.** A simple loop that anyone can read is better than a
+  clever stream that only its author understands.
+
+Since Java 24, *stream gatherers* let you add your own steps to a stream,
+such as sliding windows over a series of values. Business code rarely
+needs them.
+
 ## Time: deadlines need care
 
 Deadlines are the heart of the helpdesk, and time is easy to get wrong.
@@ -247,6 +354,8 @@ acting, as an explicit parameter instead.
 | Compact constructors | Validating values when they are created |
 | Sealed types | Ticket states, use case outcomes |
 | Pattern matching with `switch` | Handling every state, checked by the compiler |
+| Lambdas and functional interfaces | Small rules such as routing rules, named in the business language |
+| Comparators and streams | Sorting the queue, filtering and grouping tickets |
 | `java.time` and `Clock` | Deadlines, business hours, testable time |
 | Virtual threads | Simple blocking code in adapters that scales |
 | Scoped values | Technical context in adapters |
