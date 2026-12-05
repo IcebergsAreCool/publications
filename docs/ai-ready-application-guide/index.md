@@ -1,12 +1,15 @@
 # Build an AI-ready application
 
-AI readiness is not a model choice or a feature toggle. It is the ability to
-deliver useful AI capabilities within the product's real constraints: user
-needs, data rights, safety, reliability, cost, latency, and ongoing operations.
+This guide is for teams who want to add AI to a real product, and keep it
+useful, safe, and affordable once real people and AI agents start using it.
 
-This guide provides a practical path from an initial opportunity to a
-production service. It applies to applications using hosted models,
-self-hosted models, retrieval, classifiers, agents, or a mix of techniques.
+Being *AI-ready* is not about picking a model or switching on a feature. It
+means the application can deliver a useful AI capability within its real
+constraints: what users need, which data it may use, how safe and reliable it
+must be, what it may cost, and who looks after it once it is live.
+
+The guide applies whether you use hosted models, self-hosted models,
+retrieval, classifiers, agents, or a mix of these.
 
 <div class="web-only" markdown>
 
@@ -14,81 +17,143 @@ self-hosted models, retrieval, classifiers, agents, or a mix of techniques.
 
 </div>
 
-## The thesis
+## The idea in one picture
 
-**Hexagonal architecture — ports and adapters — is the best architecture for
-an AI-ready application.**
+The guide makes one central argument: **build the application as a hexagon,
+with a core of business logic surrounded by adapters.** This style is known
+as *hexagonal architecture*, or *ports and adapters*.
 
-AI applications have two defining pressures. Their most important dependency,
-the model, is also their most volatile one. And the number of ways the same
-capability must be reached keeps growing: web UI, REST API, batch jobs, and
-now AI agents through the Model Context Protocol (MCP). The hexagon answers
-both. The model becomes a replaceable adapter behind a port the application
-owns, and every entry point becomes a thin adapter over the same use cases.
-Business rules, authorization, and validation live once, in the core, where
-deterministic software stays in control.
+```mermaid
+flowchart LR
+    subgraph In["Ways in"]
+        UI[Web app]
+        API[REST API]
+        AG[AI agent<br/>via MCP]
+    end
+    subgraph Core["Core: business rules,<br/>permissions, validation"]
+        UC[Use cases]
+    end
+    subgraph Out["Things the core uses"]
+        DB[(Database)]
+        LLM[AI model]
+        IDX[Search index]
+    end
+    UI --> UC
+    API --> UC
+    AG --> UC
+    UC --> DB
+    UC --> LLM
+    UC --> IDX
+```
 
-Every chapter applies this thesis to its topic. Chapter 04 makes the full
-argument; Chapter 05 shows how a REST API and an MCP server drive the same use
-cases without duplicating a single rule. Chapter 06 layers access control
-over both: which client sees which tools, and which user may do what.
-Chapter 07 shows how the MCP server can also ship multi-step workflows to
-agents as skills. Chapter 08 places the controls for machine-speed agent
-traffic in the hexagon, and Chapter 09 shows how to test REST and MCP servers
-at every level. Chapter 13 puts human review where it holds in every channel:
-in the core, directly before the effect. Chapter 12 walks through the common
-attacks on both doors — prompt injection, exfiltration, tool poisoning, SSRF,
-and more — and shows where each defense lives in the hexagon. Chapter 16 closes the book by
-comparing the hexagon with Entity-Control-Boundary and explaining why the
-hexagon is the better foundation.
+Two pressures make this the right shape for AI applications.
 
-## How to use this guide
+**The model is the part most likely to change.** Providers, prices, and model
+versions change faster than anything else in the system. In a hexagon, the
+model plugs into the core from the outside, behind an interface the
+application owns. Replacing it touches one small piece of code.
 
-Read the chapters in order when starting a new capability. For an existing
-application, use the [delivery checklist](chapters/15-delivery-checklist.md) to
-identify gaps and then focus on the relevant chapters.
+**The number of ways in keeps growing.** The same feature is wanted in the web
+app, through a REST API, in batch jobs, and now by AI agents using the
+[Model Context Protocol](https://modelcontextprotocol.io) (MCP). In a hexagon,
+each of these is a thin translation layer over the same core. A business rule
+is written once and holds on every path.
 
-1. Establish the foundations and decide whether AI is appropriate.
-2. Define the use case and measurable value.
-3. Check data readiness.
-4. Structure the application as a hexagon: a core of use cases, with models,
-   data stores, and protocols as adapters.
-5. Expose the use cases through REST and MCP adapters, control access per
-   client and per user, and ship agent workflows as skills.
-6. Design model interactions and evaluate them against real tasks.
-7. Protect both doors against common attacks, and address governance, user
-   experience, and operations.
-8. Release gradually and keep monitoring outcomes.
+The result is that ordinary, deterministic code stays in charge of
+permissions, rules, and validation. The AI only ever *proposes*.
 
-## The core principle
+## The running example
 
-Start with the user outcome, not the model. Use the least complex technique
-that meets the required quality and risk thresholds. Keep conventional,
-deterministic software — the hexagon's core — in control of authorization,
-business rules, and other decisions that must be exact.
+Most chapters follow one feature: **AI-assisted ticket triage** in a customer
+support application. When a ticket arrives, a model suggests a category, a
+priority, and a short summary. Support staff use the feature in the web app.
+Partners reach it through a REST API, and AI assistants reach it through MCP.
+Suggestions that are uncertain or high-priority wait for a person to check
+them.
 
-## Chapters
+## Who should read what
 
-- [01 — Foundations](chapters/01-foundations.md)
-- [02 — Use case and value](chapters/02-use-case-and-value.md)
-- [03 — Data readiness](chapters/03-data-readiness.md)
-- [04 — Hexagonal architecture](chapters/04-hexagonal-architecture.md)
-- [05 — One core, two doors: REST and MCP](chapters/05-rest-and-mcp-adapters.md)
-- [06 — Access control for REST and MCP](chapters/06-access-control.md)
-- [07 — Workflows as skills over MCP](chapters/07-workflows-as-skills.md)
-- [08 — Agent-scale traffic](chapters/08-agent-scale-traffic.md)
-- [09 — Testing REST and MCP servers](chapters/09-testing-rest-and-mcp.md)
-- [10 — Models and interaction](chapters/10-models-and-interaction.md)
-- [11 — Evaluation](chapters/11-evaluation.md)
-- [12 — Security and governance](chapters/12-security-and-governance.md)
-- [13 — User experience and oversight](chapters/13-user-experience-and-oversight.md)
-- [14 — Operations](chapters/14-operations.md)
-- [15 — Delivery checklist](chapters/15-delivery-checklist.md)
-- [16 — Hexagonal versus Entity-Control-Boundary](chapters/16-hexagonal-vs-ecb.md)
+The chapters build on each other, but you do not need all of them at once.
+
+| If you are… | Start with |
+| --- | --- |
+| Deciding whether and what to build | Part I (chapters 01–03), then chapter 13 |
+| Designing or building the application | Part II (chapters 04–07), then chapter 09 |
+| Responsible for security or compliance | Chapters 06, 08, and 12 |
+| Running the application in production | Chapters 08, 13, and 14 |
+| Reviewing an application that already exists | The [delivery checklist](chapters/15-delivery-checklist.md), then the chapters behind any gaps |
+
+Every chapter opens with a short summary, so you can decide quickly whether
+to read on. Unfamiliar terms are explained in the [glossary](glossary.md).
+
+<div class="web-only" markdown>
+
+You can also hover over an abbreviation such as MCP or IdP to see what it
+stands for.
+
+</div>
+
+## What is in the guide
+
+### Part I: Decide what to build
+
+- [01 — Foundations](chapters/01-foundations.md): what changes when software
+  uses AI, and when AI is the wrong tool.
+- [02 — Use case and value](chapters/02-use-case-and-value.md): how to turn a
+  vague idea into a job with measurable success.
+- [03 — Data readiness](chapters/03-data-readiness.md): how to make sure you
+  may, and can, use the data the feature needs.
+
+### Part II: Build the core and its doors
+
+- [04 — Hexagonal architecture](chapters/04-hexagonal-architecture.md): the
+  core, ports, and adapters, built step by step for ticket triage.
+- [05 — One core, two doors: REST and MCP](chapters/05-rest-and-mcp-adapters.md):
+  how to serve the same use cases to ordinary clients and to AI agents.
+- [06 — Access control for REST and MCP](chapters/06-access-control.md): which
+  client sees which operations, and what each user may do.
+- [07 — Workflows as skills over MCP](chapters/07-workflows-as-skills.md): how
+  to teach agents multi-step tasks without giving them extra power.
+
+### Part III: Prepare for agents
+
+- [08 — Agent-scale traffic](chapters/08-agent-scale-traffic.md): limits,
+  budgets, and off switches for callers that never get tired.
+- [09 — Testing REST and MCP servers](chapters/09-testing-rest-and-mcp.md):
+  what to test at each level, and with which tools.
+
+### Part IV: Quality, safety, and operations
+
+- [10 — Models and interaction](chapters/10-models-and-interaction.md): how to
+  choose a model and write prompts as ordinary engineering work.
+- [11 — Evaluation](chapters/11-evaluation.md): how to turn "the demo looks
+  good" into evidence.
+- [12 — Security and governance](chapters/12-security-and-governance.md): the
+  common attacks on REST and MCP, and where each defense belongs.
+- [13 — User experience and oversight](chapters/13-user-experience-and-oversight.md):
+  when a person must decide, and how to make that review real.
+- [14 — Operations](chapters/14-operations.md): monitoring, change, cost, and
+  ownership after launch.
+
+### Reference
+
+- [15 — Delivery checklist](chapters/15-delivery-checklist.md): the whole
+  guide as a checklist for design reviews and releases.
+- [16 — Hexagonal versus Entity-Control-Boundary](chapters/16-hexagonal-vs-ecb.md):
+  for readers who know ECB, why the hexagon is the better foundation.
+- [Glossary](glossary.md): the terms used in this guide, in plain words.
+
+## Three rules to remember
+
+1. Start with the user's problem, not with the model.
+2. Use the simplest technique that is good enough and safe enough.
+3. Let ordinary, deterministic code decide everything that must be exact:
+   permissions, business rules, and anything involving money or legal
+   effect.
 
 ## Keep the guide current
 
-AI capabilities, protocols such as MCP, provider terms, and applicable
-regulations change. Treat this guide as an engineering baseline, not legal
-advice or a substitute for your organization's policies. Assign owners to
-review the design and operating assumptions as the application evolves.
+AI capabilities, protocols such as MCP, provider terms, and regulations
+change. Treat this guide as an engineering baseline, not as legal advice or a
+replacement for your organization's policies. Give someone the job of
+reviewing the design and its assumptions as the application evolves.

@@ -1,46 +1,57 @@
 # 13 — User experience and oversight
 
-Users need to understand what the AI feature can do, where its information
-comes from, and what to do when the result is uncertain or wrong. Good
+!!! abstract "In short"
+    - Tell users when AI is involved, where its information comes from, and
+      what to do when it is wrong.
+    - Decide for each action how much human oversight it needs: a person
+      approves first, checks afterwards, or only watches overall signals.
+    - Put the review gate in the core, directly before the effect, so that it
+      holds in the web UI, on REST, and on MCP alike.
+    - A review is only worth something if the reviewer has the context, the
+      time, and real choices. Measure whether it is working.
+
+Users need to understand what an AI feature can do, where its information
+comes from, and what to do when a result is uncertain or wrong. Good
 oversight is a designed workflow, not a disclaimer.
 
 ## Make capability and limits clear
 
-Explain when AI is being used and whether the output is generated, retrieved,
-or reviewed. Set expectations about likely errors. Avoid interfaces that
-present uncertain output as authoritative fact.
+Say when AI is being used, and whether a result was generated, looked up, or
+checked by a person. Set expectations about the kinds of mistakes it makes.
+Avoid interfaces that present uncertain output as established fact.
 
-Show useful provenance when available, such as links to source documents or
-the time information was retrieved. Do not show citations that have not been
-verified to support the answer.
+Show where information comes from when you can, such as links to source
+documents or the time it was retrieved. Do not show citations unless you have
+checked that they actually support the answer.
 
 ## Support user agency
 
-Let users correct, dismiss, regenerate, or escalate results where appropriate.
-Preserve the ability to complete the task without AI when feasible. Make it
-clear before an AI suggestion triggers an external or consequential action.
+Let users correct, dismiss, regenerate, or escalate results where it makes
+sense. Keep it possible to complete the task without AI where you can. Make
+it clear *before* an AI suggestion triggers an action outside the
+application, or one with real consequences.
 
-Design for accessible interaction, different levels of AI familiarity, and
-users who cannot or do not want to provide certain information.
+Design for accessibility, for users with different levels of experience with
+AI, and for users who cannot or do not want to provide certain information.
 
 ## Oversight that holds in every channel
 
-Users increasingly reach the application through an AI assistant rather than
-your own interface. Oversight that exists only in the UI disappears in that
-channel. Put review requirements in the use case result (for example a
-`needs_human_review` flag) and in the core's rules for consequential actions,
-so that the web UI, the REST API, and the MCP server all carry them
-(Chapters 04 and 05). Each adapter then decides only how to *present* the
-requirement to its audience.
+More and more users reach the application through an AI assistant rather than
+through your own interface. Oversight that exists only in your UI disappears
+in that channel. So put review requirements into the use case result (for
+example a `needs_human_review` flag) and into the core's rules for
+consequential actions. The web UI, the REST API, and the MCP server then all
+carry them (Chapters 04 and 05). Each adapter decides only how to *present*
+the requirement to its audience.
 
 ## Human in the loop: when, where, and how
 
 A *human in the loop* is a person who must decide before the application
 goes on: approve, correct, or reject what the AI proposed. That person is a
-control, and a costly one: they add latency and staff time, and they fail
-quietly when overloaded. Add a human where they reduce a real risk that an
-automated check cannot, and design the step so that they can actually do the
-job.
+control, and an expensive one. They add waiting time and staff time, and when
+they are overloaded, they fail without anyone noticing. Add a person where
+they reduce a real risk that an automated check cannot, and design the step
+so that they can actually do the job.
 
 ### Three levels of oversight
 
@@ -60,52 +71,55 @@ loop).
 
 ### When to put a person in the loop
 
-The clearest case for a review gate is an effect that is **irreversible or
-costly to undo**: money moves, a message reaches a customer, data is deleted,
-or access is granted. A second case is a decision that **significantly
-affects a person**, such as eligibility, employment, credit, health, legal
-standing, or access to services. Such decisions can also carry legal
-requirements, for example the GDPR's rules on decisions based solely on
-automated processing (Article 22) and the EU AI Act's human oversight
-requirements for high-risk systems (Article 14). Confirm what applies with
-qualified reviewers (Chapter 12).
+Put a person in the loop in five situations:
 
-A person also belongs in the loop when the **result is uncertain**. That is
-the case when confidence is low, when validation had to repair the output,
-when retrieval found no supporting source, or when the input falls outside
-what the evaluation covered, such as a new language, product, or category.
-Be careful with confidence, though: model confidence scores are often poorly
-calibrated. Before you use one as a threshold, check it against your
-evaluation set (Chapter 11) by asking how many of the results above the
-threshold were actually correct.
+1. **The effect is irreversible or costly to undo.** Money moves, a message
+   reaches a customer, data is deleted, or access is granted.
+2. **The decision significantly affects a person**, for example their
+   eligibility, job, credit, health, legal standing, or access to services.
+3. **The result is uncertain.** Confidence is low, validation had to repair
+   the output, retrieval found no supporting source, or the input is outside
+   what the evaluation covered, such as a new language, product, or category.
+4. **A limit was exceeded.** When a per-action, aggregate, or velocity limit
+   is exceeded, the request goes to approval instead of failing (Chapter 08).
+5. **An agent started a consequential action.** The core can require a
+   person's confirmation that it would not require from someone working in
+   the UI (Chapter 06).
 
-Two further triggers come from the rest of the application. When a
-per-action, aggregate, or velocity **limit is exceeded**, the request routes
-to approval rather than failing (Chapter 08). And when **an agent initiated a
-consequential action**, the core can require human confirmation that it
-would not require from a person working in the UI (Chapter 06).
+Decisions of the second kind can also carry legal requirements. Examples are
+the GDPR's rules on decisions based solely on automated processing
+(Article 22), and the EU AI Act's requirements for human oversight of
+high-risk systems (Article 14). Confirm what applies with qualified reviewers
+(Chapter 12).
 
-Just as important is knowing when *not* to add a person. If a deterministic
-check would catch the same error, use the check. If the reviewer cannot judge
-better than the model — for lack of context, expertise, or time — the review
-adds nothing. And if the volume would turn review into rubber-stamping, the
-gate adds latency and false assurance while approving everything.
+Be careful with confidence scores. Models are often more or less sure of
+themselves than they should be. Before you use a score as a threshold, check
+it against your evaluation set (Chapter 11): of the results above the
+threshold, how many were actually correct?
+
+Just as important is knowing when *not* to add a person:
+
+- If an automatic check would catch the same error, use the check.
+- If the reviewer cannot judge better than the model, for lack of context,
+  expertise, or time, the review adds nothing.
+- If the volume would turn review into rubber-stamping, the gate adds delay
+  and false comfort while approving everything.
 
 If most results need review, the AI is not yet saving work. Revisit the
 use case and its stop condition (Chapter 02).
 
-Start strict and relax with evidence. Begin with review on more cases than
-you think necessary, and measure how often reviewers agree with the model
-for each kind of case. Lower the gate where agreement is high and stable.
-Record that as a decision with an accountable owner, not as a configuration
-tweak.
+Start strict, and relax only with evidence. Begin by reviewing more cases than
+you think necessary, and measure how often reviewers agree with the model for
+each kind of case. Lower the gate where agreement is high and stable. Record
+that as a decision with an accountable owner, not as a quiet configuration
+change.
 
 ### Where the gate belongs
 
-Put the gate **in the core, directly before the side effect**. The result of
-a model call can be shown to a person without review, as long as it is
-marked as AI output. Acting on it needs the gate. In practice the gate sits
-between *propose* and *confirm* (Chapter 05):
+Put the gate **in the core, directly before the effect**. A model's result
+may be shown to a person without review, as long as it is marked as AI
+output. *Acting* on it needs the gate. In practice the gate sits between
+*propose* and *confirm* (Chapter 05):
 
 ```mermaid
 flowchart LR
@@ -122,36 +136,41 @@ flowchart LR
     X --> A
 ```
 
-Each part of this flow has a fixed home in the hexagon. The **rule** that
-decides whether review is needed is domain logic: a `ReviewPolicy`,
-configured by the people accountable for the risk. The **waiting state**
-belongs to the application: a `ReviewQueue` port stores pending items, so
-that approval does not depend on anyone watching in real time (Chapter 08).
-The **presentation** is the adapters' job — an inbox in the web UI, a status
-resource in REST, or a flag and a status in an MCP tool result.
+Each part of this flow has a fixed home in the hexagon:
+
+| Part | What it is | Where it lives |
+| --- | --- | --- |
+| The **rule** that decides whether review is needed | A `ReviewPolicy`, configured by the people accountable for the risk | Domain |
+| The **waiting state** | A `ReviewQueue` port that stores pending items, so that approval does not depend on anyone watching in real time (Chapter 08) | Application core |
+| The **presentation** | An inbox in the web UI, a status resource in REST, or a flag and a status in an MCP tool result | Adapters |
 
 The gate does **not** belong only in the prompt ("ask the user before…"), in
 a skill, in MCP tool annotations, or in a confirmation dialog in your own UI.
-These are useful, but another channel bypasses each of them.
+These are all useful, but another channel bypasses each of them.
 
-The decision itself must arrive through a **human channel**: the UI, or REST
-with an authenticated person as the actor. An agent can propose, but it
+The decision itself must arrive through a **channel for people**: the UI, or
+REST with a logged-in person as the actor. An agent can propose, but it
 cannot approve its own proposal.
 
-Keep two kinds of human decision apart. A **confirmation** comes from the
-person who made the request: "yes, do this". The propose/confirm flow in
-Chapter 05 checks that the confirming user is the requesting user. A host's
-confirmation prompt or an MCP elicitation also reaches this person, so it can
-add a low-stakes "are you sure?" on top of the core's check. An
-**approval**, by contrast, comes from a *different* person with the
-authority to decide, such as a reviewer or a supervisor. Limits that route to
-`NeedsApproval` (Chapter 08) and the review gate in this chapter are
-approvals, and the requester must never approve their own request.
+Keep two kinds of human decision apart:
+
+| | Confirmation | Approval |
+| --- | --- | --- |
+| Who decides | The person who made the request | A *different* person with the authority to decide, such as a reviewer or a supervisor |
+| What it means | "Yes, do what I asked." | "Yes, this may happen." |
+| Example | The propose-and-confirm flow in Chapter 05, which checks that the confirming user is the requesting user | Limits that lead to `NeedsApproval` (Chapter 08), and the review gate in this chapter |
+
+An AI application's own "are you sure?" prompt, and an MCP *elicitation* (a
+question the server asks the user through the AI application), both reach the
+requesting person. So they can add a low-stakes confirmation on top of the
+core's checks. For an approval, the requester must never approve their own
+request.
 
 ### How to build the gate
 
-The review policy returns a level and the reasons for it. The reasons are
-shown to the reviewer and recorded in the audit log:
+The code follows the running example. The review policy returns one of the
+three levels from above, together with its reasons. The reasons are shown to
+the reviewer and recorded in the audit log:
 
 ```python
 # domain/review_policy.py
@@ -233,8 +252,9 @@ class ReviewQueue(Protocol):
               note: str, final: Triage | None = None) -> ReviewOutcome: ...
 ```
 
-A separate use case records the decision. It applies the same validation to
-an edited result as to a model proposal, and it enforces who may decide:
+A separate use case records the reviewer's decision. It checks who may
+decide, and it applies the same validation to an edited result as to a model
+proposal:
 
 ```python
 # application/decide_review.py
@@ -266,19 +286,22 @@ class DecideReview:
         return outcome
 ```
 
-Because both use cases live in the core, the core tests from Chapter 09
-cover the important rules without any adapter: low confidence routes to
-review, nobody approves their own request, an agent client cannot decide,
-and an edited result that breaks validation is refused.
+Because both use cases live in the core, the core tests from Chapter 09 cover
+the important rules without any adapter:
+
+- low confidence leads to review,
+- nobody approves their own request,
+- an agent client cannot decide, and
+- an edited result that breaks validation is refused.
 
 ### Decide what happens when nobody answers
 
-Every blocking review item needs a **due time** and a **default outcome**,
-agreed in advance and never "approve". For triage, an unreviewed ticket stays
-in the general queue marked "not triaged". For a refund, the proposal
-expires, nothing is paid, and the requester is told. When the due time is
-near, escalate to a named backup reviewer. Count expiries: they show that the
-review capacity does not match the volume.
+Every review that blocks work needs a **due time** and a **default outcome**,
+agreed in advance. The default is never "approve". For triage, an unreviewed
+ticket stays in the general queue, marked "not triaged". For a refund, the
+proposal expires, nothing is paid, and the requester is told. When the due
+time comes close, pass the item to a named backup reviewer. Count the items
+that expire: they show that there are not enough reviewers for the volume.
 
 ### Show the pending review in every channel
 
@@ -297,37 +320,43 @@ different answer, and check the status later.
 
 ### Make the reviewer's job possible
 
-A gate is only as good as the decision made at it, and reviewers can only
+A gate is only as good as the decisions made at it, and reviewers can only
 decide well with the right context. Show them the input, the sources the
-model used, the proposed result, and the reasons for review, and show a diff
-when the result changes existing data. Give them real choices, too: approve,
-edit, reject, and escalate are all needed. A gate that only offers "approve"
+model used, the proposed result, and the reasons for the review. When the
+result changes existing data, show what changes. Give reviewers real choices,
+too: approve, edit, reject, and escalate. A gate that only offers "approve"
 will be used that way.
 
-Reviewers are human, and two human tendencies need active countermeasures.
-The first is **automation bias**: people tend to accept a suggestion that is
-already in front of them. For a sample of items, ask reviewers for their own
-answer before showing the model's, and compare the two. The second is
-**fatigue**. Set a volume per reviewer that leaves room for real judgment;
-when the time spent per item drops close to zero, the review has become a
-rubber stamp.
+Reviewers are human, and two human tendencies need active countermeasures:
+
+- **Automation bias.** People tend to accept a suggestion that is already in
+  front of them. For a sample of items, ask reviewers for their own answer
+  before showing the model's, and compare the two.
+- **Fatigue.** Set a volume per reviewer that leaves room for real judgment.
+  When the time spent per item drops close to zero, the review has become a
+  rubber stamp.
 
 Finally, define authority. Write down who may decide which kinds of item,
-what response time is expected, and who is the backup.
+how quickly they are expected to respond, and who stands in for them.
 
 ### Learn from the decisions
 
-Record every decision with its reasons, edits, reviewer, model and prompt
-version, and time to decide. Watch the review rate, the override rate for
-each review reason, agreement with the model, and expiries. With consent and
-within the data rules (Chapter 03), feed corrected cases into the evaluation
-set (Chapter 11). Treat review data as a signal for improvement, not as a
-substitute for formal evaluation: reviewers see only the cases that the
-policy routed to them.
+Record every decision with its reasons, any edits, the reviewer, the model
+and prompt versions, and the time it took. Then watch:
+
+- how often items are sent to review,
+- how often reviewers change or reject the result, for each review reason,
+- how often reviewers agree with the model, and
+- how many items expire.
+
+With consent and within the data rules (Chapter 03), add corrected cases to
+the evaluation set (Chapter 11). Treat review data as a signal for
+improvement, not as a replacement for formal evaluation: reviewers only see
+the cases the policy sent to them.
 
 ## Observe real-world impact
 
-Measure task success and user-reported problems after launch. Look for
-patterns across user groups and contexts, and investigate unexpected
-disparities. Provide a clear channel to report errors or harm and ensure
-reports reach an accountable owner.
+After launch, measure task success and the problems users report. Look for
+patterns across groups of users and situations, and investigate differences
+you did not expect. Give users a clear way to report errors or harm, and make
+sure their reports reach an accountable owner.

@@ -1,57 +1,75 @@
 # 14 — Operations
 
-Production readiness includes a plan for behavior changes, service failures,
-usage growth, and ongoing maintenance. AI features require operational
-ownership just like the rest of the application.
+!!! abstract "In short"
+    - Watch quality, cost, and the effect on users, not only uptime. Tag every
+      signal with the channel and the use case.
+    - Record metadata, not full prompts and answers, unless you have a
+      documented reason.
+    - Version everything that affects behavior, release changes gradually,
+      and keep a tested way back.
+    - Launch is the start, not the end. Name the people who own the feature
+      afterwards.
+
+A feature is ready for production when there is a plan for what comes after
+launch: changes in behavior, failing services, growing usage, and ordinary
+maintenance. AI features need owners in operations, like every other part of
+the application.
 
 ## Monitor the right signals
 
-Tag every signal with the channel (REST, MCP, CLI) and the use case, set at
-the driving adapter and propagated through the core. Track service
-availability, latency, error and timeout rates, token or
-inference usage, cost, and rate-limit events. Monitor task-specific quality
-signals, human review and override rates (Chapter 13), and user feedback
-where they can be collected responsibly.
+Tag every signal with the channel (REST, MCP, CLI) and the use case. The
+driving adapter sets these tags, and the core passes them on. Then track:
 
-Do not use raw output volume or user engagement as a proxy for benefit.
-Interpret metrics in the context of task success and potential harm.
+- **service health**: availability, response time, errors, and timeouts,
+- **usage and cost**: tokens or other model usage, spending, and rate-limit
+  events,
+- **quality**: signals specific to the task, and how often human reviewers
+  change or reject the AI's results (Chapter 13), and
+- **user feedback**, where it can be collected responsibly.
+
+Do not treat the amount of AI output, or how much people engage with it, as a
+measure of benefit. Read every metric against task success and potential
+harm.
 
 ## Protect observability data
 
-Prefer metadata and outcome categories over recording full prompts and
-responses. If content is needed for debugging or evaluation, document the
-purpose, limit access and retention, redact sensitive data, and apply the
-appropriate consent and policy requirements.
+Record metadata and outcome categories rather than full prompts and answers.
+If you need content for debugging or evaluation, write down why. Limit who can
+see it and how long it is kept, remove sensitive data, and follow the consent
+and policy rules that apply.
 
-Use correlation identifiers to connect application events without exposing
-private content in dashboards or routine logs.
+Use correlation IDs to connect the events that belong to one request, without
+showing private content in dashboards or routine logs.
 
 ## Manage change
 
-Track versions of models, prompts, retrieval indexes, schemas, and policies.
-Evaluate changes before rollout and use canaries, staged deployment, or
-feature flags where practical. Keep rollback and feature-disable procedures
-tested.
+Keep track of the versions of models, prompts, search indexes, schemas, and
+policies. Evaluate every change before rollout. Roll it out gradually where
+you can: to a small share of traffic first (a *canary*), in stages, or behind
+a feature flag. Test your procedures for rolling back and for switching the
+feature off.
 
-Review provider terms, model availability, pricing, and data handling
-periodically. Maintain a fallback or migration plan proportionate to the
-feature's criticality. With the model behind a port, the migration plan is
-concrete: a second adapter, evaluated against the same test set, selectable by
-configuration. Upgrade protocol SDKs such as MCP in their adapters without
-touching the core.
+Review provider terms, model availability, prices, and data handling
+regularly. Keep a plan for falling back to, or moving to, another model, in
+proportion to how critical the feature is. With the model behind a port, that
+plan is concrete: a second adapter, evaluated against the same test set, that
+you can select in configuration. Protocol libraries such as the MCP SDK are
+upgraded in their adapters, without touching the core.
 
 ## Plan capacity and cost
 
-Set quotas and budgets per client and per actor; agent traffic through MCP
-can be bursty, and each tool call may trigger a model call. Estimate spend at
-expected and peak usage, then alert on unusual growth. Apply input limits, rate limits, caching only when safe,
-and bounded retries. Define acceptable latency and behavior during overload.
+Set quotas and budgets per client and per user. Agent traffic through MCP can
+arrive in bursts, and each tool call may start a model call. Estimate spending
+at expected and at peak usage, and alert on unusual growth. Limit input sizes
+and request rates, cache only where it is safe, and cap retries. Decide what
+response time is acceptable, and how the feature behaves when the system is
+overloaded.
 
-Chapter 08 places these controls in the hexagon, including budgets reserved
-before work starts, behavior breakers, and kill switches.
+Chapter 08 shows where these controls belong in the hexagon, including
+budgets reserved before work starts, behavior breakers, and kill switches.
 
 ## Assign ongoing ownership
 
 Name the team responsible for quality, incidents, data refresh, access
-changes, and user support. Schedule reviews of evaluation results and
-operational assumptions rather than treating launch as the end of the work.
+changes, and user support. Schedule regular reviews of evaluation results and
+of the assumptions behind operations. Launch is not the end of the work.

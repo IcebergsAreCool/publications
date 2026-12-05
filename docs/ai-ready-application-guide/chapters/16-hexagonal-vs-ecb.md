@@ -1,28 +1,42 @@
 # 16 — Hexagonal versus Entity-Control-Boundary
 
+!!! abstract "In short"
+    - ECB and the hexagon agree on the essentials: software should be
+      organized around use cases, and talking to the outside world should be
+      kept apart from the logic.
+    - ECB names roles but does not fix which way dependencies point. It uses
+      one label for both incoming and outgoing connections, and it has no
+      clear place for the model.
+    - The hexagon fixes all three, and a build can check its structure
+      automatically.
+    - ECB remains a useful thinking tool in analysis. Its results map
+      directly onto the hexagon, and you can migrate one use case at a time.
+
 Teams that learned object-oriented analysis through use cases often ask a fair
 question: *Entity-Control-Boundary (ECB) already organizes software around use
 cases. Why switch to hexagonal architecture?* This chapter compares the two
-directly. It credits what ECB gets right and explains why, for AI-ready
-applications with several entry points, the hexagon is the better choice.
+directly. It gives ECB credit for what it gets right, and explains why the
+hexagon is the better choice for AI-ready applications with several ways in.
 
 ## Entity-Control-Boundary in brief
 
 Ivar Jacobson introduced ECB in *Object-Oriented Software Engineering* (1992)
-as part of use-case-driven development. It sorts the objects that realize a
-use case into three stereotypes. **Boundary** objects mediate between the
-system and its *actors*: user interfaces, API endpoints, and interfaces to
-external systems. **Control** objects hold the logic of a use case — its
-sequencing, its coordination, and the rules that do not belong to any single
-entity. **Entity** objects hold long-lived information and the behavior
-closely tied to it.
+as part of use-case-driven development. It sorts the objects that carry out a
+use case into three kinds:
 
-Robustness analysis, popularized by the ICONIX process, adds interaction
-rules. Actors talk only to boundaries. Boundaries talk to controls. Controls
-talk to entities, to other controls, and to boundaries. Entities do not talk
-to actors or boundaries. In the Java enterprise world the same idea
-reappeared as **Boundary-Control-Entity (BCE)**: business components
-packaged by feature, each with `boundary`, `control`, and `entity`
+- **Boundary** objects sit between the system and its *actors*: user
+  interfaces, API endpoints, and interfaces to external systems.
+- **Control** objects hold the logic of a use case: the order of its steps,
+  their coordination, and the rules that do not belong to any single entity.
+- **Entity** objects hold long-lived information and the behavior closely
+  tied to it.
+
+*Robustness analysis*, made popular by the ICONIX process, adds rules for who
+may talk to whom. Actors talk only to boundaries. Boundaries talk to
+controls. Controls talk to entities, to other controls, and to boundaries.
+Entities do not talk to actors or boundaries. In the Java enterprise world
+the same idea came back as **Boundary-Control-Entity (BCE)**: business
+components packaged by feature, each with `boundary`, `control`, and `entity`
 sub-packages.
 
 ```mermaid
@@ -62,16 +76,16 @@ The last two rows mark where the approaches part ways.
 ### 1. ECB names responsibilities; the hexagon fixes dependency direction
 
 ECB says *what kind* of object something is. It says nothing about which way
-source code dependencies point. A control object that calls a boundary
-object usually depends on its concrete class, such as the HTTP client of a
+source code dependencies point. A control object that calls a boundary object
+usually depends on that object's concrete class, such as the HTTP client of a
 model provider. Nothing in ECB forbids that, and robustness diagrams even
 draw the arrow from control to boundary.
 
-The hexagon's defining rule is dependency inversion at every edge: the core
-declares a port, and the adapter depends on the core to implement it. This
-is the property that makes models replaceable, tests cheap, and SDK upgrades
-local (Chapter 04). With ECB you can add it as a discipline, but then you have
-reinvented ports.
+The hexagon's defining rule turns that dependency around at every edge. The
+core declares a port, and the adapter depends on the core in order to
+implement it. This is what makes models replaceable, tests cheap, and SDK
+upgrades local (Chapter 04). You can add this rule to ECB as a discipline, but
+then you have reinvented ports.
 
 ### 2. One "boundary" for two very different directions
 
@@ -115,13 +129,16 @@ evaluations (Chapter 11).
 ### 5. New entry points multiply, rather than plug in
 
 Add an MCP server to an ECB application, and one of three things typically
-happens. In the first, a new set of boundary objects appears that duplicates
-the parameter handling, the error mapping, and sometimes the checks of the
-existing REST boundary. In the second, the REST boundary has already become
-the transaction and security façade, a common BCE pattern, so the MCP
-boundary must go *through* it — either by calling the REST API or by reusing
-a class full of HTTP concerns. In the third, logic is pushed into the
-boundary "just for MCP", and the two channels begin to diverge.
+happens:
+
+- A new set of boundary objects appears that copies the parameter handling,
+  the error mapping, and sometimes the checks of the existing REST boundary.
+- The REST boundary has already become the place where transactions and
+  security are handled, a common BCE pattern. So the MCP boundary must go
+  *through* it, either by calling the REST API or by reusing a class full of
+  HTTP details.
+- Logic is added to the boundary "just for MCP", and the two channels begin
+  to drift apart.
 
 In the hexagon, the input port exists independently of any protocol. REST and
 MCP are peers that each translate into the same command (Chapter 05).
@@ -145,12 +162,12 @@ are changes in one place.
 ### 7. Analysis notation versus enforceable architecture
 
 ECB began as an **analysis** technique: robustness diagrams help you find
-missing objects and validate use-case text. It was never meant to define
-module boundaries that a build can check. The hexagon defines a structure
-you can enforce mechanically. Core modules must not import framework,
-protocol, persistence, or model SDK packages, and an import-linting rule in
-CI fails the build when they do. An architecture that can be checked on every
-commit stays intact under deadline pressure. One that relies on stereotypes
+missing objects and check that use-case text is complete. It was never meant
+to define module boundaries that a build can check. The hexagon defines a
+structure that a machine can enforce. Core modules must not import framework,
+protocol, database, or model SDK packages, and a rule in CI that checks
+imports fails the build when they do. An architecture that is checked on
+every commit stays intact under deadline pressure. One that relies on labels
 in a diagram does not.
 
 ## Side by side: the triage use case

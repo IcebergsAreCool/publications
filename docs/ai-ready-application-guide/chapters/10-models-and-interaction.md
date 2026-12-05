@@ -1,70 +1,93 @@
 # 10 — Models and interaction
 
-Model selection and prompt design are empirical engineering tasks. Evaluate
-candidate models with representative examples rather than relying only on
-benchmarks, demonstrations, or provider claims.
+!!! abstract "In short"
+    - Choose a model by testing it on your own examples, not by benchmarks
+      or demos.
+    - Use the smallest model that does the job well enough. Because the
+      model is an adapter, you can change it later.
+    - Keep your instructions and untrusted content clearly apart, and check
+      every output in code.
+    - MCP tool descriptions are prompts that someone else's model reads.
+      Write, version, and evaluate them with the same care.
+
+Choosing a model and writing prompts is engineering work that you settle by
+experiment. Try candidate models on examples that represent your real task,
+instead of relying on benchmarks, demos, or what providers say about their
+models.
 
 ## The model is a driven adapter
 
-Everything in this chapter happens inside a driven adapter behind a model port
-that the core defines (Chapter 04). The port speaks the domain's language —
-`propose(ticket) -> TriageProposal` — and the adapter owns the provider
-client, the prompt, the output schema, timeouts, and parsing. The core never
-sees raw model text.
+Everything in this chapter happens inside one driven adapter, behind a model
+port that the core defines (Chapter 04). The port speaks the language of the
+business, such as `propose(ticket) -> TriageProposal`. The adapter owns
+everything specific to the model: the provider's client library, the prompt,
+the output schema, timeouts, and parsing. The core never sees raw model text.
 
-This placement makes model work empirical in practice: candidate models,
-prompt versions, and non-AI baselines are alternative adapters for the same
-port, evaluated against the same tests.
+This makes experiments easy. Candidate models, prompt versions, and simple
+non-AI baselines are just different adapters for the same port, measured
+against the same tests.
 
 ## Choose a model against requirements
 
-Compare candidates on task quality, safety, language coverage, context limits,
-latency, availability, data handling terms, deployment options, and total cost.
-Include fallback and migration options in the decision.
+Compare candidate models on what matters for your task:
 
-Use the smallest and least capable model that reliably meets the requirement.
-Because the model is an adapter, switching to a different model later is a
-contained change, so there is no need to over-provision for the future.
-A larger model may not improve the task enough to justify added cost, latency,
-or exposure.
+- quality on the task, and safety,
+- the languages it must handle,
+- how much input it can take at once (its *context limit*),
+- response time and availability,
+- the provider's terms for handling your data,
+- where it can run, and
+- the total cost.
+
+Include in the decision how you would fall back to another model, or move to
+one.
+
+Use the smallest, least capable model that reliably does the job. Because
+the model is an adapter, switching later is a contained change, so there is no
+need to pay for capacity you might need one day. A larger model may not
+improve the task enough to justify its extra cost, response time, or
+exposure.
 
 ## Make instructions explicit
 
-Provide a clear task, relevant context, output format, and constraints. Separate
-trusted instructions from untrusted user or retrieved content. Avoid
-instructions that imply the model can guarantee facts or policy compliance.
+Give the model a clear task, the relevant context, the output format you
+want, and the constraints it must respect. Keep your own trusted instructions
+clearly apart from content that comes from users or from retrieval. Do not
+write instructions that suggest the model can guarantee facts or compliance
+with a policy. It cannot.
 
-For structured outputs, define a schema and validate it in code: parse it in
-the adapter, then apply business validation in the core. Treat refusal,
-empty results, malformed output, and uncertainty as expected outcomes. Do not
-silently convert invalid output into a success response.
+For structured output, define a schema and check the output in code, in two
+steps. The adapter parses it and checks its shape; the core then applies the
+business rules. Treat refusals, empty results, malformed output, and uncertain
+answers as normal outcomes that the code handles. Never quietly turn invalid
+output into a success.
 
 ## Treat context as a controlled input
 
-Include only information necessary to answer the current request. If context
-comes from retrieval or tools, enforce permissions before it reaches the
-model, preserve source references, and make its provenance available for
-review.
+Give the model only the information it needs for the current request. If
+that information comes from retrieval or from tools, check permissions
+*before* it reaches the model, keep a reference to each source, and make the
+sources available for review.
 
-Limit conversation history and tool output. Older messages or large retrieved
-documents can introduce irrelevant instructions, privacy exposure, and
-unnecessary cost.
+Limit conversation history and tool output, too. Old messages and long
+retrieved documents can bring in irrelevant instructions, expose private
+data, and add cost.
 
 ## Tool descriptions are prompts too
 
-When the application is exposed to agents through MCP (Chapter 05), the tool
-names, descriptions, and parameter schemas in the MCP adapter are read by
-*someone else's* model. They shape whether the right use case is called with
-the right arguments. Write them with the same care as your own prompts, keep
-them free of business rules (which belong in the core), and evaluate them.
-The same applies to workflow skills the server ships (Chapter 07).
+When agents use the application through MCP (Chapter 05), *someone else's*
+model reads the tool names, descriptions, and parameter schemas in your MCP
+adapter. Those texts decide whether the right use case is called with the
+right arguments. Write them with the same care as your own prompts, keep
+business rules out of them (rules belong in the core), and evaluate them. The
+same applies to the workflow skills the server ships (Chapter 07).
 
 ## Version the interaction
 
-Keep prompts, schemas, retrieval settings, model identifiers, MCP tool
-descriptions, and relevant runtime configuration under version control.
-Changes to any of these can alter behavior and should be evaluated like
-application changes.
+Keep everything that shapes the model's behavior under version control:
+prompts, schemas, retrieval settings, model IDs, MCP tool descriptions, and
+the relevant runtime settings. A change to any of them can change behavior,
+so evaluate it like any other change to the application.
 
-Do not put secrets, private data, or access-control decisions in prompts.
-Prompts guide model behavior; they are not a security boundary.
+Do not put secrets, private data, or access decisions in prompts. Prompts
+guide the model's behavior; they are not a security boundary.

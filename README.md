@@ -76,6 +76,13 @@ diagrams are rendered with [mermaid-cli](https://github.com/mermaid-js/mermaid-c
 Links inside a book should be relative, so the book can be moved or renamed
 without breaking them.
 
+## Abbreviations
+
+`includes/abbreviations.md` lists abbreviations such as MCP or IdP with a
+short explanation. The site appends it to every page, so readers see the
+explanation when they hover over the abbreviation. Add new abbreviations
+there. The file is shared by all books and is not part of the PDF.
+
 ## Publish with GitHub Pages
 
 The workflow in `.github/workflows/pages.yml` builds the site and publishes it
@@ -96,11 +103,25 @@ applications.** Models are adapters behind ports the application owns, and
 every entry point — including a REST API and an MCP server for AI agents — is
 a thin adapter over the same use cases.
 
-The chapters are Markdown files under `docs/ai-ready-application-guide/chapters/`.
-Update the book's `nav` section in `mkdocs.yml` when adding, removing, or
-reordering chapters.
+The chapters are Markdown files under `docs/ai-ready-application-guide/chapters/`,
+grouped into parts in the book's `nav` section in `mkdocs.yml`. Update the
+`nav` when adding, removing, or reordering chapters. The glossary is
+`docs/ai-ready-application-guide/glossary.md`.
 
 When contributing, keep recommendations vendor-neutral where possible, and
 frame architectural guidance in terms of the hexagon: core, ports, and
 adapters. Clearly distinguish measured evidence from assumptions, and revisit
 guidance as tools, regulations, and organizational requirements change.
+
+To keep the book readable:
+
+- Open every chapter with an `!!! abstract "In short"` box of three to five
+  plain sentences.
+- Start a chapter or section with the problem it solves, preferably in terms
+  of the running ticket-triage example, before the details.
+- Explain a term where it first appears, and add it to the glossary.
+- Keep sentences short. When a sentence lists more than three or four items,
+  or a paragraph runs through "first … second … third …", use a list or a
+  table instead.
+- Keep standard numbers (RFCs, OWASP IDs) out of the running text where you
+  can; put them in a reference table or a note.
