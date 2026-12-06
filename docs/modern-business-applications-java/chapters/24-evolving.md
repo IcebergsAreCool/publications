@@ -161,8 +161,9 @@ case TicketCreated e -> {
 
 Both versions go to the same topic, with the same key, one right after the
 other, and with the **same event ID**. (The outbox's column for the event
-ID is therefore not unique; each row has its own position.) Each consumer moves to version 2 at
-its own pace: its reader starts to read version 2 and to ignore version 1.
+ID is therefore not unique; each row has its own position.) Each consumer
+moves to version 2 at its own pace: its reader starts to read version 2
+and to ignore version 1.
 Because both versions carry the same ID, a consumer that switches in the
 middle of the stream never processes an event twice. It may have processed
 an event's version 1 just before the switch, and its table of processed

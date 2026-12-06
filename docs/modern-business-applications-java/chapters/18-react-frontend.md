@@ -31,12 +31,16 @@ frontend that is helpful without deciding anything.
 
 | Path under `code/frontend/` | What it holds |
 | --- | --- |
-| `package.json`, `vite.config.ts`, `tsconfig.json` | The project, the build, and the development server |
+| `package.json`, `vite.config.ts`, `tsconfig.json`, `eslint.config.js` | The project, the build, the development server, and the linter |
+| `src/main.tsx`, `src/routes.tsx`, `src/Layout.tsx` | The start of the app, its pages, and the menu |
 | `src/api/schema.ts` | Types generated from `code/api/helpdesk-api.yaml` |
 | `src/api/client.ts` | The API client, with session handling |
 | `src/api/problems.ts` | Problem Details as a TypeScript error type |
+| `src/api/me.ts` | The logged-in user and their permissions |
 | `src/tickets/` | Screens, forms, and hooks for tickets |
-| `src/messages/` | Texts for each violation code, per language |
+| `src/admin/` | The pages for customers and teams, for administrators |
+| `src/ui/` | `Field`, and `ProblemNotice`, which shows a failed request |
+| `src/messages/` | The app's texts and the texts for each violation code, in English and German |
 
 ## The project
 
@@ -51,7 +55,9 @@ from the server, and two small libraries, `openapi-typescript` and
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "generate-api": "openapi-typescript ../api/helpdesk-api.yaml -o src/api/schema.ts",
+    "preview": "vite preview",
+    "generate-api": "openapi-typescript ../api/helpdesk-api.yaml --properties-required-by-default -o src/api/schema.ts",
+    "lint": "eslint .",
     "test": "vitest",
     "e2e": "playwright test"
   }
@@ -64,7 +70,7 @@ browser must see both under one address, so that the session cookie works
 without cross-site settings. Vite's proxy forwards the backend's paths:
 
 ```ts
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
 const backend = "http://localhost:8080";
@@ -72,28 +78,46 @@ const backend = "http://localhost:8080";
 export default defineConfig({
   plugins: [react()],
   server: {
+    port: 5173,
+    strictPort: true,
     proxy: {
       "/api": backend,
       "/login": backend,
       "/logout": backend,
     },
   },
+  test: {
+    environment: "jsdom",
+    setupFiles: ["src/test/setup.ts"],
+    include: ["src/**/*.test.{ts,tsx}"],
+  },
 });
 ```
 
 The proxy keeps the browser's host name in the requests it forwards. Quarkus
 therefore builds the login's redirect address for `localhost:5173`, and the
-development realm of Keycloak allows that address. In production, the API
-gateway plays the role of the proxy ([Chapter 23](23-running-on-kubernetes.md)).
+development realm of Keycloak allows that address; `strictPort` makes sure
+the server never moves to another port that the realm does not know. In
+production, the API gateway plays the role of the proxy
+([Chapter 23](23-running-on-kubernetes.md)). The `test` block configures
+Vitest, the test runner of [Chapter 20](20-testing.md).
 
 ## The typed API client
 
 `npm run generate-api` reads the OpenAPI description from `code/api/` and
 writes TypeScript types for every path, parameter, request, and response.
-The generated file is committed, and the build checks that it is up to
-date. When the backend changes a response field, the frontend's build fails
-at every place that uses the old name, rather than showing an empty field
-in production.
+The generated file is committed, and the pipeline generates it again and
+fails if it differs ([Chapter 22](22-build-and-ship.md)). When the backend
+changes a response field, the frontend's build fails at every place that
+uses the old name, rather than showing an empty field in production.
+
+The option `--properties-required-by-default` fits the backend's habits.
+The backend always sends every field of its response records, with `null`
+for an empty `Optional`, and the contract marks such fields as nullable.
+With the option, every field is required in the types, and those that may
+be empty have the type `string | null`. A screen that shows a ticket's team
+must therefore handle a ticket without one, and TypeScript makes sure it
+does.
 
 The client itself is a thin wrapper around `fetch`, typed by the generated
 paths. A middleware adds what every request needs:
@@ -102,6 +126,12 @@ paths. A middleware adds what every request needs:
 import createClient, { type Middleware } from "openapi-fetch";
 import type { paths } from "./schema";
 
+/** Sends the whole page to the login, which returns the user to the same place afterwards. */
+export function loginAgain() {
+  const returnTo = window.location.pathname + window.location.search;
+  window.location.assign(`/login?returnTo=${encodeURIComponent(returnTo)}`);
+}
+
 const sessionHandling: Middleware = {
   onRequest({ request }) {
     request.headers.set("X-Requested-With", "JavaScript");
@@ -109,14 +139,18 @@ const sessionHandling: Middleware = {
   },
   onResponse({ response }) {
     if (response.status === 499) {
-      const returnTo = window.location.pathname + window.location.search;
-      window.location.assign(`/login?returnTo=${encodeURIComponent(returnTo)}`);
+      loginAgain();
     }
     return response;
   },
 };
 
-export const api = createClient<paths>({ baseUrl: "/" });
+export const api = createClient<paths>({
+  // The API is under the same address the app was loaded from, in every environment.
+  baseUrl: window.location.origin,
+  // Looks up fetch for each request: the telemetry wraps it after this module is loaded.
+  fetch: (request) => globalThis.fetch(request),
+});
 api.use(sessionHandling);
 ```
 
@@ -126,6 +160,13 @@ Quarkus answers with status 499 rather than a redirect to Keycloak, and the
 middleware sends the whole page to `/login`, which returns the user to the
 same place after the login. The same header is what the backend's filter
 against cross-site requests looks for.
+
+The client builds complete addresses from the page's own origin, which
+also works in the component tests, where a relative address cannot be
+turned into a request. And it looks up `fetch` anew for every request,
+rather than keeping the function it found when the module was loaded.
+Both the telemetry of [Chapter 21](21-observability.md) and the mock server
+of the tests replace `fetch` later, and their replacement must be used.
 
 There is no token anywhere in this code, and no storage of one. The browser
 sends the session cookie with every request on its own.
@@ -145,36 +186,45 @@ export function useTicket(number: string) {
       const { data, error, response } = await api.GET("/api/tickets/{number}", {
         params: { path: { number } },
       });
-      if (error) throw new ProblemError(error, response.status);
+      if (!data) throw new ProblemError(error, response.status);
       return { ticket: data, version: response.headers.get("ETag") ?? "" };
     },
   });
 }
 ```
 
-Resolving sends the version back, and refreshes the ticket when it worked:
+The hook tests `data` rather than `error`. Not every failed answer has a
+body that openapi-fetch recognizes as an error, such as the empty 499 of an
+expired session, and after the test, TypeScript knows that `data` is there.
+
+Resolving sends the version back, and loads the ticket and every list that
+shows it again when it worked:
 
 ```ts
 export function useResolveTicket(number: string) {
-  const queryClient = useQueryClient();
+  const refresh = useRefresh(number);
   return useMutation({
     mutationFn: async ({ solution, version }: { solution: string; version: string }) => {
       const { error, response } = await api.POST("/api/tickets/{number}/resolve", {
         params: { path: { number }, header: { "If-Match": version } },
         body: { solution },
       });
-      if (error) throw new ProblemError(error, response.status);
+      if (!response.ok) throw new ProblemError(error, response.status);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tickets", number] }),
+    onSuccess: refresh,
   });
 }
 ```
 
-`ProblemError` wraps the Problem Details of the response. Every screen
-handles it in the same way, by its type: a 412 shows "This ticket was
-changed in the meantime" with a button to reload, a 404 shows "This ticket
-does not exist or is not visible to you", and an unexpected error shows a
-short apology with the trace ID, which the user can quote to support.
+A successful resolve answers 204 without a body, so here the hook tests the
+status. `ProblemError` wraps the Problem Details of the response, or
+describes an answer that had none, such as the expired session. Every
+screen shows it with the same component, `ProblemNotice`, which decides by
+the kind of problem: a 412 shows "This ticket was changed in the meantime"
+with a button to reload, a `ticket-not-found` shows "This ticket does not
+exist or is not visible to you", violations that the form does not show
+next to a field appear as a list, and an unexpected error shows a short
+apology with the trace ID, which the user can quote to support.
 
 ## Forms that show the core's violations
 
@@ -189,7 +239,9 @@ export function NewTicketForm() {
   const navigate = useNavigate();
   const violations = violationsByField(createTicket.error);
 
-  function submit(form: FormData) {
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
     createTicket.mutate(
       {
         title: String(form.get("title")),
@@ -202,24 +254,31 @@ export function NewTicketForm() {
   }
 
   return (
-    <form action={submit}>
-      <Field name="title" label="Title" violation={violations.title}>
+    <form onSubmit={submit}>
+      <h1>{t("newTicket.heading")}</h1>
+      <Field name="title" label={t("newTicket.title")} violation={violations.title}>
         <input name="title" required minLength={5} maxLength={200} />
       </Field>
-      <Field name="description" label="What happened?" violation={violations.description}>
+      <Field name="description" label={t("newTicket.description")} violation={violations.description}>
         <textarea name="description" required rows={8} />
       </Field>
-      <Field name="category" label="Category" violation={violations.category}>
+      <Field name="category" label={t("newTicket.category")} violation={violations.category}>
         <CategorySelect name="category" />
       </Field>
-      <Field name="priority" label="Priority" violation={violations.priority}>
+      <Field name="priority" label={t("newTicket.priority")} violation={violations.priority}>
         <PrioritySelect name="priority" />
       </Field>
-      <button type="submit" disabled={createTicket.isPending}>Open ticket</button>
+      <ProblemNotice error={createTicket.error} fields={FIELDS} />
+      <button type="submit" disabled={createTicket.isPending}>{t("newTicket.submit")}</button>
     </form>
   );
 }
 ```
+
+The form handles the submit event itself. React 19 also accepts a function
+as the form's `action`, but it resets the inputs after the action has run,
+and a user whose ticket the core rejected must not lose the text they
+wrote.
 
 The limits `minLength={5}` and `maxLength={200}` repeat the format of a
 title from [Chapter 03](03-domain-modelling.md). That is a harmless copy: it
@@ -241,7 +300,8 @@ export function message(violation: Violation): string {
 }
 ```
 
-`messages` holds the texts of the user's language, keyed by code, such as
+`messages` holds the texts of the user's language, English or German,
+chosen from the browser's language and keyed by code, such as
 `"priority.critical-not-allowed"`. A code without a translation falls back
 to the core's English message. The codes are part of the API contract and
 stay stable; the texts can be improved at any time.
@@ -263,13 +323,16 @@ them:
 {
   "number": "HD-004711",
   "title": "VPN is down",
-  "state": "ASSIGNED",
+  "status": "ASSIGNED",
   "team": "network",
-  "actions": ["comment", "resolve", "wait-for-customer"]
+  "actions": ["comment", "comment-internally", "attach", "wait-for-customer", "resolve", "find-similar"]
 }
 ```
 
-The page shows a button for each listed action, and no other. The backend
+The possible actions are `comment`, `comment-internally`, `attach`,
+`wait-for-customer`, `resolve`, `reopen`, `reassign`, `review-suggestion`,
+and `find-similar`. The page shows a control for each listed action, and no
+other. The backend
 still checks every request, so a manipulated page gains nothing. But the
 user never sees a button that will only produce an error, and the rule
 behind the buttons lives in one place.
@@ -277,7 +340,10 @@ behind the buttons lives in one place.
 For the parts of the app that do not depend on a ticket, such as the menu
 entry for contract administration, the app asks `/api/me` once. It returns
 the user's name, organization, and permissions, and the menu shows the
-entries the permissions allow.
+entries the permissions allow: opening tickets for `ticket:create`, the
+customers page for `contract:maintain`, and the teams page for
+`team:maintain`. These two pages are plain forms over the Customers and
+Teams modules' APIs, built in the same way as the ticket pages.
 
 ## Language and accessibility
 
@@ -295,9 +361,11 @@ labels and roles to find elements, which keeps them honest about this.
 `index.html`, and JavaScript, CSS, and image files whose names contain a
 hash of their content, such as `assets/index-3f9a2c1b.js`. The app needs no
 configuration at runtime. It calls the API under the same address it was
-loaded from, so the same build runs in every environment.
-[Chapter 22](22-build-and-ship.md) uploads it to the storage bucket for
-static content.
+loaded from, so the same build runs in every environment. The only value
+that the build takes in is the version, `VITE_APP_VERSION`, which the
+telemetry reports ([Chapter 21](21-observability.md)).
+[Chapter 22](22-build-and-ship.md) uploads the build to the storage bucket
+for static content.
 
 ## The theory behind this chapter
 

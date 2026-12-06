@@ -80,7 +80,8 @@ public enum Category {
 
 `InvalidValue` lives in the shared kernel. It carries a stable code and a
 message in the language of the business, and the use case turns it into a
-`Violation` for the field it was checking ([Chapter 13](13-use-cases-and-ports.md)).
+`Violation` for the field it was checking
+([Chapter 13](13-use-cases-and-ports.md)).
 
 ## The ticket aggregate
 
@@ -89,6 +90,9 @@ record, because it changes over time, and it keeps its fields private:
 
 ```java
 public final class Ticket {
+
+    public static final int MAX_ATTACHMENTS = 10;
+    public static final Duration REOPEN_PERIOD = Duration.ofDays(14);
 
     private final TicketId id;
     private final TicketNumber number;
@@ -102,6 +106,7 @@ public final class Ticket {
     private TicketState state;
     private Assigned responsible;            // null until the first assignment
     private final List<Comment> comments;
+    private final List<Attachment> attachments;
     private final long version;
     private final List<TicketEvent> newEvents = new ArrayList<>();
 
@@ -115,7 +120,9 @@ needs an explanation. While a ticket waits for the customer, or after it has
 been resolved, its state no longer says who works on it. But the team stays
 responsible: when the customer replies, or reopens the ticket, it must
 return to the same agent. The ticket therefore remembers its last `Assigned`
-state in the field `responsible`.
+state in the field `responsible`. An `Attachment` holds what the ticket
+knows about a stored file: its name, type, size, checksum, and the key
+under which the storage keeps it ([Chapter 14](14-persistence.md)).
 
 The field `version` is the version for optimistic locking
 ([Chapter 05](05-data-and-consistency.md)). The domain does not use it; it
@@ -131,7 +138,7 @@ happens in business terms, and records the event:
 public static Ticket open(TicketId id, TicketNumber number, NewTicket data, Instant now) {
     var ticket = new Ticket(id, number, data.customer(), data.reporter(), now,
             data.title(), data.description(), data.category(), data.priority(),
-            new New(), null, List.of(), 0);
+            new New(), null, List.of(), List.of(), 0);
     ticket.record(new TicketCreated(id, number, data.customer(),
             data.category(), data.priority(), now));
     return ticket;
@@ -178,8 +185,6 @@ exactly the kind of decision that gets forgotten otherwise.
 Reopening carries the 14-day rule:
 
 ```java
-private static final Duration REOPEN_PERIOD = Duration.ofDays(14);
-
 public void reopen(Instant now, String reason) {
     if (!(state instanceof Resolved(Instant resolvedAt, String _))) {
         throw new TicketNotResolved(number, state);
@@ -192,13 +197,23 @@ public void reopen(Instant now, String reason) {
 }
 ```
 
+The period is a public constant, because the job that closes resolved
+tickets for good needs the same 14 days.
+
 The other methods follow the same shape. `assign` records the team and
 agent that the Teams module chose. `addComment` refuses an agent's comment
 on a ticket that is not open; it records `FirstResponseGiven` for the first
 comment an agent writes for the customer, and `CustomerReplied` when the
-customer answers a ticket that waits for them. `waitForCustomer` and
-`close` complete the lifecycle. There is no method that sets the state
-directly, and no method that changes the customer or the number at all.
+customer answers a ticket that waits for them. `attach` accepts at most ten
+files per ticket, and only while the ticket is open; a separate
+`checkAttachmentAllowed` lets the use case ask before it stores a file.
+`reclassify` changes the category and the priority, and can ask for the
+ticket to move to another team, which the Teams module then decides; it
+records `TicketReclassified`. `waitForCustomer` and `close` complete the
+lifecycle. A closed ticket keeps its solution in its state, `Closed(at,
+solution)`, because the customer and the search for similar tickets still
+need it. There is no method that sets the state directly, and no method
+that changes the customer or the number at all.
 
 ### Broken rules
 
@@ -209,7 +224,7 @@ every one of them, and the compiler checks that it does:
 ```java
 public abstract sealed class TicketRuleBroken extends RuntimeException
         permits TicketNotOpen, TicketNotAssigned, TicketNotResolved,
-                SolutionRequired, ReopenPeriodExpired {
+                SolutionRequired, ReopenPeriodExpired, AttachmentLimitReached {
 
     private final TicketNumber number;
 
@@ -247,7 +262,8 @@ public List<TicketEvent> pullEvents() {
 
 `TicketEvent` is a sealed interface over the events of the module:
 `TicketCreated`, `FirstResponseGiven`, `TicketWaitingForCustomer`,
-`CustomerReplied`, `TicketResolved`, `TicketReopened`, and `TicketClosed`.
+`CustomerReplied`, `TicketReclassified`, `TicketResolved`,
+`TicketReopened`, and `TicketClosed`.
 Each one is a record. [Chapter 16](16-events-with-kafka.md) turns them into
 Kafka events with a `switch` over the sealed interface, so a new event
 cannot be forgotten there either.
@@ -256,7 +272,8 @@ cannot be forgotten there either.
 
 The ticket must also be stored and loaded again, without opening a back
 door around its rules. Two methods do this. `snapshot()` returns a record
-with all of the ticket's data, and `Ticket.restore(TicketSnapshot)` creates
+with all of the ticket's data, its comments and attachments included, and
+`Ticket.restore(TicketSnapshot)` creates
 a ticket from such a record without recording any events. Only the
 persistence adapter calls them ([Chapter 14](14-persistence.md)). Everything
 else uses the business methods above.
@@ -327,26 +344,35 @@ compiler then shows every place that must handle it.
 The clock compares the business time used so far with the targets of the
 customer's contract. When 80 percent of the time has passed, it records
 `DeadlineAtRisk`; when all of it has passed, `DeadlineMissed`. Each event is
-recorded only once per deadline:
+recorded only once per deadline, which the set of reported warnings
+remembers:
 
 ```java
-public void check(Instant now) {
+public void check(Instant now, ContractTerms terms) {
     if (stoppedAt != null) {
         return;
     }
-    var used = elapsed(now);
-    var target = targets.resolution();
-    if (!atRiskReported && used.compareTo(target.multipliedBy(8).dividedBy(10)) >= 0) {
-        atRiskReported = true;
-        record(new DeadlineAtRisk(ticket, Deadline.RESOLUTION, now));
+    var targets = terms.targetsFor(priority);
+    if (respondedAt == null) {
+        check(Deadline.RESPONSE, elapsed(now, terms.calendar()), targets.response(),
+                Warning.RESPONSE_AT_RISK, Warning.RESPONSE_MISSED, now);
     }
-    if (!missedReported && used.compareTo(target) >= 0) {
-        missedReported = true;
-        record(new DeadlineMissed(ticket, Deadline.RESOLUTION, now));
+    check(Deadline.RESOLUTION, elapsed(now, terms.calendar()), targets.resolution(),
+            Warning.RESOLUTION_AT_RISK, Warning.RESOLUTION_MISSED, now);
+}
+
+private void check(Deadline deadline, Duration used, Duration target, Warning atRisk, Warning missed, Instant now) {
+    if (!reported.contains(atRisk) && used.compareTo(target.multipliedBy(8).dividedBy(10)) >= 0) {
+        reported.add(atRisk);
+        record(new DeadlineAtRisk(ticket, deadline, now));
+    }
+    if (!reported.contains(missed) && used.compareTo(target) >= 0) {
+        reported.add(missed);
+        record(new DeadlineMissed(ticket, deadline, now));
     }
 }
 
-Duration elapsed(Instant now) {
+public Duration elapsed(Instant now, BusinessCalendar calendar) {
     var end = stoppedAt != null ? stoppedAt : now;
     var paused = pauses.stream()
             .map(pause -> calendar.businessTimeBetween(pause.from(), pause.until().orElse(end)))
@@ -355,16 +381,22 @@ Duration elapsed(Instant now) {
 }
 ```
 
-The response deadline works the same way, and stops at the first answer to
-the customer. Every method receives the time as a parameter: `pause(at)`,
-`resume(at)`, and `stop(at)` use the time recorded in the event, not the
-time when the event is processed. A clock that hears about a resolution a
-second late still stops at the right moment
-([Chapter 05](05-data-and-consistency.md)).
+The clock does not keep the contract. `ContractTerms` holds the calendar
+and the targets for each priority, and the use case passes the terms from
+the module's copy of the customer's contract at every check. A contract
+that changes therefore counts from the next check on, and a ticket whose
+priority changes, through `reprioritize`, is measured against the targets
+of its new priority. The response deadline stops at the first answer to the
+customer, which `respond(at)` records. Every method receives the time as a
+parameter: `pause(at)`, `resume(at)`, `respond(at)`, and `stop(at)` use the
+time recorded in the event, not the time when the event is processed. A
+clock that hears about a resolution a second late still stops at the right
+moment ([Chapter 05](05-data-and-consistency.md)).
 
 ## The simpler modules
 
-Not every module deserves the same depth ([Chapter 03](03-domain-modelling.md)).
+Not every module deserves the same depth
+([Chapter 03](03-domain-modelling.md)).
 The **Teams** module has teams with skills and members, and a routing
 policy. The policy is the list of `RoutingRule` lambdas from
 [Chapter 02](02-modern-java.md): the first rule that returns a team wins.
@@ -396,9 +428,12 @@ to it:
 public final class TicketBuilder {
 
     private CustomerId customer = new CustomerId("acme");
+    private Category category = Category.NETWORK;
     private Priority priority = Priority.NORMAL;
     private TicketState state = new New();
     private Assigned responsible = null;
+    private final List<Comment> comments = new ArrayList<>();
+    private final List<Attachment> attachments = new ArrayList<>();
 
     public static TicketBuilder aTicket() {
         return new TicketBuilder();
@@ -418,13 +453,16 @@ public final class TicketBuilder {
         return this;
     }
 
+    // of(customer), about(category), withPriority, waitingForCustomerSince,
+    // closedAt, withComment, and withAttachments follow the same pattern
+
     public Ticket build() {
         return Ticket.restore(new TicketSnapshot(new TicketId(UUID.randomUUID()),
                 TestNumbers.next(), customer, new UserId("contact-1"),
                 Instant.parse("2026-11-02T08:00:00Z"), new TicketTitle("VPN is down"),
                 new Description("Since this morning, nobody can connect."),
-                Category.NETWORK, priority, state, Optional.ofNullable(responsible),
-                List.of(), 0));
+                category, priority, state, Optional.ofNullable(responsible),
+                comments, attachments, 0));
     }
 }
 ```

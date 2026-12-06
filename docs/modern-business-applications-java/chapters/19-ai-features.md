@@ -34,17 +34,18 @@ the proposal.
 
 | Path under `code/backend/tickets/` | What it holds |
 | --- | --- |
-| `core/.../application/` | The ports `TriageAdvisor` and `SimilarTickets`, the use cases `SuggestTriage`, `ReviewSuggestion`, and `FindSimilarTickets` |
-| `core/.../domain/` | `TriageCheck` and the `TriageSuggestion` aggregate |
-| `adapters/.../adapters/ai/` | The AI service, the adapter for `TriageAdvisor`, and the embedding store |
-| `adapters/.../adapters/messaging/` | The consumers that trigger triage and embeddings |
+| `core/.../application/` | The ports `TriageAdvisor`, `TriageSuggestions`, and `SimilarTickets`, the use cases `SuggestTriage`, `ReviewSuggestion`, `RememberSolvedTicket`, and `FindSimilarTickets` |
+| `core/.../domain/` | `TriageProposal`, `TriageCheck`, and the `TriageSuggestion` aggregate with its `Review` |
+| `adapters/.../adapters/ai/` | The AI service, the adapter for `TriageAdvisor`, the embedding store, and the job that calculates missing embeddings |
+| `adapters/.../adapters/messaging/OwnEventsConsumer.java` | The consumer that triggers triage and embeddings |
+| `adapters/.../adapters/config/MeasuredReviewSuggestion.java` | The count of accepted, changed, and ignored suggestions |
 | `adapters/src/main/resources/db/tickets/` | The tables for suggestions and embeddings |
 
 ## How a suggestion is made
 
 The ticket is created first, without waiting for the model. The
 `TicketCreated` event then starts the suggestion, through a consumer that
-the Tickets module runs on its own topic:
+the Tickets module runs on its own topic, `OwnEventsConsumer`:
 
 ```mermaid
 sequenceDiagram
@@ -73,7 +74,10 @@ The use case calls the model **outside** a database transaction. It loads
 what it needs, closes the transaction, waits for the model, and then
 opens a new transaction to save the result. A transaction that stays open
 for ten seconds while a model thinks would hold a database connection and
-locks for no reason.
+locks for no reason. Kafka delivers an event at least once, so the use case
+first checks whether the ticket is still open and has no suggestion yet,
+and checks again before it saves; a second delivery of the same event
+costs no second model call.
 
 ## The port
 
@@ -88,6 +92,7 @@ public record TriageRequest(TicketTitle title, Description description,
                             List<Category> categories, List<TeamId> teams) {}
 
 public record TriageProposal(String category, String priority, String team, String summary) {
+
     public static TriageProposal none() {
         return new TriageProposal(null, null, null, null);
     }
@@ -98,7 +103,9 @@ The request carries only the ticket's text and the lists to choose from. It
 carries no customer name, no contact, and no contract, because the model
 does not need them. The proposal consists of plain strings, not of
 `Category` and `Priority` values. That is deliberate: a proposal is not
-yet valid, and the type says so.
+yet valid, and the type says so. The port and the request live in the
+application layer; the proposal lives in the domain, because the domain's
+`TriageCheck` reads it.
 
 ## Checking the proposal
 
@@ -113,17 +120,16 @@ public TriageSuggestion check(TriageProposal proposal, Ticket ticket,
     var priority = parse(proposal.priority(), Priority::parse)
             .filter(p -> category.isPresent()
                     && criticalPriority.check(p, category.get(), contract).isEmpty());
-    var team = Optional.ofNullable(proposal.team())
-            .map(TeamId::new)
+    var team = parse(proposal.team(), TeamId::new)
             .filter(teamsServingCustomer::contains);
     var summary = Optional.ofNullable(proposal.summary())
             .map(String::strip)
-            .filter(text -> !text.isEmpty() && text.length() <= 500);
+            .filter(text -> !text.isEmpty() && text.length() <= MAX_SUMMARY_LENGTH);
     return new TriageSuggestion(ticket.id(), category, priority, team, summary);
 }
 
 private static <T> Optional<T> parse(String text, Function<String, T> parser) {
-    if (text == null) {
+    if (text == null || text.isBlank()) {
         return Optional.empty();
     }
     try {
@@ -140,7 +146,8 @@ printer problem is dropped by the `CriticalPriorityPolicy` of
 [Chapter 03](03-domain-modelling.md), the same rule that applies to a
 customer. A team that does not serve this customer, according to the
 Tickets module's local copy of the teams, is dropped as well. The model
-has no way around these rules, whatever the ticket text told it to do.
+has no way around these rules, whatever the ticket text told it to do. If
+nothing is left, the use case saves no suggestion at all.
 
 The suggestion is its own small aggregate, stored in its own table, not
 part of the ticket. An agent may already be working on the ticket when the
@@ -155,6 +162,7 @@ describes the answer:
 
 ```java
 @RegisterAiService
+@ApplicationScoped
 public interface TriageAssistant {
 
     @SystemMessage("""
@@ -197,31 +205,43 @@ from a slow or failing model with SmallRye Fault Tolerance:
 @ApplicationScoped
 class LangChainTriageAdvisor implements TriageAdvisor {
 
-    private final TriageAssistant assistant;
+    private static final Logger LOG = Logger.getLogger(LangChainTriageAdvisor.class);
 
-    LangChainTriageAdvisor(TriageAssistant assistant) {
-        this.assistant = assistant;
-    }
+    private final TriageAssistant assistant;
+    private final MeterRegistry registry;
+
+    // constructor with both fields
 
     @Override
     @Timeout(value = 20, unit = ChronoUnit.SECONDS)
     @Fallback(fallbackMethod = "noProposal")
     public TriageProposal propose(TriageRequest request) {
         var answer = assistant.triage(request.title().value(), request.description().value(),
-                names(request.categories()), names(request.teams()));
+                categories(request.categories()), teams(request.teams()));
+        if (answer == null) {
+            return TriageProposal.none();
+        }
         return new TriageProposal(answer.category(), answer.priority(), answer.team(), answer.summary());
     }
 
-    TriageProposal noProposal(TriageRequest request) {
+    TriageProposal noProposal(TriageRequest request, Throwable failure) {
+        // never the request: it contains the customer's text
+        ErrorCodes.warn(LOG, ErrorCodes.MODEL_FAILED, null, "The triage model gave no answer: %s",
+                failure.getClass().getSimpleName());
+        registry.counter("helpdesk.ai.failures", "feature", "triage").increment();
         return TriageProposal.none();
     }
 }
 ```
 
 After twenty seconds, or on any error, the adapter returns an empty
-proposal. The use case then saves nothing, and the ticket simply has no
-suggestion. Retries and switching to a second model are the AI gateway's
-job, not the application's ([Chapter 09](09-running-in-the-cloud.md)).
+proposal. The fallback method receives the failure as its last parameter,
+and logs only its kind, with the error code `HD-AI-001`, and counts it in
+`helpdesk.ai.failures`; an alert notices when more than half of the calls
+fail ([Chapter 21](21-observability.md)). The use case then saves nothing,
+and the ticket simply has no suggestion. Retries and switching to a second
+model are the AI gateway's job, not the application's
+([Chapter 09](09-running-in-the-cloud.md)).
 
 ## Configuration: which model answers
 
@@ -230,8 +250,8 @@ gateway offers for every model behind it. The application names a model
 **alias**, not a model:
 
 ```properties
-quarkus.langchain4j.openai.base-url=${AI_GATEWAY_URL}/v1
-quarkus.langchain4j.openai.api-key=${AI_GATEWAY_KEY}
+%prod.quarkus.langchain4j.openai.base-url=${AI_GATEWAY_URL}/v1
+%prod.quarkus.langchain4j.openai.api-key=${AI_GATEWAY_KEY}
 quarkus.langchain4j.openai.timeout=20s
 quarkus.langchain4j.openai.chat-model.model-name=helpdesk-triage
 quarkus.langchain4j.openai.chat-model.temperature=0
@@ -262,9 +282,13 @@ offers the same OpenAI-compatible API:
 %dev.quarkus.langchain4j.openai.embedding-model.model-name=mxbai-embed-large
 ```
 
-The local model is smaller and less accurate than the one in production,
-which is fine for development. Its quality is measured where it matters,
-with the evaluation set against the real alias ([Chapter 20](20-testing.md)).
+The address of the gateway and its key carry the prefix `%prod.`. Tests
+use neither: they replace the models with fakes
+([Chapter 20](20-testing.md)), and a developer without Ollama simply sees
+no suggestions. The local model is smaller and less accurate than the one
+in production, which is fine for development. Its quality is measured
+where it matters, with the evaluation set against the real alias
+([Chapter 20](20-testing.md)).
 
 ## The agent decides
 
@@ -274,13 +298,21 @@ connect in Hamburg since this morning's update; urgent because of a board
 meeting at 11." The agent accepts it, changes parts of it, or ignores it.
 
 Accepting calls the use case `ReviewSuggestion`, which requires the
-permission `suggestion:review`. It applies the accepted parts to the ticket
-with the same rules as a manual change, and records the result: accepted,
-changed, or ignored, for each field. These results are the most useful
-measure of the feature's value. A dashboard shows the share of accepted
-suggestions per field and per week ([Chapter 21](21-observability.md)), and
-a falling share is the first sign that something changed: the model, the
-prompt, or the kind of tickets that arrive.
+permission `suggestion:review`, an agent of the assigned team, and the
+ticket's current version. It applies the chosen category and priority to
+the ticket with the same rules as a manual change, the rule about critical
+priority included, and publishes `TicketReclassified`. When the agent
+accepted the suggested team, the event carries it, and the Teams module
+moves the ticket ([Chapter 16](16-events-with-kafka.md)). The use case
+records the result in the
+suggestion's `Review`: accepted, changed, or ignored, for each field. These
+results are the most useful measure of the feature's value. A decorator
+around the use case, `MeasuredReviewSuggestion`, counts them in
+`helpdesk.ai.suggestions.reviewed`, with the field and the result as tags.
+A dashboard shows the share of accepted suggestions per field and per week
+([Chapter 21](21-observability.md)), and a falling share is the first sign
+that something changed: the model, the prompt, or the kind of tickets that
+arrive.
 
 ## Similar tickets
 
@@ -290,10 +322,11 @@ solutions.
 
 ### Storing embeddings
 
-When a ticket is resolved, a consumer of `TicketResolved` calls the port
-`SimilarTickets`. Its adapter asks the embedding model for an embedding of
-the ticket's title, description, and solution, and stores it with pgvector
-in the module's schema:
+When a ticket is resolved, the same consumer receives `TicketResolved`,
+and the use case `RememberSolvedTicket` calls the port `SimilarTickets`.
+Its adapter asks the embedding model for an embedding of the ticket's
+title, description, and solution, and stores it with pgvector in the
+module's schema:
 
 ```sql
 create table ticket_embeddings (
@@ -307,7 +340,9 @@ create index ticket_embeddings_by_similarity
 ```
 
 The pgvector extension itself is installed by the database team, because
-installing extensions needs rights that the module's user does not have.
+installing extensions needs rights that the module's user does not have;
+in development, the init script of Dev Services does it
+([Chapter 14](14-persistence.md)).
 The size of the vector, 1024, must match the embedding model. The AI
 platform team guarantees that the alias `helpdesk-embeddings` keeps this
 size; the local model was chosen to match.
@@ -315,6 +350,13 @@ size; the local model was chosen to match.
 Storing is an insert that replaces an existing row for the same ticket. It
 is idempotent by nature, so this consumer needs no table of processed
 events, and it calls the model without holding a transaction open.
+
+An embedding can be missing: the model failed when the ticket was solved,
+the model was changed, or a contact was erased. A scheduled job,
+`MissingEmbeddings`, looks every five minutes for solved tickets without an
+embedding of the current model, and calculates up to twenty of them. When
+the model does not answer, it stops and tries again in the next run, so
+the gateway is never flooded.
 
 ### Searching
 
@@ -334,16 +376,21 @@ The operator `<=>` measures the cosine distance between two vectors, and
 the HNSW index makes the search fast without comparing every row. The
 condition on `model` matters after a model change: embeddings of two
 different models cannot be compared, so the search uses only those of the
-current model, while a background job calculates the others again
-([Chapter 05](05-data-and-consistency.md)).
+current model, while `MissingEmbeddings` calculates the others again
+([Chapter 05](05-data-and-consistency.md)). The use case asks for one more
+ticket than it shows, and drops the open ticket itself if it was solved
+before and found its own embedding.
 
 ### Who may see them
 
 Similar tickets come from all customer organizations. A customer contact
 must never see them, because they would reveal other customers' problems.
-The use case `FindSimilarTickets` therefore requires the permission
-`ticket:read`, and refuses any actor whose `Visibility` is limited to one
-organization. The MCP server offers no tool for it. The rule lives in the
+The use case `FindSimilarTickets` therefore asks `TicketAccess`, which
+requires the permission `ticket:read` and refuses any actor whose
+`Visibility` is limited to one organization. The same check decides
+whether the ticket's actions include `find-similar`, so the page of a
+customer contact never shows the section. The MCP server offers no tool
+for it. The rule lives in the
 core, next to the other visibility rules, and is tested like them.
 
 ## What the model calls cost, and how to see them
@@ -368,7 +415,7 @@ Embeddings are derived from personal data as well. When a contact is
 erased, the Customers module publishes `ContactErased`
 ([Chapter 05](05-data-and-consistency.md)). The Tickets module removes the
 contact's personal data from the affected tickets, and deletes their
-embeddings; the background job calculates new ones from the cleaned text.
+embeddings; `MissingEmbeddings` calculates new ones from the cleaned text.
 
 ## The theory behind this chapter
 

@@ -34,8 +34,11 @@ it into Kubernetes is the topic of [Chapter 23](23-running-on-kubernetes.md).
 | --- | --- |
 | `backend/app/src/main/resources/application.properties` | The image settings |
 | `frontend/scripts/upload.sh` | The upload of the frontend to its bucket |
-| `deploy/compose/` | Docker Compose for running the whole system locally |
+| `deploy/compose/` | Docker Compose for running the whole system locally, with the versions in `.env` |
+| `backend/scripts/check-migrations.sh` | The check of the new migrations against the last release and its sample data |
 | `.github/workflows/helpdesk.yml` (at the repository root) | The pipeline |
+| `.github/workflows/helpdesk-evaluation.yml` (at the repository root) | The nightly evaluation of the triage model |
+| `.github/renovate.json` (at the repository root) | Which updates Renovate proposes |
 
 ## One version, everywhere
 
@@ -64,24 +67,39 @@ image.
 quarkus.container-image.registry=registry.example.com
 quarkus.container-image.group=helpdesk
 quarkus.container-image.name=helpdesk
-quarkus.jib.base-jvm-image=registry.example.com/base/java-25-runtime@sha256:4c1d...
+quarkus.jib.base-jvm-image=registry.example.com/base/java-25-runtime:25
+quarkus.jib.user=185
 ```
 
 The base image comes from the company's registry, not from the internet.
 The platform team maintains it, scans it, and updates it with security
-fixes; the helpdesk refers to it by digest, so that a build always uses
-exactly the image that was approved, and Renovate proposes an update when
-a new one is published ([Chapter 24](24-evolving.md)). The image runs the
-application as a non-root user.
+fixes. The helpdesk names it by its Java release, and Renovate adds the
+digest of the image that the platform team approved, so that a build
+always uses exactly that image. When a new one is published, Renovate
+proposes the new digest as a pull request ([Chapter 24](24-evolving.md)).
+The image runs the application as the user with the ID 185, never as root.
 
-The pipeline builds and pushes the image with one command:
+The pipeline builds and pushes the image with one command. The tests ran in
+an earlier job of the same pipeline, so this build skips them:
 
 ```console
-$ ./mvnw -B package -pl app -am \
+$ ./mvnw -B package -pl app -am -DskipTests \
+    -Dquarkus.application.version="$VERSION" \
     -Dquarkus.container-image.build=true \
     -Dquarkus.container-image.push=true \
     -Dquarkus.container-image.tag="$VERSION"
 ```
+
+The version goes into the image twice: as its tag, and as the
+application's version. Quarkus fixes the application's version when it
+builds, and adds it to every trace, metric, and log entry as
+`service.version`, so a dashboard can compare the old and the new release
+during a rollout.
+
+Where the company's registry cannot be reached, such as on a developer's
+laptop or in the jobs that only test the image, the property
+`quarkus.jib.base-jvm-image` names the public `eclipse-temurin:25-jre`
+instead. Such an image never leaves the machine that built it.
 
 ## JVM or native image
 
@@ -122,17 +140,24 @@ caching rules, and its order matters:
 #!/usr/bin/env bash
 set -euo pipefail
 
+: "${STATIC_BUCKET:?Set STATIC_BUCKET, such as helpdesk-static}"
+: "${S3_ENDPOINT:?Set S3_ENDPOINT, the address of the storage}"
+
 bucket="s3://${STATIC_BUCKET}"
 
-# Files with a hash in their name never change: browsers may keep them for a year.
-aws s3 cp dist/assets "${bucket}/assets" --recursive \
-    --endpoint-url "${S3_ENDPOINT}" \
-    --cache-control "public, max-age=31536000, immutable"
+if [[ "${1:-}" != "--index-only" ]]; then
+  # Files with a hash in their name never change: browsers may keep them for a year.
+  aws s3 cp dist/assets "${bucket}/assets" --recursive \
+      --endpoint-url "${S3_ENDPOINT}" \
+      --cache-control "public, max-age=31536000, immutable"
+fi
 
-# index.html names the current files: browsers must check it on every visit.
-aws s3 cp dist/index.html "${bucket}/index.html" \
-    --endpoint-url "${S3_ENDPOINT}" \
-    --cache-control "no-cache"
+if [[ "${1:-}" != "--assets-only" ]]; then
+  # index.html names the current files: browsers must check it on every visit.
+  aws s3 cp dist/index.html "${bucket}/index.html" \
+      --endpoint-url "${S3_ENDPOINT}" \
+      --cache-control "no-cache"
+fi
 ```
 
 The hashed files go first. Until `index.html` is replaced, no browser asks
@@ -143,10 +168,12 @@ JavaScript. A lifecycle rule in the bucket removes files that are older
 than 30 days.
 
 The backend and the frontend change together, so their order matters
-too. During a release, the pipeline uploads the new `index.html` only after
-Argo CD reports that the new backend is running. Changes to the frontend
-API are additive within a release, so the old frontend keeps working with
-the new backend for the few minutes in between ([Chapter 10](10-change-over-time.md)).
+too. During a release, the pipeline calls the script twice: with
+`--assets-only` as soon as the frontend is built, and with `--index-only`
+only after Argo CD reports that the new backend is running. Changes to
+the frontend API are additive within a release, so the old frontend keeps
+working with the new backend for the few minutes in between
+([Chapter 10](10-change-over-time.md)).
 
 ## Local development
 
@@ -176,44 +203,99 @@ Dev Services serve the backend developer. To see the whole system, as a
 user would, Docker Compose starts everything together, including the
 backend as a container image. The file `deploy/compose/compose.yaml`
 describes it, and the versions are pinned in `deploy/compose/.env` to the
-same versions as production:
+same versions as production. A shortened version, without the health
+checks:
 
 ```yaml
+name: helpdesk
+
 services:
   postgres:
     image: pgvector/pgvector:${POSTGRES_VERSION}
     environment:
       POSTGRES_PASSWORD: local
     volumes:
-      - ./postgres:/docker-entrypoint-initdb.d   # one schema and one user per module
+      - ./postgres:/docker-entrypoint-initdb.d:ro   # one schema and one user per module
 
   kafka:
     image: apache/kafka:${KAFKA_VERSION}
+    environment:
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"     # as in production: topics are code
+      # the listeners of a single broker follow
+
+  topics:                                          # creates the topics, then ends
+    image: apache/kafka:${KAFKA_VERSION}
+    depends_on:
+      kafka: { condition: service_healthy }
+    entrypoint: ["/scripts/create-topics.sh"]
+    volumes:
+      - ./kafka:/scripts:ro
 
   keycloak:
     image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION}
     command: start-dev --import-realm
+    environment:
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
     volumes:
-      - ../../backend/app/src/test/resources/helpdesk-realm.json:/opt/keycloak/data/import/helpdesk-realm.json
+      # Keycloak imports a file only if its name matches the realm, here "company".
+      - ../../backend/app/src/test/resources/helpdesk-realm.json:/opt/keycloak/data/import/company-realm.json:ro
+    ports:
+      - "8180:8080"
 
   helpdesk:
-    image: registry.example.com/helpdesk/helpdesk:local
-    depends_on: [postgres, kafka, keycloak]
+    image: ${HELPDESK_IMAGE}
+    depends_on:
+      postgres: { condition: service_healthy }
+      topics: { condition: service_completed_successfully }
+      keycloak: { condition: service_healthy }
     environment:
       HELPDESK_DB_URL: jdbc:postgresql://postgres:5432/helpdesk
       KEYCLOAK_URL: http://keycloak:8080
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      # The local Kafka has no TLS and no users; production's settings are replaced.
+      _PROD_KAFKA_SECURITY_PROTOCOL: PLAINTEXT
+      S3_ENDPOINT: http://s3.localhost:4566
+      # the database users, the secrets, and the other addresses follow
+
+  gateway:
+    image: nginx:${NGINX_VERSION}
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../../frontend/dist:/usr/share/nginx/html:ro
     ports:
       - "8080:8080"
 
-  # storage, the Grafana stack, and a small gateway for the frontend follow
+  # the storage, with LocalStack, and Grafana's all-in-one image follow
 ```
 
 The initialization script in `deploy/compose/postgres/` creates the four
 schemas and users, exactly as the database team does in production, so the
-local system has the same borders between modules. The end-to-end tests of
-[Chapter 20](20-testing.md) run against this setup, in the pipeline and on
-a developer's machine.
+local system has the same borders between modules. Kafka creates no topic
+on its own, as in production, so the `topics` service creates them before
+the backend starts. The backend runs with its production profile, and the
+environment replaces only what differs, such as Kafka's security protocol.
+
+The browser and the backend must reach Keycloak and the storage under the
+same names, because those names appear in tokens and in download links.
+Keycloak therefore announces `localhost:8180` as its address, which the
+browser reaches through the published port, and answers the backend at
+`keycloak:8080`. The storage has the second name `s3.localhost`: browsers
+resolve every name under `.localhost` to the computer they run on, and
+inside Compose the name belongs to the storage's container, so the same
+download link works for both.
+
+The gateway is a small nginx that stands in for the company's API gateway
+([Chapter 23](23-running-on-kubernetes.md)): it serves the frontend's files
+and forwards the API, the login, the partner API, and the MCP server to the
+backend. The session cookie of [Chapter 17](17-security-with-keycloak.md)
+is larger than nginx's default buffer for response headers, so the gateway
+raises it to 64 KB. The end-to-end tests of [Chapter 20](20-testing.md) run
+against this setup, in the pipeline and on a developer's machine:
+
+```console
+$ docker compose up -d --wait
+```
 
 ## The pipeline
 
@@ -223,13 +305,19 @@ branch. Its jobs follow the levels of the test suite, from fast to slow:
 | Job | What it does | When |
 | --- | --- | --- |
 | Backend | Compiles, runs the core, adapter, contract, and architecture tests | Every push |
-| API contract | Compares the OpenAPI description with the last release using oasdiff | Every push |
+| API contract | Compares the partner API with the last release using oasdiff | Every push |
 | Frontend | Checks that the generated API types are current, lints, runs the component tests, builds | Every push |
-| Infrastructure | `terraform fmt` and `validate`, a plan for each environment, policy checks with Conftest, `helm lint`, and an installation of the chart in kind | Every push |
-| Migrations | Runs the new migrations against the schema of the last release | Every push |
+| Infrastructure | `terraform fmt` and `validate`, a plan for each environment, policy checks with Conftest, `helm lint`, and a check of the chart's manifests with kubeconform | Every push |
+| Migrations | Runs the migrations of the last release on an empty database, loads the release's sample data, then runs the new migrations | Every push |
 | End to end | Starts Docker Compose and runs the Playwright tests | Every push |
-| Security | Scans dependencies and the image for known vulnerabilities, creates a software bill of materials | Every push |
-| Release | Builds and pushes the image, signs it, registers event schemas, uploads the frontend, updates the test environment | Main branch only |
+| Security | Scans the dependencies and the image for known vulnerabilities | Every push |
+| Release | Builds and pushes the image, signs it, attaches its software bill of materials, registers the event schemas, uploads the frontend, updates the test environment | Main branch only |
+
+The evaluation of the triage model is not part of this pipeline. It needs
+the AI gateway's test environment, costs money for every run, and its
+result depends on a model that can change without a commit. A workflow of
+its own runs it every night, and in pull requests that change the prompt
+or the model ([Chapter 20](20-testing.md)).
 
 A shortened version of the workflow shows its shape:
 
@@ -239,61 +327,89 @@ name: helpdesk
 on:
   push:
     branches: [main]
+    paths: ["code/**", ".github/workflows/helpdesk.yml"]
   pull_request:
+    paths: ["code/**", ".github/workflows/helpdesk.yml"]
+
+permissions:
+  contents: read
 
 jobs:
   backend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "25"
           cache: maven
       - name: Build and test
         working-directory: code/backend
-        run: ./mvnw -B verify
-      - name: Check the API for breaking changes
-        run: code/api/check-breaking-changes.sh
+        run: ./mvnw -B --no-transfer-progress verify
 
   frontend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: code/frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: code/frontend/package-lock.json
       - run: npm ci
-      - run: npm run generate-api && git diff --exit-code src/api
+      - name: Check that the API types are current
+        run: npm run generate-api && git diff --exit-code src/api
+      - run: npm run lint
       - run: npm test -- --run
       - run: npm run build
 
+  # api-contract, infrastructure, migrations, end-to-end, and security
+
   release:
-    if: github.ref == 'refs/heads/main'
-    needs: [backend, frontend, infrastructure, end-to-end, security]
-    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && vars.HELPDESK_RELEASE == 'true'
+    needs: [backend, api-contract, frontend, infrastructure, migrations, end-to-end, security]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # commits the new version for the test environment
+      id-token: write # signs the image without a long-lived key
     steps:
-      - uses: actions/checkout@v4
-      # build and push the image with Jib, sign it, register the event schemas,
-      # upload the frontend to the test bucket, and update the test environment
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # git describe needs the tags
+      # build and push the image with Jib, sign it, attach the bill of materials,
+      # register the event schemas, upload the frontend's files, update the test
+      # environment, wait for Argo CD, and upload index.html
 ```
 
+The workflow runs only when something under `code/` or the workflow itself
+changes, so a change to the book's text does not build the helpdesk. Every
+job gets only the permission to read the repository; the release alone may
+push a commit and request the token that signs the image.
+
 The infrastructure job deserves a word. It runs `terraform plan` for each
-environment with read-only credentials, and attaches the plans to the
-pull request, so that the reviewer sees what would change in Keycloak,
-Kafka, Grafana, and the gateway. The plans are also checked against the
-company's rules with Conftest, such as "no topic without a retention time"
-([Chapter 09](09-running-in-the-cloud.md)). The pipeline itself never
-applies them. After the merge, each providing department's pipeline does,
-with its own credentials.
+environment with read-only credentials, and keeps the plans with the
+pipeline's run, so that the reviewer of a pull request sees what would
+change in Keycloak, Kafka, Grafana, and the gateway. Each configuration
+declares only that its state lives in an HTTP backend; the address of each
+department's state comes from the pipeline. The plans are also checked
+against the company's rules with Conftest, such as "no topic without a
+retention time" ([Chapter 09](09-running-in-the-cloud.md)). The pipeline
+itself never applies them. After the merge, each providing department's
+pipeline does, with its own credentials.
+
+Plans, the company's Terraform modules, and the release need systems that
+exist only inside the company. Those steps run only where a repository
+variable says that the systems are reachable, such as
+`vars.HELPDESK_RELEASE` for the release. Everywhere else, the job still
+checks the format, validates every configuration whose modules are public,
+and renders the chart for each environment. kubeconform checks the rendered
+manifests against the schemas of the cluster's Kubernetes version, and
+against the external secrets' resource definition, without needing a
+cluster.
 
 ### Releasing to an environment
 
@@ -315,12 +431,26 @@ therefore a commit, with an author, a reviewer, and a reason.
 
 Every dependency the helpdesk uses becomes part of what it runs. The
 pipeline therefore scans the Maven and npm dependencies and the finished
-image for known vulnerabilities, and fails on critical findings that have
-a fix. It creates a software bill of materials (SBOM), a list of every
-component in the image with its version, and stores it with the image, so
-that the security team can answer "are we affected?" within minutes when
-the next vulnerability is published. And it signs the image, so that the
-cluster can refuse images that the pipeline did not build.
+image with Trivy for known vulnerabilities, and fails on critical findings
+that have a fix. The release creates a software bill of materials (SBOM),
+a list of every component in the image with its version, and attaches it
+to the image in the registry, so that the security team can answer "are we
+affected?" within minutes when the next vulnerability is published. And it
+signs the image with cosign, without a long-lived key: GitHub's identity
+token for the workflow proves who built it, so that the cluster can refuse
+images that the pipeline did not build.
+
+```bash
+cosign sign --yes "${IMAGE}@${DIGEST}"
+cosign attest --yes --type cyclonedx --predicate helpdesk.cdx.json "${IMAGE}@${DIGEST}"
+```
+
+The pipeline is part of the supply chain too. A tag such as `v7` of an
+action can be moved to other code, by its owner or by an attacker, so the
+workflow refers to each action by the hash of its commit and keeps the
+version as a comment. Renovate updates both. The command-line tools the
+pipeline downloads, such as oasdiff and kubeconform, are pinned to a
+version and checked against that version's checksum before they run.
 
 ## The theory behind this chapter
 

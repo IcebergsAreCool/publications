@@ -58,19 +58,24 @@ code/
 │   ├── tickets/             same layout as customers
 │   ├── teams/               same layout as customers
 │   ├── service-levels/      same layout as customers
-│   └── app/                 the Quarkus application that combines all modules
+│   ├── app/                 the Quarkus application that combines all modules
+│   └── scripts/             the check of new migrations against the last release
 ├── frontend/                React and TypeScript app, built with Vite
 └── deploy/
     ├── compose/             Docker Compose for local development
-    ├── helm/                Helm charts for the application and its infrastructure
+    ├── helm/                the Helm chart for the application, Alloy, and the smoke test
     ├── argocd/              Argo CD applications for GitOps
     ├── runbooks/            one runbook for each alert and log-monitoring rule
+    ├── schemas/             the registration of the event schemas
     └── terraform/           Keycloak roles, Kafka topics, buckets, dashboards, routes
 ```
 
+`code/README.md` says how to build, test, and run all of it.
+
 The API description sits at the top, outside the backend, because two
 projects use it. The backend checks that its endpoints match it, and the
-frontend generates its API client from it ([Chapter 18](18-react-frontend.md)).
+frontend generates its API client from it
+([Chapter 18](18-react-frontend.md)).
 
 ## The Maven project
 
@@ -146,6 +151,13 @@ test libraries. Here is `tickets/core/pom.xml`, without its header:
         <artifactId>shared-kernel</artifactId>
     </dependency>
     <dependency>
+        <!-- test helpers of the shared kernel, such as ActorBuilder and MutableClock -->
+        <groupId>com.example.helpdesk</groupId>
+        <artifactId>shared-kernel</artifactId>
+        <type>test-jar</type>
+        <scope>test</scope>
+    </dependency>
+    <dependency>
         <groupId>org.junit.jupiter</groupId>
         <artifactId>junit-jupiter</artifactId>
         <scope>test</scope>
@@ -163,9 +175,24 @@ test libraries. Here is `tickets/core/pom.xml`, without its header:
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-enforcer-plugin</artifactId>
         </plugin>
+        <plugin>
+            <!-- the fakes and builders, for the contract tests of the adapters (Chapter 20) -->
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-jar-plugin</artifactId>
+            <executions>
+                <execution>
+                    <goals><goal>test-jar</goal></goals>
+                </execution>
+            </executions>
+        </plugin>
     </plugins>
 </build>
 ```
+
+Test code can be shared, too. The shared kernel's test classes, such as a
+builder for actors and a clock that tests can move, and a core's fakes and
+builders are packaged as a second jar with the classifier `tests`, which
+other modules use in their tests only.
 
 Because the core does not depend on Quarkus, its code cannot use Quarkus.
 The compiler simply does not find the classes. But a dependency is quickly
@@ -209,10 +236,10 @@ the Quarkus extensions it uses. The Tickets module uses almost all of them:
 
 | Extension | Used for | Chapter |
 | --- | --- | --- |
-| `quarkus-rest-jackson`, `quarkus-hibernate-validator` | REST resources and request checks | 15 |
+| `quarkus-rest-jackson`, `quarkus-hibernate-validator`, `quarkus-smallrye-openapi` | REST resources, request checks, and the API description | 15 |
 | `quarkus-mcp-server-http` | The MCP server | 15 |
-| `quarkus-hibernate-orm-panache`, `quarkus-jdbc-postgresql`, `quarkus-flyway` | Persistence | 14 |
-| `quarkus-amazon-s3` | Attachments in object storage | 14 |
+| `quarkus-hibernate-orm-panache`, `quarkus-jdbc-postgresql`, `quarkus-flyway`, `quarkus-flyway-postgresql` | Persistence | 14 |
+| `quarkus-amazon-s3`, with the `url-connection-client` | Attachments in object storage | 14 |
 | `quarkus-messaging-kafka`, `quarkus-scheduler` | Events, outbox relay | 16 |
 | `quarkus-oidc` | Login and tokens | 17 |
 | `quarkus-langchain4j-openai`, `quarkus-smallrye-fault-tolerance` | AI features | 19 |
@@ -253,10 +280,12 @@ types four times would be silly, and converting between four versions of
 Domain-driven design calls such a shared piece of model a **shared kernel**:
 a small part of the model that several bounded contexts agree to share. The
 helpdesk's shared kernel contains the identifiers that cross module borders
-(`CustomerId`, `TeamId`, `TicketId`, `UserId`, `AgentId`), the `Actor` with
-its `Permission` and `Channel` types, `Violation` and `InvalidValue`, and the
-`UnitOfWork` port for transactions ([Chapter 13](13-use-cases-and-ports.md)).
-It is plain Java and has no dependencies at all.
+(`CustomerId`, `TeamId`, `TicketId`, `UserId`, `AgentId`, `ClientId`), the
+`Actor` with its `Permission` and `Channel` types, `Violation`,
+`InvalidValue`, and the small `Values` helper for broken rules, `Page` and
+`PageRequest` for lists, and the `UnitOfWork` port for transactions with
+its `ConcurrentChange` ([Chapter 13](13-use-cases-and-ports.md)). It is
+plain Java and has no dependencies at all.
 
 The shared kernel is deliberately small, because every change to it touches
 all four modules. A type belongs there only if all modules mean exactly the
@@ -264,16 +293,19 @@ same thing by it. A `Ticket` does not belong there: the Tickets module, the
 Teams module, and the Service levels module each have their own idea of a
 ticket, and that is the point of having bounded contexts. Domain events do
 not belong there either. Modules exchange events as JSON on Kafka, and each
-module reads them with its own classes ([Chapter 16](16-events-with-kafka.md)).
+module reads them with its own classes
+([Chapter 16](16-events-with-kafka.md)).
 
 ## The platform module
 
 The adapters of all four modules need the same technical building blocks:
 an outbox table and a relay that publishes it to Kafka, a table of events
 that a consumer has already processed, the translation of a token into an
-`Actor`, error responses in the Problem Details format, the implementation
-of `UnitOfWork` with Quarkus transactions, and a `Clock` for production. The
-platform module holds them. It uses Quarkus, and adapters depend on it;
+`Actor`, the login and `/api/me` for the frontend, error responses in the
+Problem Details format, ETags and idempotency keys, the error codes and the
+module field of the logs, the implementation of `UnitOfWork` with Quarkus
+transactions, and a `Clock` for production. The platform module holds
+them. It uses Quarkus, and adapters depend on it;
 a core never does.
 
 The platform contains no business logic, and no module's knowledge. If code
@@ -292,17 +324,21 @@ module, and when every key that belongs to a module carries the module's
 name:
 
 ```properties
-# --- Tickets -------------------------------------------------------------
-quarkus.datasource."tickets".db-kind=postgresql
-quarkus.hibernate-orm."tickets".datasource=tickets
-quarkus.hibernate-orm."tickets".packages=com.example.helpdesk.tickets.adapters.persistence
+# --- Tickets ----------------------------------------------------------------
+quarkus.datasource.tickets.db-kind=postgresql
+quarkus.hibernate-orm.tickets.datasource=tickets
+quarkus.hibernate-orm.tickets.packages=com.example.helpdesk.tickets.adapters.persistence
 mp.messaging.outgoing.tickets-out.topic=helpdesk.tickets
-helpdesk.tickets.attachments.max-size=20M
+helpdesk.tickets.attachments.bucket=helpdesk-tickets-attachments
 
-# --- Service levels ------------------------------------------------------
-quarkus.datasource."service-levels".db-kind=postgresql
+# --- Service levels ---------------------------------------------------------
+quarkus.datasource.service-levels.db-kind=postgresql
 mp.messaging.incoming.service-levels-ticket-events.topic=helpdesk.tickets
 ```
+
+The names of datasources and persistence units need no quotes, even
+`service-levels` with its hyphen: Quarkus reads the segment between
+`datasource.` and the next known key as the name.
 
 Values that differ between environments, such as addresses and secrets, are
 not in this file. They come from environment variables at runtime
@@ -319,12 +355,14 @@ even if someone adds the Maven dependency. And only the persistence adapter
 of a module may use its database entities.
 
 These rules are checked with ArchUnit, in
-`app/src/test/java/com/example/helpdesk/ArchitectureTest.java`. The `app`
-module sees all classes, so the rules cover the whole application:
+`app/src/test/java/com/example/helpdesk/app/ArchitectureTest.java`. The
+`app` module sees all classes, so the rules cover the whole application.
+The test jars of the cores are left out, as their fakes are not part of the
+application:
 
 ```java
 @AnalyzeClasses(packages = "com.example.helpdesk",
-                importOptions = ImportOption.DoNotIncludeTests.class)
+        importOptions = {ImportOption.DoNotIncludeTests.class, ArchitectureTest.DoNotIncludeTestJars.class})
 class ArchitectureTest {
 
     @ArchTest
@@ -352,7 +390,11 @@ class ArchitectureTest {
 
 The `because` clauses matter more than they seem. When a rule fails a year
 from now, the developer who broke it reads the reason in the build output,
-and finds the chapter that explains it.
+and finds the chapter that explains it. Later chapters add two rules to the
+same class: every REST endpoint and MCP tool states who may call it
+([Chapter 17](17-security-with-keycloak.md)), and every class that receives
+requests or events names its module for the logs
+([Chapter 21](21-observability.md)).
 
 ## Running it for the first time
 

@@ -152,7 +152,9 @@ data. There are three ways to get it:
 
 This book uses local copies. The Tickets module listens to
 `ContractChanged` events and keeps a small table with exactly the data it
-needs: customer ID, contract level, and calendar. It never stores more than
+needs: the customer ID and the contract level, which decides who may open a
+critical ticket. The Service levels module listens to the same events and
+keeps what it needs: the calendar and the targets. Neither stores more than
 it uses. Such a copy is also called a **read model**.
 
 A local copy can always be rebuilt by reading the events again from the

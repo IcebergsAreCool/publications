@@ -33,11 +33,14 @@ that cope with what "at least once" means.
 
 | Path | What it holds |
 | --- | --- |
-| `backend/tickets/adapters/.../adapters/messaging/` | The outbox writer, the event mapper, and the consumers of the Tickets module |
-| `backend/tickets/adapters/src/main/resources/events/` | The JSON schemas of the module's events |
-| `backend/platform/.../platform/messaging/` | The outbox relay and the table of processed events, shared by all modules |
+| `backend/*/adapters/.../adapters/messaging/` | Each module's outbox writer, event mapper, message records, and consumers |
+| `backend/*/adapters/src/main/resources/events/` | The JSON schemas of each module's events |
+| `backend/*/adapters/.../adapters/config/` | Each module's outbox, relay, and table of processed events, bound to its schema and channel |
+| `backend/platform/.../platform/messaging/` | The outbox, the relay and its schedule, the table of processed events, and the reading and writing of the envelope, shared by all modules |
 | `backend/*/adapters/src/main/resources/db/*/` | Migrations for each module's outbox and processed events |
+| `backend/app/src/test/.../messaging/` | The tests that validate every event against its schema |
 | `deploy/terraform/kafka/` | Topics and access rights in the central Kafka |
+| `deploy/schemas/register-schemas.sh` | The registration of the schemas in the company's schema registry |
 
 ## Topics
 
@@ -46,8 +49,8 @@ it:
 
 | Topic | Written by | Key | Events | Read by |
 | --- | --- | --- | --- | --- |
-| `helpdesk.customers` | Customers | Customer ID | `ContractChanged`, `ContactErased` | Tickets, Service levels |
-| `helpdesk.tickets` | Tickets | Ticket ID | `TicketCreated`, `FirstResponseGiven`, `TicketWaitingForCustomer`, `CustomerReplied`, `TicketResolved`, `TicketReopened`, `TicketClosed` | Teams, Service levels, Tickets |
+| `helpdesk.customers` | Customers | Customer ID, or contact ID for an erasure | `ContractChanged`, `ContactErased` | Tickets, Service levels |
+| `helpdesk.tickets` | Tickets | Ticket ID | `TicketCreated`, `FirstResponseGiven`, `TicketWaitingForCustomer`, `CustomerReplied`, `TicketReclassified`, `TicketResolved`, `TicketReopened`, `TicketClosed` | Teams, Service levels, Tickets |
 | `helpdesk.teams` | Teams | Ticket ID or team ID | `TicketAssigned`, `TeamMembershipChanged` | Tickets |
 | `helpdesk.service-levels` | Service levels | Ticket ID | `DeadlineAtRisk`, `DeadlineMissed` | Teams, Tickets |
 
@@ -55,7 +58,11 @@ The key decides the order ([Chapter 06](06-integration.md)). All events for
 one ticket carry the ticket's ID as their key, land in the same partition,
 and are read in the order they were written. The Service levels module
 therefore never sees `TicketResolved` before `TicketCreated` for the same
-ticket.
+ticket. The Teams module keys `TicketAssigned` by the ticket, too, so the
+assignment stays in order with the ticket's other events, and
+`TeamMembershipChanged` by the team. That event carries the team's complete
+lists of members and customers, not what changed, so a reader only ever
+needs the latest one.
 
 The Tickets module reads its own topic, too. Suggesting a triage and
 storing embeddings ([Chapter 19](19-ai-features.md)) happen after a ticket
@@ -97,6 +104,7 @@ example `events/ticket-resolved-v1.schema.json`:
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://helpdesk.example.com/events/ticket-resolved-v1",
+  "title": "TicketResolved, version 1",
   "type": "object",
   "required": ["eventId", "type", "version", "occurredAt", "ticketId", "customerId", "teamId", "resolvedBy"],
   "properties": {
@@ -116,9 +124,15 @@ The schema does not forbid additional properties. A new optional field is
 therefore a compatible change, and readers that do not know it simply
 ignore it. The pipeline registers each schema in the company's schema
 registry, which rejects a new version that is not compatible with the
-previous one ([Chapter 22](22-build-and-ship.md)). In the build, a test
-serializes one example of every event and validates it against its schema,
-so the code and the schema cannot drift apart.
+previous one. The release job does that with a small script,
+`deploy/schemas/register-schemas.sh`, which registers every schema file as
+a subject of its own, such as `helpdesk.ticket-resolved-v1`, and fails the
+release if the registry refuses one ([Chapter 22](22-build-and-ship.md)).
+
+In the build, a test for each module serializes one example of every event
+and validates it against its schema, with the help of a small class in the
+tests, `EventSchemas`, which finds the schema from the event's name. The
+code and the schema cannot drift apart.
 
 ## From domain event to message
 
@@ -127,22 +141,32 @@ the core. The messaging adapter turns each one into a message with a
 `switch` over the sealed interface:
 
 ```java
-OutboxEntry toEntry(TicketEvent event) {
+public OutboxEntry toEntry(TicketEvent event) {
     return switch (event) {
         case TicketCreated e -> entry(e.ticketId(), "TicketCreated", 1, e.createdAt(),
-                new TicketCreatedV1(e.ticketId(), e.number(), e.customerId(), e.category(), e.priority()));
+                new TicketCreatedV1(e.ticketId().value(), e.number().value(), e.customerId().value(),
+                        e.category().name(), e.priority().name()));
         case TicketResolved e -> entry(e.ticketId(), "TicketResolved", 1, e.resolvedAt(),
-                new TicketResolvedV1(e.ticketId(), e.customerId(), e.teamId(), e.resolvedBy()));
+                new TicketResolvedV1(e.ticketId().value(), e.customerId().value(), e.teamId().value(),
+                        e.resolvedBy().value()));
         case TicketReopened e -> entry(e.ticketId(), "TicketReopened", 1, e.reopenedAt(),
-                new TicketReopenedV1(e.ticketId(), e.reason()));
-        // one line for each of the other events
+                new TicketReopenedV1(e.ticketId().value(), e.reason()));
+        // one case for each of the other events
     };
+}
+
+private OutboxEntry entry(TicketId ticket, String type, int version, Instant occurredAt, Object data) {
+    // the ticket's ID as key: all events of one ticket stay in order
+    return events.entry(TOPIC, ticket.value().toString(), type, version, occurredAt, data);
 }
 ```
 
-The records with the suffix `V1` are the message formats. They live in the
-adapter, not in the core, because they are the contract with other modules,
-and they must not change when the domain changes. When the domain's
+The records with the suffix `V1` are the message formats, and they hold
+only plain values: strings, UUIDs, and lists. They live in the adapter, not
+in the core, because they are the contract with other modules, and they
+must not change when the domain changes. `OutgoingEvents` from the platform
+module writes the envelope first and then the record's fields, so every
+module's events start the same way. When the domain's
 `TicketCreated` gains a field, the message only gains it if the module
 decides to publish it.
 
@@ -174,37 +198,38 @@ create index outbox_unpublished on outbox (position) where published_at is null;
 Because the use case runs in one transaction
 ([Chapter 13](13-use-cases-and-ports.md)), the ticket and its events are
 committed together, or not at all. The adapter also stores the current
-trace context, so that the event can later be linked to the request that
-caused it.
+trace context as a `traceparent`, so that the event can later be linked to
+the request that caused it.
 
 ## The relay
 
-The relay is a scheduled job in the platform module that every module uses
-for its own outbox. It reads unpublished entries in order, sends them to
-Kafka, and marks them as published:
+The relay is a class in the platform module, `OutboxRelay`. Each module
+creates one for its own outbox and its own channel, and a scheduled job,
+`OutboxSchedule`, runs all of them every second; a failure in one module
+does not stop the others. A relay reads unpublished entries in order,
+sends them to Kafka, and marks them as published:
 
 ```java
-@Scheduled(every = "${helpdesk.outbox.interval:1s}",
-           concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
-void relay() {
+public void relay() {
     QuarkusTransaction.requiringNew().run(() -> {
         if (!outbox.tryLock()) {
             return;   // another instance is relaying right now
         }
-        for (var entry : outbox.unpublished(100)) {
-            try (var _ = traceContexts.restore(entry.traceparent())) {
-                emitter.sendMessageAndAwait(toMessage(entry));
-            }
-            entry.markPublished(clock.instant());
+        for (var entry : outbox.unpublished(BATCH)) {
+            emitter.sendMessageAndAwait(toMessage(entry));
+            outbox.markPublished(entry, clock.instant());
         }
+        pending.set(outbox.pending());
     });
 }
 
-private Message<String> toMessage(OutboxEntry entry) {
-    return Message.of(entry.payload()).addMetadata(OutgoingKafkaRecordMetadata.<String>builder()
-            .withTopic(entry.topic())
-            .withKey(entry.messageKey())
-            .build());
+private static Message<String> toMessage(Outbox.PendingEntry entry) {
+    return Message.of(entry.payload())
+            .addMetadata(OutgoingKafkaRecordMetadata.<String>builder()
+                    .withTopic(entry.topic())
+                    .withKey(entry.messageKey())
+                    .build())
+            .addMetadata(TracingMetadata.withCurrent(TraceContexts.fromTraceparent(entry.traceparent())));
 }
 ```
 
@@ -213,25 +238,29 @@ lost" is either true or not.
 
 **One relay at a time.** The helpdesk runs at least two instances. If both
 relayed at the same moment, one might send a ticket's second event before
-the other sends its first. `tryLock` takes a PostgreSQL advisory lock for
-the duration of the transaction, and an instance that does not get it skips
-this round. The order of the outbox is therefore the order on Kafka.
+the other sends its first. `tryLock` takes a PostgreSQL advisory lock, named
+after the module, for the duration of the transaction, and an instance that
+does not get it skips this round. The order of the outbox is therefore the
+order on Kafka.
 
 **Wait for Kafka.** `sendMessageAndAwait` returns only when Kafka has
 confirmed the write. Kafka's producer waits for all replicas and avoids
 duplicates from its own retries by default, so a confirmed event is safely
-stored. If Kafka cannot be reached, the call fails, the transaction is
-rolled back, and the next run tries the same entries again.
+stored. If Kafka cannot be reached, the call fails, the relay logs the
+error code `HD-KAFKA-001`, the transaction is rolled back, and the next run
+tries the same entries again. The gauge `helpdesk.outbox.pending` shows how
+many entries are waiting ([Chapter 21](21-observability.md)).
 
 **At least once.** If the relay crashes after Kafka confirmed some entries
 but before the commit, those entries are sent again after the restart.
 Consumers must cope with that, which is the next section's topic.
 
-**Keep the trace.** While it sends an entry, the relay makes the trace
-context that was stored with the entry the current one. The Kafka
-connector writes it into the record's `traceparent` header, and the work
-of every consumer appears in the same trace as the request that caused the
-event, even if it happens minutes later.
+**Keep the trace.** The relay attaches the trace context that was stored
+with the entry to the message, as `TracingMetadata`. The Kafka connector's
+span becomes part of the request's trace, and the connector writes the
+context into the record's `traceparent` header. The work of every consumer
+therefore appears in the same trace as the request that caused the event,
+even if it happens minutes later.
 
 The emitter is configured with the module's channel, and the module's own
 Kafka credentials ([Chapter 23](23-running-on-kubernetes.md)):
@@ -239,10 +268,15 @@ Kafka credentials ([Chapter 23](23-running-on-kubernetes.md)):
 ```properties
 mp.messaging.outgoing.tickets-out.connector=smallrye-kafka
 mp.messaging.outgoing.tickets-out.topic=helpdesk.tickets
+%prod.mp.messaging.outgoing.tickets-out.sasl.jaas.config=${tickets.kafka.jaas}
 ```
 
-A second scheduled job deletes published entries after seven days. Until
-then, the outbox is also a useful record of what the module has published.
+Each module's configuration class receives the emitter as a field, with
+`@Channel("tickets-out")`, and produces the module's `OutboxRelay` with it.
+The schedule waits five seconds after the start before its first run,
+because the channels connect during the start. A second scheduled job
+deletes published entries after seven days, at night. Until then, the
+outbox is also a useful record of what the module has published.
 
 ## Consuming events
 
@@ -251,28 +285,32 @@ The Service levels module consumes the ticket events like this:
 
 ```java
 @ApplicationScoped
+@InModule("service-levels")
 public class TicketEventsConsumer {
 
-    private static final String CONSUMER = "service-levels";
+    private static final String CONSUMER = "service-levels-ticket-events";
 
-    // fields and constructor: reader, processed events, use cases, actors
+    // fields and constructor: the JSON mapper, the processed events, and two use cases
 
     @Incoming("service-levels-ticket-events")
     @Blocking
-    @Retry(maxRetries = 3, delay = 1, delayUnit = ChronoUnit.SECONDS)
+    @Retry(maxRetries = 3, delay = 1, delayUnit = ChronoUnit.SECONDS, abortOn = UnreadableEvent.class)
     public void on(String payload) {
-        var event = reader.read(payload);
+        var event = read(payload);
         QuarkusTransaction.requiringNew().run(() -> {
             if (!processed.firstTime(CONSUMER, event.eventId())) {
                 return;
             }
             var actor = Actor.forEvent("tickets");
             switch (event) {
-                case TicketCreated e -> startClock.start(new StartClockCommand(e.ticketId(), e.customerId(), e.occurredAt()), actor);
-                case TicketWaitingForCustomer e -> pauseClock.pause(e.ticketId(), e.occurredAt(), actor);
-                case CustomerReplied e -> resumeClock.resume(e.ticketId(), e.occurredAt(), actor);
-                case TicketResolved e -> stopClock.stop(e.ticketId(), e.occurredAt(), actor);
-                case TicketReopened e -> resumeClock.resume(e.ticketId(), e.occurredAt(), actor);
+                case TicketCreated e -> startClock.start(
+                        new StartClockCommand(e.ticket(), e.customer(), e.priority(), e.at()), actor);
+                case FirstResponseGiven e -> clocks.respond(e.ticket(), e.at(), actor);
+                case TicketWaitingForCustomer e -> clocks.pause(e.ticket(), e.at(), actor);
+                case CustomerReplied e -> clocks.resume(e.ticket(), e.at(), actor);
+                case TicketReclassified e -> clocks.reprioritize(e.ticket(), e.priority(), actor);
+                case TicketResolved e -> clocks.stop(e.ticket(), e.at(), actor);
+                case TicketReopened e -> clocks.resume(e.ticket(), e.at(), actor);
                 case Ignored _ -> { }
             }
         });
@@ -289,12 +327,20 @@ are committed, or neither is. That is what makes the consumer idempotent
 ([Chapter 05](05-data-and-consistency.md)).
 
 The classes in the `switch` are the Service levels module's own view of the
-ticket events, records with only the fields it needs. The `reader` turns
-the JSON into one of them, based on `type` and `version`. Everything it
-does not know, such as `FirstResponseGiven` or a future version 2 of an
-event, becomes `Ignored`. Reading only what it needs, and ignoring the
-rest, is called being a **tolerant reader**. It is why a producer can add
-fields and events without breaking anyone.
+ticket events, a sealed interface with records that have only the fields it
+needs. The method `read` turns the JSON into one of them, based on `type`
+and `version`, with the help of `IncomingEvent` from the platform module,
+which reads the envelope. Everything it does not know, such as
+`TicketClosed` or a future version 2 of an event, becomes `Ignored`.
+Reading only what it needs, and ignoring the rest, is called being a
+**tolerant reader**. It is why a producer can add fields and events without
+breaking anyone.
+
+The Tickets module's consumer of its own events needs no table of processed
+events. It calls the model, which may take seconds, outside of any
+transaction, and its use cases check for themselves whether the work was
+done already: a ticket that has a suggestion gets no second one
+([Chapter 19](19-ai-features.md)).
 
 The channel's configuration names the topic, the consumer group, and what
 happens to failures:
@@ -302,7 +348,7 @@ happens to failures:
 ```properties
 mp.messaging.incoming.service-levels-ticket-events.connector=smallrye-kafka
 mp.messaging.incoming.service-levels-ticket-events.topic=helpdesk.tickets
-mp.messaging.incoming.service-levels-ticket-events.group.id=helpdesk-service-levels
+mp.messaging.incoming.service-levels-ticket-events.group.id=helpdesk-service-levels-ticket-events
 mp.messaging.incoming.service-levels-ticket-events.auto.offset.reset=earliest
 mp.messaging.incoming.service-levels-ticket-events.failure-strategy=dead-letter-queue
 mp.messaging.incoming.service-levels-ticket-events.dead-letter-queue.topic=helpdesk.service-levels.dead-letters
@@ -311,7 +357,9 @@ mp.messaging.incoming.service-levels-ticket-events.dead-letter-queue.topic=helpd
 Channel names start with the module's name, because all modules share one
 application, and two modules that read the same topic need two channels
 with two consumer groups. Each group receives every event once; the
-instances of the application share the partitions within each group.
+instances of the application share the partitions within each group. The
+group's name is the channel's name with the prefix `helpdesk-`, so it
+starts with the module's name, too, which the access rights below rely on.
 
 ### Retries and dead letters
 
@@ -320,31 +368,34 @@ lock times out. `@Retry` from SmallRye Fault Tolerance tries such an event
 three more times, a second apart. Other failures are permanent: a payload
 that cannot be read, or an event about a contract that violates a rule. No
 number of retries helps, and a consumer that keeps trying blocks every
-event behind it in the partition.
+event behind it in the partition. `read` therefore throws
+`UnreadableEvent` for a payload it cannot read, and `abortOn` skips the
+retries for it.
 
 When the retries are used up, the dead-letter strategy sends the event to
-the topic `helpdesk.service-levels.dead-letters`, with the error in its
-headers, and the consumer continues with the next event. A metric counts
-dead letters, and an alert calls the application team when one arrives
-([Chapter 21](21-observability.md)). The runbook explains how to look at
-the event, fix the cause, and send it back to the original topic with a
-small script. Since the consumer is idempotent, sending an event again is
-always safe.
+the module's dead-letter topic, here `helpdesk.service-levels.dead-letters`,
+with the error in its headers, and the consumer continues with the next
+event. A metric counts dead letters, and an alert calls the application
+team when one arrives ([Chapter 21](21-observability.md)). The runbook
+explains how to look at the event, fix the cause, and copy it back to the
+original topic with the messaging team's replay tool. Since the consumer is
+idempotent, sending an event again is always safe.
 
 ## Local copies from events
 
 The Tickets module keeps its copy of contracts up to date with a consumer
-of `helpdesk.customers`. Its use case writes the contract level and
-calendar into the table `customer_contracts` from
-[Chapter 14](14-persistence.md), but only if the event is newer than the
-row. The Service levels module does the same with the response and
-resolution targets.
+of `helpdesk.customers`. Its use case writes the contract level into the
+table `customer_contracts` from [Chapter 14](14-persistence.md), but only
+if the event is newer than the row. The Service levels module does the same
+with the support hours and the response and resolution targets.
 
 A copy can be rebuilt at any time by resetting the consumer group to the
 beginning of the topic, because Kafka keeps the events. For that to work,
 the topic `helpdesk.customers` is configured with *log compaction*: Kafka
-keeps at least the latest event for each customer, forever, instead of
-deleting events after a fixed time.
+keeps at least the latest event for each key, forever, instead of deleting
+events after a fixed time. That is why `ContactErased` is keyed by the
+contact and not by the customer: with the customer's key, a contact's
+erasure would replace the customer's latest contract.
 
 Order between topics is not guaranteed. A new customer's first ticket may
 reach the Service levels module before the customer's `ContractChanged`.
@@ -378,22 +429,36 @@ resource "kafka_acl" "tickets_write" {
 }
 ```
 
+The four topics of the modules have twelve partitions for the tickets and
+three for the rest, and keep their events for fourteen days; the customers'
+topic is compacted instead. Each module that consumes events has a
+dead-letter topic with one partition, which keeps its events for thirty
+days, long enough to look at them after a holiday.
+
 Each module connects to Kafka as its own user, such as
 `helpdesk-tickets`, and the access rights give each user write access to
-its own topic, read access to the topics it consumes, and access to its
-own consumer groups. A bug that made the Teams module publish to
+its own topic and its dead-letter topic, read access to the topics it
+consumes, and access to the consumer groups whose names start with
+`helpdesk-` and the module's name. A bug that made the Teams module publish to
 `helpdesk.tickets` would fail with an authorization error, not corrupt
-another module's stream. The schema files from above are registered by the
-same pipeline ([Chapter 22](22-build-and-ship.md)).
+another module's stream.
 
 ## Running it locally
 
 In development and tests, Dev Services start a Kafka-compatible broker in a
-container. Topics are created automatically when the application first
-uses them; the number of partitions can be set to match production with
-`quarkus.kafka.devservices.topic-partitions.helpdesk.tickets=12`. The Dev UI
-shows the topics, and the messages in them, which is the quickest way to
-see what a module has published.
+container. Dev Services create the four topics with the numbers of
+partitions they have in production; the topic's name is quoted, because it
+contains dots:
+
+```properties
+quarkus.kafka.devservices.topic-partitions."helpdesk.tickets"=12
+quarkus.kafka.devservices.topic-partitions."helpdesk.customers"=3
+```
+
+Other topics, such as the dead-letter topics, are created automatically
+when the application first uses them. The Dev UI shows the topics, and the
+messages in them, which is the quickest way to see what a module has
+published.
 
 ## The theory behind this chapter
 

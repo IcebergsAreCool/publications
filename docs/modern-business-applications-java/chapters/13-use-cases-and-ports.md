@@ -87,10 +87,10 @@ public final class CreateTicketService implements CreateTicket {
     @Override
     public CreateTicketOutcome create(CreateTicketCommand command, Actor actor) {
         var violations = new ArrayList<Violation>();
-        var title = Values.parse("title", () -> new TicketTitle(command.title()), violations);
-        var description = Values.parse("description", () -> new Description(command.description()), violations);
-        var category = Values.parse("category", () -> Category.parse(command.category()), violations);
-        var priority = Values.parse("priority", () -> Priority.parse(command.priority()), violations);
+        var title = Values.parse("title", command.title(), TicketTitle::new, violations);
+        var description = Values.parse("description", command.description(), Description::new, violations);
+        var category = Values.parse("category", command.category(), Category::parse, violations);
+        var priority = Values.parse("priority", command.priority(), Priority::parse, violations);
         var customer = actor.organization();
         if (customer.isEmpty()) {
             violations.add(new Violation("customer", "customer.missing",
@@ -120,10 +120,12 @@ public final class CreateTicketService implements CreateTicket {
 ```
 
 The first half collects every problem with the input. `Values.parse`, a
-small helper in the shared kernel, creates a value; if the value throws
+small helper in the shared kernel, passes the input to a parser, such as a
+record's constructor or `Category::parse`. If the parser throws
 `InvalidValue`, it adds a `Violation` for the named field and returns an
-empty `Optional`. The use case does not stop at the first problem, because
-the user wants to see all of them at once.
+empty `Optional`; a missing input becomes a violation too. The use case
+does not stop at the first problem, because the user wants to see all of
+them at once.
 
 The second half runs in a transaction. It reads the customer's contract
 level from the module's local copy, runs the policy, and only then creates
@@ -177,7 +179,8 @@ public ResolveTicketOutcome resolve(ResolveTicketCommand command, Actor actor) {
                     case TicketNotOpen notOpen -> new NotOpen(notOpen.number(), notOpen.state());
                     case SolutionRequired _ -> new Rejected(List.of(new Violation("solution",
                             "solution.required", "A ticket can only be resolved with a solution.")));
-                    case TicketNotAssigned _, TicketNotResolved _, ReopenPeriodExpired _ ->
+                    case TicketNotAssigned _, TicketNotResolved _, ReopenPeriodExpired _,
+                         AttachmentLimitReached _ ->
                             throw new IllegalStateException("Cannot happen when resolving", broken);
                 };
             }
@@ -251,6 +254,17 @@ tickets of all organizations; when an agent reads a ticket outside their own
 teams, the `GetTicket` use case records it in the audit trail, as
 [Chapter 07](07-security-and-identity.md) requires.
 
+The class answers the other questions of the module in the same way:
+`mayComment`, `mayReopen`, `mayReview` for suggestions, `seesInternalComments`
+for the staff, and `mayFindSimilar`, which only the staff may, because
+similar tickets come from all organizations. Its method `actionsOn` lists
+what an actor may do with a ticket right now, as a set of `TicketAction`
+values: comment, comment internally, attach, wait for the customer,
+resolve, reopen, reassign, review the suggestion, and find similar
+tickets. The `GetTicket` use case returns them in its `TicketView`, a
+record of the ticket as this actor may see it, so that the frontend shows
+exactly the buttons that will work ([Chapter 18](18-react-frontend.md)).
+
 Because `Actor` is a plain record, every one of these rules has its own unit
 test, without Keycloak and without a token.
 
@@ -266,9 +280,13 @@ what the module needs:
 | `TicketQueries` | Lists of tickets with filters, always limited by a `Visibility` | SQL queries ([Chapter 14](14-persistence.md)) |
 | `TicketEvents` | Publish domain events | Outbox and Kafka ([Chapter 16](16-events-with-kafka.md)) |
 | `CustomerContracts` | The contract level of a customer | Local copy of contracts ([Chapter 16](16-events-with-kafka.md)) |
+| `TeamMemberships` | The members of each team, and the customers it serves | Local copy of teams ([Chapter 16](16-events-with-kafka.md)) |
+| `ServiceLevelStatuses` | Whether a ticket's deadlines are at risk or missed | Local copy from the Service levels module ([Chapter 16](16-events-with-kafka.md)) |
+| `PersonalData` | Remove a contact's personal data | SQL updates ([Chapter 14](14-persistence.md)) |
 | `Attachments` | Store and fetch the files of a ticket | Object storage ([Chapter 14](14-persistence.md)) |
 | `AuditTrail` | Record who did what | A table in the module's schema ([Chapter 14](14-persistence.md)) |
 | `TriageAdvisor` | Propose category, priority, and team | LangChain4j ([Chapter 19](19-ai-features.md)) |
+| `TriageSuggestions` | Keep each proposal until an agent reviews it | Hibernate ORM ([Chapter 19](19-ai-features.md)) |
 | `SimilarTickets` | Find solved tickets with a similar problem | pgvector ([Chapter 19](19-ai-features.md)) |
 | `UnitOfWork` | Run work in one transaction | Quarkus transactions (below) |
 
@@ -279,12 +297,16 @@ public interface Tickets {
     TicketId nextId();
     TicketNumber nextNumber();
     Optional<Ticket> byNumber(TicketNumber number);
+    Optional<Ticket> byId(TicketId id);
     void add(Ticket ticket);
     long update(Ticket ticket);   // returns the new version; may throw ConcurrentChange
 }
 
 public interface TicketQueries {
     Page<TicketSummary> find(TicketFilter filter, Visibility visibility, PageRequest page);
+
+    /** Resolved tickets whose resolution is older than the given time, for the closing job. */
+    List<TicketNumber> resolvedBefore(Instant time, int limit);
 }
 ```
 
@@ -294,10 +316,14 @@ which contain only what a list shows. Lists do not change anything, so
 they do not need aggregates, and loading hundreds of tickets with all their
 comments only to show their titles would be wasteful.
 
-There is no method that returns tickets without a `Visibility`. A
-developer who writes a new list for customer contacts cannot forget the
-organization filter, because the port does not offer a way around it
-([Chapter 07](07-security-and-identity.md)).
+There is no method that returns tickets to people without a `Visibility`.
+The only other method returns numbers to the job that closes resolved
+tickets, which acts for nobody. A developer who writes a new list for
+customer contacts cannot forget the organization filter, because the port
+does not offer a way around it ([Chapter 07](07-security-and-identity.md)).
+Lists have a use case of their own, too: `FindTickets` derives the
+visibility from the actor and passes it on, so that REST resources and MCP
+tools never build one themselves.
 
 ## Transactions as a port
 
@@ -311,9 +337,35 @@ The core therefore defines its own port in the shared kernel:
 
 ```java
 public interface UnitOfWork {
+
+    /** Runs the work in a new transaction, or joins the one that is already running. */
     <T> T inTransaction(Supplier<T> work);
+
+    /** Runs the work again in a new transaction when someone else changed the same data meanwhile. */
+    default <T> T inTransactionRetrying(int attempts, Supplier<T> work) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return inTransaction(work);
+            } catch (ConcurrentChange change) {
+                if (attempt >= attempts) {
+                    throw change;
+                }
+            }
+        }
+    }
 }
 ```
+
+The second method is for changes that do not depend on the version the
+user saw. A comment does not contradict a change that someone else made
+a moment earlier, such as the Teams module's assignment of the ticket, so
+`AddComment` and `AddAttachment` simply try again, up to three times,
+instead of bothering the user with a conflict. Resolving does depend on
+what the agent saw, and keeps the conflict. A retry needs a new
+transaction, because a transaction that failed cannot be joined again, so
+these use cases never run inside an adapter's transaction.
+`AddAttachment` stores the file only in the first attempt, and reuses the
+stored file in the others.
 
 The platform module implements it with Quarkus's programmatic transaction
 API:
@@ -351,7 +403,9 @@ Service levels module calls `StartClock`.
 These use cases have the same shape as the others. Their actor is created
 by the Kafka consumer, with the channel `EVENT` and the name of the module
 that sent the event, so that the audit trail shows "assigned by the Teams
-module" rather than an empty field. They check no user permissions,
+module" rather than an empty field. Scheduled jobs, such as the one that
+closes resolved tickets after 14 days, act in the same way with the
+channel `JOB`. They check no user permissions,
 because no user is involved; the Kafka access rights of
 [Chapter 16](16-events-with-kafka.md) decide who may publish such events in
 the first place. And they must be idempotent, because Kafka may deliver an
@@ -370,9 +424,9 @@ class TicketsConfiguration {
     @Produces
     @Singleton
     CreateTicket createTicket(Tickets tickets, TicketEvents events, CustomerContracts contracts,
-                              AuditTrail audit, UnitOfWork unitOfWork, Clock clock) {
-        return new CreateTicketService(tickets, events, contracts,
-                new CriticalPriorityPolicy(), audit, unitOfWork, clock);
+                              AuditTrail audit, UnitOfWork unitOfWork, Clock clock, MeterRegistry registry) {
+        return new MeasuredCreateTicket(new CreateTicketService(tickets, events, contracts,
+                new CriticalPriorityPolicy(), audit, unitOfWork, clock), registry);
     }
 
     @Produces
@@ -389,7 +443,10 @@ Quarkus fills in the parameters with the adapters that implement each port,
 and every REST resource, MCP tool, and Kafka consumer that needs
 `CreateTicket` receives the same instance. Policies such as
 `CriticalPriorityPolicy` and `TicketAccess` have no dependencies, so the
-producer simply creates them with `new`.
+producer simply creates them with `new`. The producer is also the place to
+wrap a use case: `MeasuredCreateTicket` counts the created tickets for the
+dashboards of [Chapter 21](21-observability.md), and the use case knows
+nothing about it.
 
 The producers are boring on purpose. Reading this class tells a developer
 exactly which adapter each use case talks to, and a test can create the

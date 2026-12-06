@@ -33,7 +33,8 @@ chapter does the work.
 
 | Path under `code/deploy/` | What it holds |
 | --- | --- |
-| `helm/helpdesk/` | The Helm chart: the application, Alloy, and their configuration |
+| `helm/helpdesk/` | The Helm chart: the application, Alloy, the smoke test, and their configuration |
+| `helm/helpdesk/files/` | Alloy's configuration and the smoke test's script |
 | `helm/helpdesk/values-*.yaml` | The values for each environment, including the image version |
 | `argocd/` | The Argo CD applications, one per environment |
 | `terraform/` | The helpdesk's share of the shared services |
@@ -45,11 +46,13 @@ chapter does the work.
 | --- | --- |
 | Deployment `helpdesk` | The application, with at least two instances, in production three |
 | Service `helpdesk` | A stable address for the instances inside the cluster |
+| Ingress `helpdesk` | Tells the platform's ingress to pass the gateway's requests to the application, and the browser's telemetry to Alloy |
 | ConfigMap `helpdesk-config` | Addresses and settings of this environment |
-| ExternalSecret `helpdesk-secrets` | Passwords, keys, and client secrets, read from the company's secret store |
+| ExternalSecrets `helpdesk-secrets`, `alloy-secrets`, `helpdesk-smoke-test` | Passwords, keys, and client secrets, read from the company's secret store |
 | PodDisruptionBudget | Keeps at least one instance running while the platform team maintains the nodes |
-| NetworkPolicy | Allows traffic in only from the platform's ingress, and out only to the known services |
-| Deployment `alloy` | Receives the application's telemetry and forwards it |
+| NetworkPolicies | Allow traffic in only from the platform's ingress, and out only to the known services |
+| Deployment and Service `alloy` | Receives the application's and the browser's telemetry and forwards it |
+| Job `helpdesk-smoke-test` | Checks each new version against the real services, after every sync |
 
 There is no database, no Kafka, no Keycloak, and no volume with data in
 this list. Everything in the namespace can be deleted and recreated from
@@ -79,8 +82,11 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: helpdesk
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
       terminationGracePeriodSeconds: 45
+      automountServiceAccountToken: false
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: topology.kubernetes.io/zone
@@ -90,9 +96,10 @@ spec:
               app.kubernetes.io/name: helpdesk
       containers:
         - name: helpdesk
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ .Values.image.repository }}:{{ required "image.tag is set per environment" .Values.image.tag }}"
           ports:
-            - containerPort: 8080
+            - name: http
+              containerPort: 8080
           envFrom:
             - configMapRef:
                 name: helpdesk-config
@@ -100,10 +107,10 @@ spec:
                 name: helpdesk-secrets
           resources:
             requests:
-              cpu: 500m
-              memory: 768Mi
+              cpu: {{ .Values.resources.cpu }}           # 500m
+              memory: {{ .Values.resources.memory }}     # 768Mi
             limits:
-              memory: 768Mi
+              memory: {{ .Values.resources.memory }}
           startupProbe:
             httpGet:
               path: /q/health/started
@@ -126,6 +133,8 @@ spec:
             runAsNonRoot: true
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
           volumeMounts:
             - name: tmp
               mountPath: /tmp
@@ -162,8 +171,14 @@ request, which the scheduler uses, but no CPU limit, so that an instance
 can use idle CPU during startup instead of being throttled.
 
 **The container has no privileges.** It runs as a non-root user, cannot
-gain privileges, and cannot write to its file system except `/tmp`, where
-uploads wait for their checks ([Chapter 14](14-persistence.md)).
+gain privileges, has none of Linux's capabilities, and cannot write to its
+file system except `/tmp`, where uploads wait for their checks
+([Chapter 14](14-persistence.md)). It gets no token for the Kubernetes API
+either, because the helpdesk never calls it.
+
+**Configuration counts as a change.** The checksum of the ConfigMap is an
+annotation of the pods, so a change of an address or setting rolls out new
+instances, like a new image does.
 
 ### Values per environment
 
@@ -176,6 +191,8 @@ image:
   repository: registry.example.com/helpdesk/helpdesk
   tag: 1.9.0-42-g3f9a2c1
 
+host: helpdesk.example.com
+
 config:
   ENVIRONMENT: production
   HELPDESK_DB_URL: jdbc:postgresql://pg-prod.db.example.com:5432/helpdesk?sslmode=verify-full
@@ -183,17 +200,26 @@ config:
   KAFKA_BOOTSTRAP_SERVERS: kafka-prod.messaging.example.com:9093
   S3_ENDPOINT: https://s3.storage.example.com
   AI_GATEWAY_URL: https://ai-gateway.example.com
+  MALWARE_SCANNER_URL: https://scanner.storage.example.com/v1/scan
   OTEL_EXPORTER_ENDPOINT: http://alloy:4317
 
 secrets:
   store: company-vault
   path: helpdesk/prod
+
+alloy:
+  secretsPath: helpdesk/prod-alloy
+
+smokeTest:
+  knownTicket: HD-000001
 ```
 
 The keys under `config` are the environment variables that
 `application.properties` refers to, such as `${HELPDESK_DB_URL}`. The image
 tag is the line that the pipeline changes for a release
-([Chapter 22](22-build-and-ship.md)).
+([Chapter 22](22-build-and-ship.md)). What is the same everywhere, such as
+the resources, the ingress class, and the images of Alloy and the smoke
+test, is in `values.yaml`, which Argo CD reads first.
 
 ### Secrets
 
@@ -216,21 +242,24 @@ spec:
     name: helpdesk-secrets
   dataFrom:
     - extract:
-        key: {{ .Values.secrets.path }}
+        key: {{ required "secrets.path is set per environment" .Values.secrets.path }}
 ```
 
 The entry `helpdesk/prod` in the secret store holds one value per variable:
 `TICKETS_DB_USER`, `TICKETS_DB_PASSWORD`, `TICKETS_KAFKA_PASSWORD`,
 `HELPDESK_OIDC_SECRET`, `AI_GATEWAY_KEY`, and so on, for each module. The
 departments that own the services write the values there; the application
-team never sees most of them.
+team never sees most of them. Alloy and the smoke test read their own
+entries, `helpdesk/prod-alloy` and `helpdesk/prod-smoke-test`, so that each
+holds only the credentials it needs.
 
 ## Grafana Alloy
 
 Alloy runs as a small deployment in the namespace. It receives OTLP from the
 application, and the browser's telemetry from the Faro SDK through the
 gateway, and forwards everything to the services outside the cluster
-([Chapter 21](21-observability.md)):
+([Chapter 21](21-observability.md)). Its configuration is the file
+`files/config.alloy` of the chart, shortened here:
 
 ```hcl
 otelcol.receiver.otlp "default" {
@@ -239,6 +268,18 @@ otelcol.receiver.otlp "default" {
     metrics = [otelcol.processor.batch.default.input]
     logs    = [otelcol.processor.batch.default.input]
     traces  = [otelcol.processor.batch.default.input]
+  }
+}
+
+faro.receiver "browser" {
+  server {
+    listen_address       = "0.0.0.0"
+    listen_port          = 12347
+    cors_allowed_origins = [sys.env("FARO_ALLOWED_ORIGIN")]
+  }
+  output {
+    logs   = [otelcol.receiver.loki.browser.receiver]
+    traces = [otelcol.processor.batch.default.input]
   }
 }
 
@@ -260,13 +301,21 @@ otelcol.exporter.otlphttp "grafana" {
 otelcol.exporter.otlphttp "log_monitoring" {
   client {
     endpoint = sys.env("LOG_MONITORING_OTLP_ENDPOINT")
+    auth     = otelcol.auth.bearer.log_monitoring.handler
   }
 }
 ```
 
 The logs go to two places: to Loki, through the Grafana stack's OTLP
 endpoint, and to the log monitoring, which opens incidents. The
-credentials for both come from the same ExternalSecret mechanism.
+credentials for both come from the ExternalSecret `alloy-secrets`: a user
+and a token for Grafana, and a token for the log monitoring.
+
+The browser sends its telemetry to `/faro/collect`, under the helpdesk's
+own address. The gateway removes `/faro` from the path, because the Faro
+receiver accepts data at `/collect`, and the Ingress passes that path to
+Alloy's Service. The receiver accepts data only from pages of the
+helpdesk's own origin, which the chart sets in `FARO_ALLOWED_ORIGIN`.
 
 ## Argo CD
 
@@ -297,12 +346,15 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
 ```
 
 With `selfHeal`, Argo CD undoes any change made by hand in the namespace,
 and with `prune`, it removes objects that are no longer in the chart. The
 namespace is always exactly what Git says. Someone who wants to change it
-opens a pull request.
+opens a pull request. The namespace itself belongs to the platform team,
+so Argo CD never creates it.
 
 ## Connecting to the services outside
 
@@ -324,12 +376,20 @@ The per-module credentials are what make the borders of
 module's channels log in with the module's own user:
 
 ```properties
-kafka.security.protocol=SASL_SSL
-kafka.sasl.mechanism=SCRAM-SHA-512
-mp.messaging.outgoing.tickets-out.sasl.jaas.config=\
-  org.apache.kafka.common.security.scram.ScramLoginModule required \
+%prod.kafka.security.protocol=SASL_SSL
+%prod.kafka.sasl.mechanism=SCRAM-SHA-512
+%prod.mp.messaging.outgoing.tickets-out.sasl.jaas.config=${tickets.kafka.jaas}
+%prod.mp.messaging.incoming.tickets-team-events.sasl.jaas.config=${tickets.kafka.jaas}
+# and so on, for every channel of the module
+
+%prod.tickets.kafka.jaas=org.apache.kafka.common.security.scram.ScramLoginModule required \
   username="helpdesk-tickets" password="${TICKETS_KAFKA_PASSWORD}";
 ```
+
+The prefix `%prod.` limits these settings to the production profile, which
+every environment in the cluster uses. Dev Services and Docker Compose run
+a Kafka without users, so the settings must not apply there
+([Chapter 22](22-build-and-ship.md)).
 
 The four schemas and their users, and the pgvector extension, are
 requested once per environment from the database team. Everything else is
@@ -340,7 +400,10 @@ described in Terraform.
 The API gateway sits outside the cluster, run by the edge team. The
 helpdesk supplies its routes in `deploy/terraform/gateway/`, as Gateway API
 resources for Envoy Gateway, which the edge team's Terraform module applies
-to its gateway. The main route sends each path to the right place:
+to its gateway. The resources are templates, and Terraform fills in what
+differs between environments, such as the host name and the name of the
+cluster's backend. The main route in production sends each path to the
+right place:
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -363,6 +426,16 @@ spec:
           kind: Backend
           name: helpdesk-prod-cluster
     - matches:
+        - path: { type: PathPrefix, value: /faro }
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path: { type: ReplacePrefixMatch, replacePrefixMatch: / }
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: helpdesk-prod-cluster
+    - matches:
         - path: { type: PathPrefix, value: /assets }
       backendRefs:
         - group: gateway.envoyproxy.io
@@ -380,10 +453,10 @@ spec:
           name: helpdesk-static
 ```
 
-Requests for the API and the login go to the cluster. Requests for
-`/assets` go to the static content bucket. Every other path receives
-`index.html`, so that a link such as `/tickets/HD-004711` opens the React
-app, which then shows the right page.
+Requests for the API, the login, and the browser's telemetry go to the
+cluster. Requests for `/assets` go to the static content bucket. Every
+other path receives `index.html`, so that a link such as
+`/tickets/HD-004711` opens the React app, which then shows the right page.
 
 The partner API and the MCP server have a second route, `helpdesk-tokens`,
 for `/partner` and `/mcp`. There, the gateway checks the access token
@@ -400,6 +473,7 @@ spec:
       kind: HTTPRoute
       name: helpdesk-tokens
   jwt:
+    optional: true
     providers:
       - name: keycloak
         issuer: https://login.example.com/realms/company
@@ -415,11 +489,12 @@ spec:
 Two details refine the rule from [Chapter 09](09-running-in-the-cloud.md)
 that the gateway rejects requests without a valid token. The web app's
 requests to `/api` carry a session cookie, not a token, so the gateway
-cannot check them; the application does. And for `/mcp`, the gateway lets
-requests without any token pass, so that the application can answer them
-with the discovery information that AI agents need to log in
-([Chapter 17](17-security-with-keycloak.md)). Invalid tokens are rejected
-on both routes.
+cannot check them; the application does. And with `optional: true`, the
+gateway lets requests without any token pass, so that the application can
+answer them: with a plain 401 on `/partner`, and on `/mcp` with the
+discovery information that AI agents need to log in
+([Chapter 17](17-security-with-keycloak.md)). A request with an invalid
+token never reaches the cluster.
 
 `claimToHeaders` copies the calling client into a header, and a
 `BackendTrafficPolicy` next to it uses that header for rate limits per
@@ -451,9 +526,11 @@ deploy/terraform/
 
 Each folder is a separate Terraform configuration with its own state,
 because each is applied by a different department's pipeline with that
-department's credentials ([Chapter 09](09-running-in-the-cloud.md)). The
-files in `environments/` hold what differs between environments, such as
-host names, the number of partitions, and the list of partners. A new
+department's credentials ([Chapter 09](09-running-in-the-cloud.md)). Each
+declares only that its state lives in an HTTP backend; the department's
+pipeline passes the address. The files in `environments/` hold what
+differs between environments, such as host names, the list of partners,
+and the rate limits. A new
 environment is a new `tfvars` file, a new values file for Helm, and a new
 Argo CD application. Everything else is the same code.
 
@@ -474,24 +551,69 @@ metadata:
 spec:
   backoffLimit: 0
   template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: helpdesk-smoke-test
     spec:
       restartPolicy: Never
       containers:
         - name: smoke-test
-          image: "registry.example.com/helpdesk/smoke-test:{{ .Values.image.tag }}"
+          image: {{ .Values.smokeTest.image }}   # curl, from the company's mirror
+          command: ["/bin/sh", "/smoke-test/smoke-test.sh"]
+          env:
+            - name: HELPDESK_URL
+              value: "https://{{ .Values.host }}"
+            - name: KNOWN_TICKET
+              value: {{ .Values.smokeTest.knownTicket | quote }}
+            - name: OPEN_TICKET
+              value: {{ .Values.smokeTest.openTicket | quote }}
+            # and Keycloak's token endpoint
           envFrom:
             - secretRef:
                 name: helpdesk-smoke-test
+          volumeMounts:
+            - name: script
+              mountPath: /smoke-test
+      volumes:
+        - name: script
+          configMap:
+            name: helpdesk-smoke-test   # files/smoke-test.sh
 ```
 
-The smoke test logs in at Keycloak with a client of its own, reads a list
-of tickets through the partner API, which proves that the gateway, the
-token check, the application, and the database work together, and checks
-that every module's readiness is green. In the test environment, it also
-opens a ticket for a test organization, waits until the Teams module has
-assigned it through Kafka, and resolves it. If the smoke test fails, Argo
-CD marks the sync as failed, the alert calls the team, and the previous
-version is one pull request away.
+The smoke test is a short shell script, so it needs no image of its own,
+only `curl`. It checks that every module's readiness is green, which the
+NetworkPolicy allows for the smoke test's pod alone. It logs in at Keycloak
+as a partner system of its own, `partner-smoke-test`, which belongs to a
+test organization in every environment. Then it reads a known ticket of
+that organization through the gateway and the partner API, which proves
+that the gateway, the token check, the application, and the database work
+together. In the test environment, where `openTicket` is set, it also
+opens a ticket and waits until its status says `ASSIGNED`, which proves
+the way through Kafka to the Teams module and back.
+
+```sh
+echo "A new ticket is assigned by the Teams module, through Kafka"
+number="$(curl -fsS -H "Authorization: Bearer ${token}" \
+    -H "Content-Type: application/json" \
+    -H "Idempotency-Key: smoke-test-$(date +%s)-$$" \
+    -d '{"title":"Smoke test","description":"Opened by the smoke test after a deployment.","category":"OTHER","priority":"LOW"}' \
+    "${HELPDESK_URL}/partner/v1/tickets" |
+  sed -n 's/.*"number":"\([^"]*\)".*/\1/p')"
+[ -n "${number}" ] || fail "no ticket was opened"
+attempts=0
+until curl -fsS -H "Authorization: Bearer ${token}" "${HELPDESK_URL}/partner/v1/tickets/${number}" |
+    grep -q '"status":"ASSIGNED"'; do
+  attempts=$((attempts + 1))
+  [ "${attempts}" -lt 30 ] || fail "${number} was not assigned within a minute"
+  sleep 2
+done
+```
+
+The same script runs against Docker Compose
+([Chapter 22](22-build-and-ship.md)), with the realm's partner client, so a
+change to it is tested before it reaches an environment. If the smoke test
+fails, Argo CD marks the sync as failed, the alert calls the team, and the
+previous version is one pull request away.
 
 ## The theory behind this chapter
 

@@ -30,7 +30,7 @@ rules that open incidents.
 | `backend/app/pom.xml`, `application.properties` | The observability extensions and their configuration |
 | `backend/platform/.../platform/observability/` | Error codes, the module field in logs, and helpers for metrics |
 | `backend/*/adapters/.../adapters/config/` | The measured use cases, as decorators |
-| `frontend/src/telemetry.ts` | Tracing in the browser with the Grafana Faro Web SDK |
+| `frontend/src/telemetry.ts`, `frontend/src/main.tsx` | Tracing in the browser with the Grafana Faro Web SDK, loaded after the app |
 | `deploy/terraform/grafana/` | Dashboards and alert rules |
 | `deploy/terraform/log-monitoring/` | The rules that open incidents |
 | `deploy/runbooks/` | One runbook for each alert and each rule |
@@ -78,24 +78,32 @@ application:
 
 ```properties
 quarkus.application.name=helpdesk
-quarkus.otel.exporter.otlp.endpoint=${OTEL_EXPORTER_ENDPOINT:http://localhost:4317}
+%prod.quarkus.otel.exporter.otlp.endpoint=${OTEL_EXPORTER_ENDPOINT:http://localhost:4317}
 quarkus.otel.resource.attributes=service.namespace=helpdesk,deployment.environment.name=${ENVIRONMENT:local}
 
-quarkus.datasource."tickets".jdbc.telemetry=true
-quarkus.datasource."customers".jdbc.telemetry=true
-quarkus.datasource."teams".jdbc.telemetry=true
-quarkus.datasource."service-levels".jdbc.telemetry=true
+quarkus.datasource.metrics.enabled=true
+quarkus.datasource.tickets.jdbc.telemetry=true
+quarkus.datasource.customers.jdbc.telemetry=true
+quarkus.datasource.teams.jdbc.telemetry=true
+quarkus.datasource.service-levels.jdbc.telemetry=true
 
 quarkus.log.console.json.enabled=true
 %dev.quarkus.log.console.json.enabled=false
 %test.quarkus.log.console.json.enabled=false
 ```
 
-The JDBC setting adds a span for every SQL statement, which is what finds
-the slow query on Monday morning. The logs go to Alloy through OTLP, and
-are also written to the console as JSON, where `kubectl logs` finds them
-if the export itself fails. During development, the console stays
-readable text.
+The endpoint is set only for the production profile, because in
+development the Grafana Dev Service points the application to itself. The
+JDBC setting adds a span for every SQL statement, which is what finds the
+slow query on Monday morning, and the metrics setting reports each
+datasource's connection pool. The logs go to Alloy through OTLP, and are
+also written to the console as JSON, where `kubectl logs` finds them if the
+export itself fails. During development, the console stays readable text.
+The tests switch the export off, so that they need no Grafana.
+
+The application's version, which the build sets
+([Chapter 22](22-build-and-ship.md)), becomes the attribute
+`service.version` of every log entry, metric, and trace.
 
 ## Logs
 
@@ -115,10 +123,12 @@ can search and count them reliably ([Chapter 09](09-running-in-the-cloud.md)):
 | `message` | Free text for people | The code that logs |
 
 The trace ID is added by Quarkus automatically. The module is set in the
-log context by the platform module: a request filter for REST and MCP takes
-it from the package of the resource that handles the request, and the
-wrappers around Kafka consumers and scheduled jobs take it from the
-channel or job name.
+log context by the platform module. Every resource, MCP tool class, Kafka
+consumer, and job carries an annotation such as `@InModule("tickets")`,
+and an interceptor puts its value into the log context while the method
+runs, and restores the previous value afterwards. The same interceptor
+notices when a consumer gives up on an event: it counts the dead letter in
+`helpdesk.events.dead-letters`, and logs it with its error code.
 
 ### Error codes
 
@@ -134,13 +144,27 @@ to, so the message text can be improved without breaking anything:
 | `HD-AI-001` | A model call failed or timed out | Counted; an alert only if many fail |
 | `HD-AUTH-001` | A token was rejected for its signature or audience | Security operations' rule looks for patterns |
 
-The code is set in the log context where the problem is detected:
+The codes are constants of the class `ErrorCodes` in the platform module,
+which also puts the code into the log context for exactly one entry:
+
+```java
+public static void error(Logger log, String code, Throwable cause, String format, Object... parameters) {
+    MDC.put("errorCode", code);
+    try {
+        log.errorf(cause, format, parameters);
+    } finally {
+        MDC.remove("errorCode");
+    }
+}
+```
+
+The code that detects a problem names it, as the outbox relay does when
+Kafka cannot be reached:
 
 ```java
 } catch (RuntimeException e) {
-    MDC.put("errorCode", "HD-KAFKA-001");
-    LOG.errorf(e, "The outbox relay could not publish %d events", batch.size());
-    MDC.remove("errorCode");
+    ErrorCodes.error(LOG, ErrorCodes.KAFKA_UNAVAILABLE, e,
+            "The outbox relay could not publish %d events", batch.size());
     throw e;
 }
 ```
@@ -178,6 +202,7 @@ metrics answer that question, and they are added on purpose:
 | `helpdesk.outbox.pending` | Gauge | module | Is the relay keeping up? |
 | `helpdesk.events.dead-letters` | Counter | module | Are events failing? |
 | `helpdesk.ai.suggestions.reviewed` | Counter | field, result | Do the suggestions help agents? |
+| `helpdesk.ai.failures` | Counter | feature | Does the model answer? |
 | `helpdesk.partner.requests` | Counter | partner, API version | Who still uses an old API version? |
 
 The core does not measure anything; it knows no Micrometer. The adapters
@@ -204,7 +229,7 @@ final class MeasuredCreateTicket implements CreateTicket {
             case Rejected _ -> "rejected";
         };
         registry.counter("helpdesk.tickets.created",
-                "channel", actor.channel().name().toLowerCase(), "outcome", result).increment();
+                "channel", actor.channel().name().toLowerCase(Locale.ROOT), "outcome", result).increment();
         return outcome;
     }
 }
@@ -225,8 +250,13 @@ would rightly complain. Questions about single tickets are answered by
 traces and logs, not by metrics.
 
 In Mimir, metric names appear with underscores and unit suffixes, such as
-`helpdesk_tickets_unassigned_oldest_age_seconds`. Dashboards and alerts use
-those names.
+`helpdesk_tickets_unassigned_oldest_age_seconds`. A suffix appears only if
+the metric has a unit, so the gauge is registered with the base unit
+`seconds`. Durations that Quarkus measures arrive in milliseconds, such as
+`http_server_requests_milliseconds_count`. The resource attributes become
+labels, so every query selects `service_name="helpdesk"`: other
+applications report the same technical metrics to the same Mimir.
+Dashboards and alerts use those names.
 
 ## Traces
 
@@ -244,17 +274,32 @@ SDK, which records page loads and the app's requests, and adds the
 `traceparent` header to every call to the API:
 
 ```ts
-initializeFaro({
-  url: "/faro/collect",
-  app: { name: "helpdesk-web", version: import.meta.env.VITE_APP_VERSION },
-  instrumentations: [...getWebInstrumentations(), new TracingInstrumentation()],
-});
+export function startTelemetry() {
+  initializeFaro({
+    url: "/faro/collect",
+    app: { name: "helpdesk-web", version: import.meta.env.VITE_APP_VERSION },
+    instrumentations: [...getWebInstrumentations(), new TracingInstrumentation()],
+  });
+}
 ```
 
-The gateway routes `/faro/collect` to Alloy, whose Faro receiver accepts
-the browser's data. The API gateway reports its own spans for the same
-traces directly to Tempo. A slow click can therefore be followed from the
-browser to the database and back, with the time each step took.
+The SDK and its tracing are about as large as the rest of the app. The
+app's entry point therefore loads them only after the app has started, and
+only in the production build, where there is an Alloy to send to:
+
+```ts
+if (import.meta.env.PROD) {
+  void import("./telemetry").then(({ startTelemetry }) => startTelemetry());
+}
+```
+
+Vite puts a dynamic import into a file of its own, so the first page never
+waits for the telemetry. The gateway routes `/faro/collect` to Alloy, whose
+Faro receiver accepts the browser's data
+([Chapter 23](23-running-on-kubernetes.md) shows the route). The API
+gateway reports its own spans for the same traces directly to Tempo. A
+slow click can therefore be followed from the browser to the database and
+back, with the time each step took.
 
 ## Health checks
 
@@ -296,7 +341,7 @@ resource "grafana_rule_group" "helpdesk" {
     labels    = { severity = "page", team = "helpdesk" }
     annotations = {
       summary     = "A new ticket has waited more than 10 minutes for a team."
-      runbook_url = "https://runbooks.example.com/helpdesk/tickets-wait-for-team"
+      runbook_url = "${var.runbook_base_url}/tickets-wait-for-team"
     }
 
     data {
@@ -306,7 +351,7 @@ resource "grafana_rule_group" "helpdesk" {
         from = 600
         to   = 0
       }
-      model = jsonencode({ expr = "max(helpdesk_tickets_unassigned_oldest_age_seconds)" })
+      model = jsonencode({ expr = "max(helpdesk_tickets_unassigned_oldest_age_seconds{service_name=\"helpdesk\"})" })
     }
 
     data {
@@ -339,8 +384,11 @@ symptoms that users feel, and there are few of them:
 
 Every alert has a runbook in `deploy/runbooks/`, a short Markdown page:
 what the alert means, which dashboard and which query to look at first, the
-usual causes, and what to do about each. The runbooks are published to the
-company's internal documentation site with every release.
+usual causes, and what to do about each. So does every rule of the log
+monitoring below, which adds the runbooks `kafka-unreachable`,
+`database-unreachable`, and `storage-unreachable`. The runbooks are
+published to the company's internal documentation site, whose address the
+variable `runbook_base_url` holds.
 
 ## Log monitoring and incidents
 
@@ -377,7 +425,9 @@ rules:
       runbook: https://runbooks.example.com/helpdesk/database-unreachable
 ```
 
-The log monitoring offers no Terraform provider, only a REST API. The
+A third rule opens an incident when the object storage cannot be reached
+(`HD-STORE-001`). The log monitoring offers no Terraform provider, only a
+REST API. The
 `terraform_data` resource from [Chapter 09](09-running-in-the-cloud.md)
 runs the upload script whenever this file changes, and the script replaces
 all of the helpdesk's rules at once, so that running it twice changes
