@@ -507,6 +507,7 @@ test("a contact opens a ticket, an agent resolves it, the contact sees the solut
   await openWhenAssigned(agent, number!);
   await agent.getByLabel("Solution").fill("Restarted the VPN gateway.");
   await agent.getByRole("button", { name: "Resolve" }).click();
+  await expect(agent.getByTestId("ticket-status")).toHaveText("Resolved");
 
   await contact.reload();
   await expect(contact.getByText("Restarted the VPN gateway.")).toBeVisible();
@@ -517,6 +518,12 @@ test("a contact opens a ticket, an agent resolves it, the contact sees the solut
 assigned the ticket, which happens through Kafka a moment after it was
 created. The test therefore proves more than the screens: it proves that
 the modules are connected through their events, which no other test does.
+Before the test turns to the contact, it waits until the agent's page
+shows the ticket as resolved. Without that, the contact's page could load
+before the backend has stored the solution, and the test would fail only
+on a slow day. The test of the team lead waits in the same way for the
+answer to the move before it leaves the page, because the browser cancels
+a request whose page is left.
 
 The other four tests cover logging in and out, an expired session, an
 attachment upload and download, and a team lead who reassigns a ticket.
