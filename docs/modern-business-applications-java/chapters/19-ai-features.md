@@ -237,11 +237,11 @@ class LangChainTriageAdvisor implements TriageAdvisor {
 After twenty seconds, or on any error, the adapter returns an empty
 proposal. The fallback method receives the failure as its last parameter,
 and logs only its kind, with the error code `HD-AI-001`, and counts it in
-`helpdesk.ai.failures`; an alert notices when more than half of the calls
-fail ([Chapter 21](21-observability.md)). The use case then saves nothing,
-and the ticket simply has no suggestion. Retries and switching to a second
-model are the AI gateway's job, not the application's
-([Chapter 09](09-running-in-the-cloud.md)).
+`helpdesk.ai.failures`; an alert notices when more than half of the
+triage calls fail ([Chapter 21](21-observability.md)). The use case then
+saves nothing, and the ticket simply has no suggestion. Retries and
+switching to a second model are the AI gateway's job, not the
+application's ([Chapter 09](09-running-in-the-cloud.md)).
 
 ## Configuration: which model answers
 
@@ -349,7 +349,11 @@ size; the local model was chosen to match.
 
 Storing is an insert that replaces an existing row for the same ticket. It
 is idempotent by nature, so this consumer needs no table of processed
-events, and it calls the model without holding a transaction open.
+events, and it calls the model without holding a transaction open. If the
+model gives no answer, the adapter logs `HD-AI-001`, counts the failure in
+`helpdesk.ai.failures` with the feature `embeddings`, and reports to the
+use case that it stored nothing. The consumer does not fail: an outage of
+the model must not send every solved ticket to the dead-letter topic.
 
 An embedding can be missing: the model failed when the ticket was solved,
 the model was changed, or a contact was erased. A scheduled job,
@@ -380,6 +384,14 @@ current model, while `MissingEmbeddings` calculates the others again
 ([Chapter 05](05-data-and-consistency.md)). The use case asks for one more
 ticket than it shows, and drops the open ticket itself if it was solved
 before and found its own embedding.
+
+Unlike triage, this search runs while the agent waits for the page. The
+adapter therefore gives the model five seconds, with the same `@Timeout`
+and `@Fallback` as the triage adapter. If the model is slow or fails, the
+search finds nothing, and the failure is counted with the feature
+`similar-tickets`. The page then shows no similar tickets, and the agent
+works as before. A failure of the database is not caught: it is a real
+error, not a missing suggestion.
 
 ### Who may see them
 

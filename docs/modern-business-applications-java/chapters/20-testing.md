@@ -41,7 +41,7 @@ level cheap enough to write.
 | --- | --- | --- | --- | --- |
 | Core | `*/core`, `shared-kernel`, `platform` | JUnit, AssertJ | 143 | A few seconds |
 | Port suites | `*/core` and `app` | JUnit, `@QuarkusTest` | Four suites, for the ports whose fakes imitate the database | Seconds |
-| Adapters and modules | `app` | `@QuarkusTest`, Dev Services, REST Assured, McpAssured, KafkaCompanion | 41 | About two minutes |
+| Adapters and modules | `app` | `@QuarkusTest`, Dev Services, REST Assured, McpAssured, KafkaCompanion | 43 | About two minutes |
 | Contracts and architecture | `app`, the pipeline | ArchUnit, oasdiff, JSON Schema | 23 | Seconds |
 | Evaluation | `app`, with the set from `tickets/adapters` | JUnit, the real model | One run, one score per field | Minutes, nightly |
 | Frontend components | `frontend/src` | Vitest, React Testing Library, MSW | 17 | Seconds |
@@ -392,7 +392,10 @@ what an injected model might return, and the core must reject it; that an
 empty proposal leaves the ticket without a suggestion; and that the same
 event twice asks the model once. `TriageCheckTest` checks, field by field,
 that the core drops an unknown category, a team that does not serve the
-customer, and a critical priority for a printer problem.
+customer, and a critical priority for a printer problem. The fake
+embedding model can also fail, as the AI gateway may, and
+`PgVectorSimilarTicketsTest` checks that the search then finds nothing and
+that the embedding stays missing, both without an error.
 
 The real model is measured with the **evaluation set** from
 [Chapter 08](08-testing-strategy.md):

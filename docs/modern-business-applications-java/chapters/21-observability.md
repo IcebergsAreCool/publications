@@ -380,7 +380,7 @@ symptoms that users feel, and there are few of them:
 | Tickets wait for a team | The oldest unassigned ticket is older than ten minutes | `tickets-wait-for-team` |
 | Outbox falls behind | More than 1,000 events wait in any module's outbox | `outbox-behind` |
 | Events fail | An event reached a dead-letter topic | `dead-letters` |
-| Suggestions fail | More than half of the model calls failed in the last hour | `suggestions-fail` |
+| Suggestions fail | More than half of the triage calls failed in the last hour | `suggestions-fail` |
 
 Every alert has a runbook in `deploy/runbooks/`, a short Markdown page:
 what the alert means, which dashboard and which query to look at first, the
