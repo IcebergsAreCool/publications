@@ -291,7 +291,10 @@ and forwards the API, the login, the partner API, and the MCP server to the
 backend. The session cookie of [Chapter 17](17-security-with-keycloak.md)
 is larger than nginx's default buffer for response headers, so the gateway
 raises it to 64 KB. The end-to-end tests of [Chapter 20](20-testing.md) run
-against this setup, in the pipeline and on a developer's machine:
+against this setup, in the pipeline and on a developer's machine. With
+`--wait`, Compose returns only when every health check passes. The
+backend's check asks the readiness check of Quarkus, so the tests never
+meet a backend that is still starting:
 
 ```console
 $ docker compose up -d --wait
