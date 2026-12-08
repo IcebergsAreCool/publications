@@ -1,9 +1,9 @@
 # 11 — Project setup and module structure
 
 !!! abstract "In short"
-    - The helpdesk lives in the `code/` folder: a Maven project for the
-      backend, a React project for the frontend, the API descriptions, and
-      everything needed to deploy it.
+    - The helpdesk lives in the book's `code/` folder, next to the
+      chapters: a Maven project for the backend, a React project for the
+      frontend, the API descriptions, and everything needed to deploy it.
     - Each business module has two Maven modules: a `core` in plain Java and
       `adapters` that use Quarkus. A build rule stops anyone from adding a
       framework to a core module.
@@ -402,7 +402,7 @@ With Java 25 and a container runtime such as Docker or Podman installed,
 two commands start the whole backend in development mode:
 
 ```console
-$ cd code/backend
+$ cd docs/modern-business-applications-java/code/backend
 $ ./mvnw install -DskipTests
 $ ./mvnw quarkus:dev -pl app
 ```

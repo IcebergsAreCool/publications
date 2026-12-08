@@ -320,9 +320,9 @@ Three rules hold throughout:
 
 ## The sample code
 
-The complete helpdesk application lives in the `code/` folder of the
-repository that also holds this book. Book and code change together, in the
-same commits, so a chapter never describes code that does not exist.
+The complete helpdesk application lives in the book's own `code/` folder,
+next to the chapters. Book and code change together, in the same commits,
+so a chapter never describes code that does not exist.
 
 ```text
 code/

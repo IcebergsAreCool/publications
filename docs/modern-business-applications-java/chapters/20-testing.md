@@ -342,14 +342,18 @@ committed file with the one from the last release, using oasdiff, and
 fails if a partner operation changed in a breaking way:
 
 ```bash
+cd "$(dirname "${BASH_SOURCE[0]}")"
 previous_tag="$(git describe --tags --abbrev=0 --match 'v*')"
-git show "${previous_tag}:code/api/helpdesk-api.yaml" > "${previous}"
-oasdiff breaking "${previous}" code/api/helpdesk-api.yaml --match-path '^/partner/' --fail-on ERR
+git show "${previous_tag}:./helpdesk-api.yaml" > "${previous}"
+oasdiff breaking "${previous}" helpdesk-api.yaml --match-path '^/partner/' --fail-on ERR
 ```
 
 These are the essential lines of `code/api/check-breaking-changes.sh`,
 which also handles the first release, when there is nothing to compare
-with.
+with. The script works in its own folder, and the `./` tells `git show`
+that the path is relative to it. So the script does not need to know where
+the repository keeps the helpdesk; the migration check of
+[Chapter 22](22-build-and-ship.md) finds the backend in the same way.
 
 Breaking changes to the frontend API are allowed, because the React app is
 released together with it. Breaking changes to the partner API need a new

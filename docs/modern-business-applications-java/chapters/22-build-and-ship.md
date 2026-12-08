@@ -330,9 +330,13 @@ name: helpdesk
 on:
   push:
     branches: [main]
-    paths: ["code/**", ".github/workflows/helpdesk.yml"]
+    paths:
+      - "docs/modern-business-applications-java/code/**"
+      - ".github/workflows/helpdesk.yml"
   pull_request:
-    paths: ["code/**", ".github/workflows/helpdesk.yml"]
+    paths:
+      - "docs/modern-business-applications-java/code/**"
+      - ".github/workflows/helpdesk.yml"
 
 permissions:
   contents: read
@@ -348,21 +352,21 @@ jobs:
           java-version: "25"
           cache: maven
       - name: Build and test
-        working-directory: code/backend
+        working-directory: docs/modern-business-applications-java/code/backend
         run: ./mvnw -B --no-transfer-progress verify
 
   frontend:
     runs-on: ubuntu-24.04
     defaults:
       run:
-        working-directory: code/frontend
+        working-directory: docs/modern-business-applications-java/code/frontend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: code/frontend/package-lock.json
+          cache-dependency-path: docs/modern-business-applications-java/code/frontend/package-lock.json
       - run: npm ci
       - name: Check that the API types are current
         run: npm run generate-api && git diff --exit-code src/api
@@ -388,8 +392,9 @@ jobs:
       # environment, wait for Argo CD, and upload index.html
 ```
 
-The workflow runs only when something under `code/` or the workflow itself
-changes, so a change to the book's text does not build the helpdesk. Every
+The workflow runs only when something in the book's `code/` folder or the
+workflow itself changes, so a change to a chapter does not build the
+helpdesk. Every
 job gets only the permission to read the repository; the release alone may
 push a commit and request the token that signs the image.
 
