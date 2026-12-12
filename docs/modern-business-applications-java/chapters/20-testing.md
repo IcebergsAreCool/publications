@@ -47,10 +47,10 @@ level cheap enough to write.
 | Frontend components | `frontend/src` | Vitest, React Testing Library, MSW | 17 | Seconds |
 | End to end | `frontend/e2e` | Playwright, Docker Compose | Five | A few minutes |
 
-The counts are those of the sample in this book's repository; a helpdesk
-in production use has many more, but the proportions are what matter. If
-the adapter tests outgrow the core tests, rules have probably leaked into
-the adapters.
+The counts are those of the sample in the helpdesk's repository; a
+helpdesk in production use has many more, but the proportions are what
+matter. If the adapter tests outgrow the core tests, rules have probably
+leaked into the adapters.
 
 The adapter tests live in the `app` module, not in the adapters modules. A
 `@QuarkusTest` starts the whole application, with the one
@@ -336,7 +336,7 @@ schema, because the next release's check will load them.
 
 The REST contract is checked in two steps. A test in the `app` module
 compares the description that Quarkus generates with the committed file
-`code/api/helpdesk-api.yaml` ([Chapter 15](15-rest-and-mcp.md)), and fails
+`api/helpdesk-api.yaml` ([Chapter 15](15-rest-and-mcp.md)), and fails
 with the instruction to update the file. Then the pipeline compares the
 committed file with the one from the last release, using oasdiff, and
 fails if a partner operation changed in a breaking way:
@@ -348,12 +348,12 @@ git show "${previous_tag}:./helpdesk-api.yaml" > "${previous}"
 oasdiff breaking "${previous}" helpdesk-api.yaml --match-path '^/partner/' --fail-on ERR
 ```
 
-These are the essential lines of `code/api/check-breaking-changes.sh`,
+These are the essential lines of `api/check-breaking-changes.sh`,
 which also handles the first release, when there is nothing to compare
 with. The script works in its own folder, and the `./` tells `git show`
-that the path is relative to it. So the script does not need to know where
-the repository keeps the helpdesk; the migration check of
-[Chapter 22](22-build-and-ship.md) finds the backend in the same way.
+that the path is relative to it, so the script runs from any folder; the
+migration check of [Chapter 22](22-build-and-ship.md) finds the backend in
+the same way.
 
 Breaking changes to the frontend API are allowed, because the React app is
 released together with it. Breaking changes to the partner API need a new
@@ -407,7 +407,7 @@ tickets/adapters/src/evaluation/
 └── README.md              how to run it
 ```
 
-The thirty cases in the book's repository are invented and show the
+The thirty cases in the helpdesk's repository are invented and show the
 format, including two attempts at prompt injection and a ticket in German.
 A team's real set holds several hundred anonymized past tickets, with the
 category, priority, and team that an experienced agent chose.
@@ -537,7 +537,7 @@ already tested, faster, at a lower level.
 
 Developers run the core tests of the module they work on all the time; in
 Quarkus dev mode, continuous testing runs the affected tests after every
-change. `./mvnw verify` in `code/backend` runs everything up to the
+change. `./mvnw verify` in `backend/` runs everything up to the
 architecture tests in a few minutes. The pipeline runs the same, plus the
 frontend tests, the migration test, the contract check against the last
 release, and the end-to-end tests ([Chapter 22](22-build-and-ship.md)).

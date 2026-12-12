@@ -34,7 +34,7 @@ it does.
 
 ## What this chapter builds
 
-| Path under `code/backend/` | What it holds |
+| Path under `backend/` | What it holds |
 | --- | --- |
 | `app/src/main/resources/application.properties` | A datasource, persistence unit, and Flyway configuration per module |
 | `tickets/adapters/src/main/resources/db/tickets/` | The Flyway migrations of the Tickets module |

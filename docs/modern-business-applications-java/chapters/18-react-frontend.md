@@ -29,11 +29,11 @@ frontend that is helpful without deciding anything.
 
 ## What this chapter builds
 
-| Path under `code/frontend/` | What it holds |
+| Path under `frontend/` | What it holds |
 | --- | --- |
 | `package.json`, `vite.config.ts`, `tsconfig.json`, `eslint.config.js` | The project, the build, the development server, and the linter |
 | `src/main.tsx`, `src/routes.tsx`, `src/Layout.tsx` | The start of the app, its pages, and the menu |
-| `src/api/schema.ts` | Types generated from `code/api/helpdesk-api.yaml` |
+| `src/api/schema.ts` | Types generated from `api/helpdesk-api.yaml` |
 | `src/api/client.ts` | The API client, with session handling |
 | `src/api/problems.ts` | Problem Details as a TypeScript error type |
 | `src/api/me.ts` | The logged-in user and their permissions |
@@ -104,7 +104,7 @@ Vitest, the test runner of [Chapter 20](20-testing.md).
 
 ## The typed API client
 
-`npm run generate-api` reads the OpenAPI description from `code/api/` and
+`npm run generate-api` reads the OpenAPI description from `api/` and
 writes TypeScript types for every path, parameter, request, and response.
 The generated file is committed, and the pipeline generates it again and
 fails if it differs ([Chapter 22](22-build-and-ship.md)). When the backend

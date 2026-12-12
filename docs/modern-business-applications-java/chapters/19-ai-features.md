@@ -32,7 +32,7 @@ the proposal.
 
 ## What this chapter builds
 
-| Path under `code/backend/tickets/` | What it holds |
+| Path under `backend/tickets/` | What it holds |
 | --- | --- |
 | `core/.../application/` | The ports `TriageAdvisor`, `TriageSuggestions`, and `SimilarTickets`, the use cases `SuggestTriage`, `ReviewSuggestion`, `RememberSolvedTicket`, and `FindSimilarTickets` |
 | `core/.../domain/` | `TriageProposal`, `TriageCheck`, and the `TriageSuggestion` aggregate with its `Review` |

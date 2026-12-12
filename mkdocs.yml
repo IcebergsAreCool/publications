@@ -5,11 +5,6 @@ docs_dir: docs
 site_dir: site
 use_directory_urls: true
 
-# The sample application of Modern Business Applications in Java lives next
-# to the book's chapters, but is not part of the site.
-exclude_docs: |
-  /modern-business-applications-java/code/
-
 theme:
   name: material
   variant: modern            # Zensical's modern look: Inter, JetBrains Mono, Lucide icons

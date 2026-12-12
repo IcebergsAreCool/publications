@@ -30,15 +30,15 @@ it into Kubernetes is the topic of [Chapter 23](23-running-on-kubernetes.md).
 
 ## What this chapter builds
 
-| Path under `code/` | What it holds |
+| Path in the repository | What it holds |
 | --- | --- |
 | `backend/app/src/main/resources/application.properties` | The image settings |
 | `frontend/scripts/upload.sh` | The upload of the frontend to its bucket |
 | `deploy/compose/` | Docker Compose for running the whole system locally, with the versions in `.env` |
 | `backend/scripts/check-migrations.sh` | The check of the new migrations against the last release and its sample data |
-| `.github/workflows/helpdesk.yml` (at the repository root) | The pipeline |
-| `.github/workflows/helpdesk-evaluation.yml` (at the repository root) | The nightly evaluation of the triage model |
-| `.github/renovate.json` (at the repository root) | Which updates Renovate proposes |
+| `.github/workflows/helpdesk.yml` | The pipeline |
+| `.github/workflows/helpdesk-evaluation.yml` | The nightly evaluation of the triage model |
+| `.github/renovate.json` | Which updates Renovate proposes |
 
 ## One version, everywhere
 
@@ -330,13 +330,7 @@ name: helpdesk
 on:
   push:
     branches: [main]
-    paths:
-      - "docs/modern-business-applications-java/code/**"
-      - ".github/workflows/helpdesk.yml"
   pull_request:
-    paths:
-      - "docs/modern-business-applications-java/code/**"
-      - ".github/workflows/helpdesk.yml"
 
 permissions:
   contents: read
@@ -352,21 +346,21 @@ jobs:
           java-version: "25"
           cache: maven
       - name: Build and test
-        working-directory: docs/modern-business-applications-java/code/backend
+        working-directory: backend
         run: ./mvnw -B --no-transfer-progress verify
 
   frontend:
     runs-on: ubuntu-24.04
     defaults:
       run:
-        working-directory: docs/modern-business-applications-java/code/frontend
+        working-directory: frontend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: docs/modern-business-applications-java/code/frontend/package-lock.json
+          cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - name: Check that the API types are current
         run: npm run generate-api && git diff --exit-code src/api
@@ -392,11 +386,8 @@ jobs:
       # environment, wait for Argo CD, and upload index.html
 ```
 
-The workflow runs only when something in the book's `code/` folder or the
-workflow itself changes, so a change to a chapter does not build the
-helpdesk. Every
-job gets only the permission to read the repository; the release alone may
-push a commit and request the token that signs the image.
+Every job gets only the permission to read the repository; the release
+alone may push a commit and request the token that signs the image.
 
 The infrastructure job deserves a word. It runs `terraform plan` for each
 environment with read-only credentials, and keeps the plans with the

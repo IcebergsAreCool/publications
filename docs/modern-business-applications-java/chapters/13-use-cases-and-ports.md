@@ -30,7 +30,7 @@ case**.
 
 ## What this chapter builds
 
-| Path under `code/backend/` | What it holds |
+| Path under `backend/` | What it holds |
 | --- | --- |
 | `shared-kernel/.../kernel/` | `Actor`, `Permission`, `Channel`, `UnitOfWork`, and the `Values` helper |
 | `tickets/core/.../tickets/application/` | The use cases of the Tickets module, their commands and outcomes, and the driven ports |

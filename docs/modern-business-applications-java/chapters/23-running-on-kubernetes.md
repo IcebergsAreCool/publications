@@ -31,7 +31,7 @@ chapter does the work.
 
 ## What this chapter builds
 
-| Path under `code/deploy/` | What it holds |
+| Path under `deploy/` | What it holds |
 | --- | --- |
 | `helm/helpdesk/` | The Helm chart: the application, Alloy, the smoke test, and their configuration |
 | `helm/helpdesk/files/` | Alloy's configuration and the smoke test's script |
@@ -334,7 +334,7 @@ spec:
   source:
     repoURL: https://git.example.com/helpdesk/helpdesk.git
     targetRevision: main
-    path: docs/modern-business-applications-java/code/deploy/helm/helpdesk
+    path: deploy/helm/helpdesk
     helm:
       valueFiles:
         - values.yaml

@@ -89,7 +89,7 @@ every operation a `default` response with the media type
 generate types for errors as well as for answers.
 
 The reviewed version of the description is committed as
-`code/api/helpdesk-api.yaml`. A test, `OpenApiContractTest`, loads the
+`api/helpdesk-api.yaml`. A test, `OpenApiContractTest`, loads the
 description from the running application, writes it to
 `target/openapi/helpdesk-api.yaml`, and compares it with the committed
 file. When they differ, it fails with a message that names the file to

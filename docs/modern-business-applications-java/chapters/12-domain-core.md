@@ -29,7 +29,7 @@ of its module, in code that knows nothing about HTTP, databases, or Kafka.
 
 ## What this chapter builds
 
-| Path under `code/backend/` | What it holds |
+| Path under `backend/` | What it holds |
 | --- | --- |
 | `shared-kernel/src/main/java/.../kernel/` | Identifiers, `InvalidValue`, `Violation` |
 | `tickets/core/src/main/java/.../tickets/domain/` | The ticket aggregate, its values, states, events, and rule violations |

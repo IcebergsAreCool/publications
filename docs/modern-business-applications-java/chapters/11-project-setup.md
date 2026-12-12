@@ -1,9 +1,10 @@
 # 11 — Project setup and module structure
 
 !!! abstract "In short"
-    - The helpdesk lives in the book's `code/` folder, next to the
-      chapters: a Maven project for the backend, a React project for the
-      frontend, the API descriptions, and everything needed to deploy it.
+    - The helpdesk lives in a repository of its own,
+      [IcebergsAreCool/helpdesk](https://github.com/IcebergsAreCool/helpdesk): a Maven project for the
+      backend, a React project for the frontend, the API descriptions, and
+      everything needed to deploy it.
     - Each business module has two Maven modules: a `core` in plain Java and
       `adapters` that use Quarkus. A build rule stops anyone from adding a
       framework to a core module.
@@ -28,7 +29,7 @@ the most important rules. What the build cannot enforce, tests do.
 
 ## What this chapter builds
 
-| Path under `code/` | What it holds |
+| Path in the repository | What it holds |
 | --- | --- |
 | `api/` | The OpenAPI description of the frontend API and the partner API |
 | `backend/pom.xml` | The parent: Java version, Quarkus version, plugins, and the list of modules |
@@ -40,12 +41,13 @@ the most important rules. What the build cannot enforce, tests do.
 
 ## The layout
 
-The complete `code/` folder looks like this. The start page showed a shorter
-version; the parts added here are the `adr/` and `api/` folders, two
-technical modules of the backend, and the runbooks.
+The complete repository looks like this. The start page showed a shorter
+version; the parts added here are the `.github/`, `adr/`, and `api/`
+folders, two technical modules of the backend, and the runbooks.
 
 ```text
-code/
+helpdesk/
+├── .github/                 the pipeline and Renovate's rules (Chapter 22)
 ├── adr/                     architecture decision records
 ├── api/                     helpdesk-api.yaml: the OpenAPI contract of the REST APIs
 ├── backend/                 Maven project, Java 25 and Quarkus
@@ -70,7 +72,7 @@ code/
     └── terraform/           Keycloak roles, Kafka topics, buckets, dashboards, routes
 ```
 
-`code/README.md` says how to build, test, and run all of it.
+The repository's `README.md` says how to build, test, and run all of it.
 
 The API description sits at the top, outside the backend, because two
 projects use it. The backend checks that its endpoints match it, and the
@@ -79,7 +81,7 @@ frontend generates its API client from it
 
 ## The Maven project
 
-The parent `pom.xml` in `code/backend/` does three things. It sets the Java
+The parent `pom.xml` in `backend/` does three things. It sets the Java
 release to 25 for every module, and compiles with parameter names, which
 Quarkus uses in several places ([Chapter 19](19-ai-features.md)). It imports
 the bills of materials (BOMs) of the current Quarkus LTS release, so that no
@@ -402,7 +404,8 @@ With Java 25 and a container runtime such as Docker or Podman installed,
 two commands start the whole backend in development mode:
 
 ```console
-$ cd docs/modern-business-applications-java/code/backend
+$ git clone https://github.com/IcebergsAreCool/helpdesk.git
+$ cd helpdesk/backend
 $ ./mvnw install -DskipTests
 $ ./mvnw quarkus:dev -pl app
 ```

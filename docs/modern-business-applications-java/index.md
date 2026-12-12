@@ -320,12 +320,12 @@ Three rules hold throughout:
 
 ## The sample code
 
-The complete helpdesk application lives in the book's own `code/` folder,
-next to the chapters. Book and code change together, in the same commits,
-so a chapter never describes code that does not exist.
+The complete helpdesk application lives in a repository of its own,
+[IcebergsAreCool/helpdesk](https://github.com/IcebergsAreCool/helpdesk). The chapters give paths from the
+root of that repository, such as `backend/pom.xml`.
 
 ```text
-code/
+helpdesk/
 ├── adr/                     architecture decision records
 ├── api/                     helpdesk-api.yaml: the OpenAPI contract of the REST APIs
 ├── backend/                 Maven project, Java 25 and Quarkus
@@ -355,10 +355,10 @@ which other module's events. A small shared kernel holds the plain Java
 types that every module uses, and a platform module holds the technical
 building blocks that every module's adapters need.
 
-The folder always holds the finished application. Each practice chapter
-names the files it builds or changes, and the code shown in a chapter is
-taken from those files. The CI pipeline builds and tests the code together
-with the book.
+The repository always holds the finished application. Each practice
+chapter names the files it builds or changes, and the code shown in a
+chapter is taken from those files. The repository's own pipeline builds and
+tests every change ([Chapter 22](chapters/22-build-and-ship.md)).
 
 ## Who should read what
 
@@ -409,7 +409,7 @@ with the book.
 
 ### Part II: Practice
 
-- [11 — Project setup and module structure](chapters/11-project-setup.md): the `code/` folder, the
+- [11 — Project setup and module structure](chapters/11-project-setup.md): the helpdesk's repository, the
   Quarkus and Maven project, a framework-free `core` and an `adapters`
   module per business module, and ArchUnit rules that keep the architecture
   intact.

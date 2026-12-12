@@ -298,7 +298,7 @@ application takes two releases and a few hours of watching dashboards.
 
 Each of these changes involved decisions that the next team will want to
 understand. The helpdesk records them as architecture decision records in
-`code/adr/`, one short Markdown file per decision, numbered:
+`adr/`, one short Markdown file per decision, numbered:
 
 ```markdown
 # 12. Extract the Service levels module into its own service
