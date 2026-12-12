@@ -13,6 +13,12 @@ and how to handle data, integration, security, AI, testing, and operations.
 application, step by step: a Java backend built with Quarkus, and a web
 frontend built with React.
 
+<div class="web-only" markdown>
+
+[:lucide-file-down: Download as PDF](modern-business-applications-java.pdf){ .md-button .md-button--primary }
+
+</div>
+
 ## The idea in one picture
 
 The book makes one central argument: **keep the business logic in a core of
