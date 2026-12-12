@@ -153,5 +153,9 @@ nav:
         - "04 Designing tools": designing-mcp-servers/chapters/04-designing-tools.md
         - "05 Input schemas": designing-mcp-servers/chapters/05-input-schemas.md
         - "06 Results and errors": designing-mcp-servers/chapters/06-results-and-errors.md
+      - "Part III: Beyond a single call":
+        - "07 State and input across calls": designing-mcp-servers/chapters/07-state-and-input-across-calls.md
+        - "08 Skills": designing-mcp-servers/chapters/08-skills.md
+        - "09 Long-running work and tasks": designing-mcp-servers/chapters/09-long-running-work-and-tasks.md
       - Reference:
         - Glossary: designing-mcp-servers/glossary.md

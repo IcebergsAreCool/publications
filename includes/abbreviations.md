@@ -1,5 +1,6 @@
 *[ACID]: Atomicity, consistency, isolation, durability: the guarantees of a database transaction
 *[ADR]: Architecture decision record
+*[AES]: Advanced Encryption Standard
 *[AKS]: Azure Kubernetes Service
 *[API]: Application programming interface
 *[ASCII]: American Standard Code for Information Interchange: the basic set of Latin letters, digits, and punctuation
@@ -19,12 +20,14 @@
 *[CSP]: Content Security Policy: a browser header that restricts what a page may load and run
 *[CSRF]: Cross-site request forgery: a foreign website making the browser send a request as the user
 *[CSS]: Cascading Style Sheets
+*[CSV]: Comma-separated values: a plain-text format for tables
 *[DAST]: Dynamic application security testing: probing a running application for vulnerabilities
 *[DDD]: Domain-driven design
 *[DNS]: Domain Name System
 *[DPoP]: Demonstrating Proof of Possession: binds a token to a key held by the client
 *[ECB]: Entity-Control-Boundary
 *[EKS]: Amazon Elastic Kubernetes Service
+*[GCM]: Galois/Counter Mode: a way of using AES that encrypts data and detects any change to it
 *[GDPR]: General Data Protection Regulation (EU)
 *[GKE]: Google Kubernetes Engine
 *[GPU]: Graphics processing unit: the processor that AI models run on
@@ -87,3 +90,4 @@
 *[URL]: Uniform Resource Locator
 *[UTC]: Coordinated Universal Time
 *[XSS]: Cross-site scripting: getting a browser to run an attacker's script
+*[YAML]: YAML Ain't Markup Language: a plain-text format for structured data

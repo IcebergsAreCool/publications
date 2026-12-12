@@ -14,7 +14,8 @@ Agent Skills format
 :   An open format for skills: a folder with a `SKILL.md` file, which starts
     with a short header (frontmatter) giving at least the skill's `name` and
     `description`, and optional supporting files such as references and
-    templates. The folder's name must match the skill's `name`. (Chapter 08)
+    templates. The folder's name must match the skill's `name`.
+    ([Chapter 08](chapters/08-skills.md))
 
 Annotations (tool)
 :   Hints about how a tool behaves: whether it only reads, whether it can
@@ -45,6 +46,13 @@ Cache hint
     on the result of `server/discover`. They say how long a client may reuse
     a result, and whether shared caches may keep it (`public`) or only the
     client itself (`private`). (Chapter 10)
+
+Cancellation
+:   The client stopping a request that is still running. Over Streamable
+    HTTP, closing the response stream cancels the request; over stdio, the
+    client sends `notifications/cancelled`. A task is cancelled with
+    `tasks/cancel`. In every case, the server may already have finished.
+    ([Chapter 09](chapters/09-long-running-work-and-tasks.md))
 
 Capability
 :   A feature that a client or a server declares it supports, such as tools,
@@ -88,7 +96,8 @@ Confused deputy
 
 Consequential action
 :   An action that is hard to undo or that affects other people, such as
-    resolving a ticket, sending a message, or deleting data. (Chapter 07)
+    resolving a ticket, sending a message, or deleting data.
+    ([Chapter 07](chapters/07-state-and-input-across-calls.md))
 
 Content block
 :   One piece of a tool result's content: text, an image, audio, a resource
@@ -111,7 +120,7 @@ Elicitation
     *URL mode*, the user opens a web page, for steps that must not pass
     through the host, such as entering a password or paying. Since revision
     2026-07-28, an elicitation is part of an input-required result.
-    (Chapter 07)
+    ([Chapter 07](chapters/07-state-and-input-across-calls.md))
 
 Enterprise-managed authorization
 :   An extension
@@ -138,7 +147,7 @@ Handle
     that later calls can refer to something the server keeps, such as an
     uploaded file or a long search result. The model passes it back as an
     ordinary tool argument. In a stateless protocol, handles take the place
-    of sessions. (Chapter 07)
+    of sessions. ([Chapter 07](chapters/07-state-and-input-across-calls.md))
 
 Host, client, and server
 :   The *host* is the AI application a person works with, such as a desktop
@@ -151,7 +160,8 @@ Input-required result
     as a value or a confirmation from the user. The client collects the
     answers and repeats the original request with them. Introduced in
     revision 2026-07-28 as *multi round-trip requests*; it replaces requests
-    from the server to the client. (Chapter 07)
+    from the server to the client.
+    ([Chapter 07](chapters/07-state-and-input-across-calls.md))
 
 Instructions (server)
 :   A text in which the server describes itself and how its tools fit
@@ -223,7 +233,7 @@ Pagination
 
 Progress notification
 :   A message the server sends while a request is still running, to say how
-    far it has got. (Chapter 09)
+    far it has got. ([Chapter 09](chapters/09-long-running-work-and-tasks.md))
 
 Prompt (MCP)
 :   A template for a message or a conversation that the server offers and
@@ -256,6 +266,14 @@ Rate limit
 :   A cap on how many requests a caller may send in a period. An MCP server
     counts them per user, client, or tenant, because the protocol has no
     sessions or connections to count. (Chapter 13)
+
+Request state
+:   An opaque value in an input-required result, which the client sends back
+    unchanged when it repeats the request, so that the server keeps nothing
+    while it waits for the user. The client can read and change it, so the
+    server encrypts and signs it, and binds it to the user, the request, and
+    a short lifetime.
+    ([Chapter 07](chapters/07-state-and-input-across-calls.md))
 
 Resource (MCP)
 :   Content that a server offers for reading, identified by a URI, such as a
@@ -320,13 +338,14 @@ Skill
     for a recurring task, written in the Agent Skills format. A server offers
     skills through the Skills extension (`io.modelcontextprotocol/skills`):
     clients list them with `skills/list` and read their files as resources.
-    A skill grants no permissions. (Chapter 08)
+    A skill grants no permissions. ([Chapter 08](chapters/08-skills.md))
 
 Skill manifest
 :   The list of a skill's files that the server returns with `skills/list`
     and `skills/get`, with the size and a SHA-256 checksum of each file. The
     host checks the files against it, and the user's approval of a skill
-    holds only as long as the manifest stays the same. (Chapter 08)
+    holds only as long as the manifest stays the same.
+    ([Chapter 08](chapters/08-skills.md))
 
 stdio and Streamable HTTP
 :   The two standard ways to connect to an MCP server. With *stdio*, the host
@@ -347,7 +366,7 @@ Task (MCP)
     `tasks/get`, answers its questions with `tasks/update`, and can ask to
     stop it with `tasks/cancel`. A task is `working`, `input_required`,
     `completed`, `failed`, or `cancelled`; the last three are final.
-    (Chapter 09)
+    ([Chapter 09](chapters/09-long-running-work-and-tasks.md))
 
 Token
 :   The unit in which models read text and providers charge for it: a word or
@@ -393,9 +412,12 @@ Tool poisoning
 
 | Abbreviation | Meaning |
 | --- | --- |
+| AES | Advanced Encryption Standard |
 | API | Application programming interface |
 | ASCII | American Standard Code for Information Interchange: the basic set of Latin letters, digits, and punctuation |
 | ASGI | Asynchronous Server Gateway Interface: the standard interface between Python web servers and web applications |
+| CSV | Comma-separated values: a plain-text format for tables |
+| GCM | Galois/Counter Mode: a way of using AES that encrypts data and detects any change to it |
 | HTTP | Hypertext Transfer Protocol |
 | HTTPS | HTTP over an encrypted (TLS) connection |
 | ID-JAG | Identity Assertion JWT Authorization Grant: a signed statement from a company's identity provider that a client exchanges for an access token |
@@ -418,3 +440,4 @@ Tool poisoning
 | TLS | Transport Layer Security |
 | URI | Uniform Resource Identifier |
 | URL | Uniform Resource Locator |
+| YAML | YAML Ain't Markup Language: a plain-text format for structured data |

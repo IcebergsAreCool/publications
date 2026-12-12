@@ -302,17 +302,17 @@ stands for.
 
 ### Part III: Beyond a single call
 
-- **07 — State and input across calls:** handles instead of sessions for
+- [07 — State and input across calls](chapters/07-state-and-input-across-calls.md): handles instead of sessions for
   work that spans several calls; asking the user for a missing value or a
   confirmation with input-required results, in form mode or URL mode; and
   protecting the state of an unfinished request while the client holds it.
-- **08 — Skills:** when a workflow belongs in a skill, and when in a tool;
+- [08 — Skills](chapters/08-skills.md): when a workflow belongs in a skill, and when in a tool;
   writing a skill for your own tools; serving it with `skills/list`,
   `skills/get`, and `resources/read`; manifests and checksums built with
   each release, because every change makes users approve the skill again;
   different skills for different users; fallbacks for hosts without the
   extension; and tests that keep skills and tools in step.
-- **09 — Long-running work and tasks:** progress and cancellation for slow
+- [09 — Long-running work and tasks](chapters/09-long-running-work-and-tasks.md): progress and cancellation for slow
   calls; when to answer with a task instead; creating the task durably
   before answering, and only for clients that declared support; task
   states, polling hints, and lifetime; questions along the way with
