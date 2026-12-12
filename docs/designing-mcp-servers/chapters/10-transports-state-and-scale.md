@@ -133,15 +133,15 @@ itself:
 
 | Status | When |
 | --- | --- |
-| `200` | The request was handled. A tool error is a `200` too: it is a result (Chapter 06) |
-| `202` | A notification was accepted. It has no response |
-| `400` | The headers and the body disagree (`-32020`), the protocol revision is not supported (`-32022`, with the supported revisions), required fields in `_meta` are missing (`-32602`), or a required client capability is missing (`-32021`) |
-| `401`, `403` | The access token is missing or invalid, or lacks a scope (Chapter 11) |
-| `403` | The `Origin` header names a web page that may not call the server |
-| `404` | The method does not exist (`-32601`) |
-| `405` | A `GET` or `DELETE`: the long-lived `GET` stream and explicit session ends of older revisions no longer exist |
-| `413` | The request body is larger than the limit, 4 MiB by default |
-| `421` | The `Host` header names a host the server does not serve |
+| `200 OK` | The request was handled. A tool error is a `200` too: it is a result (Chapter 06) |
+| `202 Accepted` | A notification was accepted. It has no response |
+| `400 Bad Request` | The headers and the body disagree (`-32020`), the protocol revision is not supported (`-32022`, with the supported revisions), required fields in `_meta` are missing (`-32602`), or a required client capability is missing (`-32021`) |
+| `401 Unauthorized`, `403 Forbidden` | The access token is missing or invalid, or lacks a scope (Chapter 11) |
+| `403 Forbidden` | The `Origin` header names a web page that may not call the server |
+| `404 Not Found` | The method does not exist (`-32601`) |
+| `405 Method Not Allowed` | A `GET` or `DELETE`: the long-lived `GET` stream and explicit session ends of older revisions no longer exist |
+| `413 Content Too Large` | The request body is larger than the limit, 4 MiB by default |
+| `421 Misdirected Request` | The `Host` header names a host the server does not serve |
 
 Two behaviors matter for tool design:
 
