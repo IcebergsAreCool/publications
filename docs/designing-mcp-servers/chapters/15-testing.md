@@ -12,6 +12,8 @@
       change shows up in review.
     - Test over real transports, run the official conformance suite, and
       test the attacks, not only the defenses.
+    - Use the MCP Inspector to see what a client receives while you
+      develop, and its command line for smoke tests after deployments.
     - Load tests must behave like agents: bursts, loops, and retries.
 
 A team tested its order server the way it tested everything else: it
@@ -42,6 +44,8 @@ fuzzing each tool from its input schema.
 | Breaking changes (Chapter 17) | Changes that break agents, skills, or programs | Every commit |
 | Over HTTP and stdio | Start-up, configuration, transport, and authorization problems | Every commit, or before merging |
 | Conformance suite | Deviations from the specification | Before each release, and after SDK upgrades |
+| MCP Inspector, by hand | Vague descriptions, unhelpful errors, wrong headers and status codes | While developing |
+| MCP Inspector, command line | A deployment that does not start, answer, or accept logins | After every deployment |
 | Attacks | Holes in the defenses of Chapters 11 and 12 | Every commit |
 | Agent-like load | Limits that do not hold, slow dependencies | Nightly, and before releases |
 | With models (Chapter 16) | Tools that models misunderstand | When descriptions change, and nightly |
@@ -303,17 +307,94 @@ a baseline file passed with `--expected-failures`. The suite matters most
 when you upgrade the SDK, put a proxy or gateway in front of the server,
 or write protocol code of your own.
 
-For a quick look by hand, and for smoke tests after a deployment, the MCP
-Inspector lists and calls tools from the command line:
+## The MCP Inspector
+
+The
+[MCP Inspector](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector)
+is the MCP project's client for developers. One package contains three
+clients: a web interface, which starts by default, a terminal interface
+(`--tui`), and a command line (`--cli`) for scripts. It needs Node.js, and
+connects to a local server by starting its command, and to a remote
+server by its address:
 
 ```console
-npx @modelcontextprotocol/inspector --cli https://mcp.shop.example/mcp --method tools/list
-npx @modelcontextprotocol/inspector --cli https://mcp.shop.example/mcp --method tools/call \
-    --tool-name cancel_order --tool-arg order_number=A-1002
+npx @modelcontextprotocol/inspector python shop.py
+npx @modelcontextprotocol/inspector --server-url http://localhost:8000/mcp --transport http
 ```
 
-Its exit codes tell a script what happened, such as `5` for a tool error
-and `4` for a server it cannot reach.
+Automated tests check what you thought of. The Inspector shows what a
+client actually receives, and helps in four ways:
+
+- **See what the model sees.** The Tools tab shows each tool's
+  description, its input schema rendered as a form, and its annotations.
+  Read there, the way a host receives them, a vague description or a
+  parameter the model cannot fill in stands out before any evaluation
+  runs (Chapters 04 and 05). Tabs for resources, prompts, skills, tasks,
+  and apps appear only when the server declares them, so a missing tab
+  points to a capability the server does not declare.
+- **Try the cases that tests forget.** Call a tool with empty, too long,
+  or wrong arguments, with an expired handle, or with another user's
+  order number, and read the error the model would get (Chapter 06).
+- **Watch the wire.** The Protocol tab shows every JSON-RPC message, the
+  Network tab the status, headers, and body of every HTTP request, and the
+  Console tab what a local server writes to standard error. A `401`
+  without a pointer to the metadata, a missing mirrored header, or a log
+  line in the wrong stream shows up there (Chapters 10 and 11).
+- **Change the revision and the login.** A setting makes the Inspector a
+  client of the older revisions, of 2026-07-28, or of whichever the server
+  offers. It runs the OAuth login that the server's metadata describes,
+  and another setting decides whether a `403` with `insufficient_scope`
+  starts a new consent or shows the error (Chapter 11).
+
+The command line runs one request, prints the result, and exits with a
+code that a script can check. That makes it a smoke test after every
+deployment, and a set of quick checks in the build pipeline. A smoke test
+against production calls only tools that read, with a test account:
+
+```console
+npx @modelcontextprotocol/inspector --cli https://mcp.shop.example/mcp --transport http \
+    --method tools/list --strict
+npx @modelcontextprotocol/inspector --cli https://mcp.shop.example/mcp --transport http \
+    --method tools/call --tool-name get_order --tool-arg order_number=A-1001 --format json
+```
+
+- **`--format json`** prints one JSON object, for tools such as `jq`.
+- **`--strict`** with `tools/list` fails on problems in the tool schemas
+  that some clients cannot handle.
+- **`--verify`** with `skills/list` or `skills/get` checks the skills the
+  server publishes.
+- **`--protocol-era legacy`** repeats a check as a client of the older
+  revisions.
+- **`--header`** passes the token of a test account. `--stored-auth-only`
+  uses a login stored earlier, and never opens a browser, which a
+  pipeline cannot use.
+- **`--load`** calls one tool many times, and fails when it breaks
+  thresholds such as `--load-max-p99`. That is a quick check of one tool,
+  not load that behaves like agents (below).
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 3 | Authentication required: `401` or `403` |
+| 4 | The server cannot be reached |
+| 5 | A tool error, or no such tool |
+| 6 | Schema problems found by `--strict` |
+| 7 to 9 | Skill problems found by `--verify` |
+| 10 | A `--load` threshold broken |
+| 11 | Rate limited: `429` |
+
+The web interface runs a small server on your computer, which starts local
+MCP servers with your rights. By default it listens on `127.0.0.1` only,
+and protects its API with a token for each launch, so open the address it
+prints, which contains the token. Do not switch that protection off, and
+do not make it listen on other interfaces: whoever reaches it could start
+programs on your computer. Connect it only to servers you trust. It keeps
+OAuth tokens and other secrets in the system's keychain, or, without one,
+in a file under your home folder, unencrypted unless you supply a key.
+
+The Inspector shows one call at a time, as you make it. It replaces
+neither the automated tests of this chapter nor evaluations with models
+(Chapter 16): it shows what a model reads, not what a model does with it.
 
 ## Testing the attacks
 
@@ -419,6 +500,8 @@ manual, and worth it for the two or three hosts that matter most.
 - [ ] Tests over HTTP and stdio start the server as it runs in production.
 - [ ] The conformance suite runs before releases and after SDK upgrades,
   with a baseline of expected failures.
+- [ ] Every deployment ends with a smoke test through the Inspector's
+  command line, with tools that only read and a test account.
 - [ ] Every attack from Chapters 11 and 12 has a test that plants a secret
   and looks for it.
 - [ ] Load tests include bursts, loops, slow dependencies, and scheduled
