@@ -34,6 +34,7 @@
 *[HTTP]: Hypertext Transfer Protocol
 *[HTTPS]: HTTP over an encrypted (TLS) connection
 *[IaC]: Infrastructure as code
+*[ID-JAG]: Identity Assertion JWT Authorization Grant: a signed statement from a company's identity provider that a client exchanges for an access token
 *[IDE]: Integrated development environment
 *[IdP]: Identity provider: the service where users log in
 *[IETF]: Internet Engineering Task Force

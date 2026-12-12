@@ -58,6 +58,13 @@ Circuit breaker
     system gets time to recover and callers get a fast answer instead of a
     slow failure. (Chapter 13)
 
+Client credentials (OAuth)
+:   An OAuth grant through which an application gets a token for itself,
+    without a user, by proving who it is with a signed JWT or a secret. MCP
+    supports it through the OAuth Client Credentials extension
+    (`io.modelcontextprotocol/oauth-client-credentials`), for callers such
+    as scheduled jobs and other backends. (Chapter 11)
+
 Client ID Metadata Document
 :   A JSON document at an HTTPS address that describes an OAuth client. The
     address itself serves as the client's ID. It lets an authorization server
@@ -105,6 +112,14 @@ Elicitation
     through the host, such as entering a password or paying. Since revision
     2026-07-28, an elicitation is part of an input-required result.
     (Chapter 07)
+
+Enterprise-managed authorization
+:   An extension
+    (`io.modelcontextprotocol/enterprise-managed-authorization`) through
+    which a company's identity provider decides which MCP servers its
+    employees may use. The client exchanges the employee's login for a
+    signed statement of their identity (an ID-JAG), and that statement for
+    an access token, without a consent screen for each server. (Chapter 11)
 
 Extension
 :   An optional addition to MCP outside the core protocol, with a name such
@@ -282,10 +297,11 @@ Server brief
     ([Chapter 02](chapters/02-scope-and-shape.md))
 
 Server card
-:   A metadata document that describes a server, such as its name, version,
-    address, and capabilities, so that clients and registries can learn about
-    it before they connect. An extension in beta at the time of writing.
-    (Chapter 19)
+:   A public JSON document that describes a remote server, such as its name,
+    version, description, and the addresses where it can be reached, so that
+    clients and registries can learn about it before they connect. It lists
+    no tools and no capabilities. An extension in beta at the time of
+    writing. (Chapter 19)
 
 `server/discover`
 :   The request through which a client learns which protocol revisions,
@@ -382,6 +398,7 @@ Tool poisoning
 | ASGI | Asynchronous Server Gateway Interface: the standard interface between Python web servers and web applications |
 | HTTP | Hypertext Transfer Protocol |
 | HTTPS | HTTP over an encrypted (TLS) connection |
+| ID-JAG | Identity Assertion JWT Authorization Grant: a signed statement from a company's identity provider that a client exchanges for an access token |
 | IDE | Integrated development environment |
 | IdP | Identity provider: the service where users log in |
 | ISO | International Organization for Standardization |

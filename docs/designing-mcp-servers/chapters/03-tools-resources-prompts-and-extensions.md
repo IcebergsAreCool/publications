@@ -10,9 +10,12 @@
     - Resources suit content that users attach to a conversation, and large
       content that a tool result points to. Prompts suit starting points that
       users choose on purpose.
-    - Extensions add interactive views (MCP Apps), workflows (Skills), and
-      long-running work (Tasks). Each works only with hosts that support it,
-      so a server offers them on top of its tools, never instead.
+    - Extensions add interactive views (MCP Apps), workflows (Skills),
+      long-running work (Tasks), ways to get a token without a user or
+      through a company's identity provider, and a description of the server
+      that clients can read before they connect (Server Cards). Each works
+      only with hosts that support it, so a server offers them on top of its
+      tools, never instead.
     - Roots, Sampling, and Logging are deprecated. Do not build new servers
       on them.
 
@@ -30,9 +33,9 @@ and the user pays for every page.
 Both teams chose the building block by what the thing *is*, a document. The
 better question is who should decide when it is used. This chapter goes
 through MCP's building blocks with that question in mind: tools, resources,
-prompts, and the extensions that add interactive views, workflows, and
-long-running work. It ends with the deprecated features that new servers
-should not use.
+prompts, and the extensions that add interactive views, workflows,
+long-running work, more ways to authorize, and discovery before connecting.
+It ends with the deprecated features that new servers should not use.
 
 ## Who decides
 
@@ -321,6 +324,99 @@ that takes minutes or hours (Chapter 09). Both are in beta and supported by
 few hosts, so both chapters also cover what to offer the hosts that do not
 support them.
 
+### OAuth Client Credentials and Enterprise-Managed Authorization
+
+MCP's standard authorization assumes a person at a browser. The client sends
+the user to the authorization server, the user logs in and agrees, and the
+client receives a token for your server (Chapter 11). Two stable extensions
+cover the cases where that does not fit. Neither changes much in the MCP
+server itself, which still checks a token on every request; most of the work
+falls to the client and the authorization server. What changes is whom the
+token speaks for, and that matters to your tools.
+
+**OAuth Client Credentials**
+(`io.modelcontextprotocol/oauth-client-credentials`) is for callers without
+a user: a nightly job, a build pipeline, another company's backend. The
+client gets its token with the OAuth `client_credentials` grant, and proves
+who it is with a signed JWT, which the extension recommends, or with a
+client secret. For a server author, that means:
+
+- **A token may name no user.** It names an application. A tool that acts
+  for "the current user" has nobody to act for, so it refuses such a token,
+  unless you have defined exactly what that application may do. A token
+  without a user is never a token with every right.
+- **The token is checked like any other:** its signature, its issuer, that
+  it was issued for this server, its expiry, and its scopes.
+- **The server can announce the extension** among the capabilities in its
+  `server/discover` result. The extension recommends it, so that clients
+  can find out that the server supports the flow.
+
+**Enterprise-Managed Authorization**
+(`io.modelcontextprotocol/enterprise-managed-authorization`) is for
+companies that want their own identity provider to decide which MCP servers
+their employees may use. The employee logs in to the company's identity
+provider once, in their AI application. When the application needs a token
+for your server, it exchanges that login at the identity provider for a
+signed statement of who the user is, addressed to your authorization server:
+an *Identity Assertion JWT Authorization Grant* (ID-JAG). The application
+presents that statement to your authorization server, and receives an access
+token in return. The user sees no
+consent screen for each server: the company's policy decides, and an
+administrator can withdraw access for every server in one place. For a
+server author, that means:
+
+- **Your authorization server must accept the statements.** It checks their
+  signature against the identity provider's keys, their issuer, audience,
+  and expiry, and maps the user they name to an account in your system, by
+  the identity provider's ID for the user or, when linking accounts, by
+  email address.
+- **The server declares in its authorization metadata that clients must use
+  this flow,** and it can publish a description of itself that
+  administrators use to set up access rules in their identity provider.
+- **Tokens may carry fewer scopes than usual,** because the company's policy
+  restricts them. A tool must answer a missing scope with a clear error
+  (Chapter 11).
+
+Enterprise-Managed Authorization matters for servers that companies buy for
+their employees. Several identity providers already support it, but support
+in hosts is only starting for both extensions, so check the hosts you
+target. The Python SDK supports both on the client side; on the server side,
+they need nothing beyond the token checks every remote server makes.
+Chapter 11 covers both, together with MCP's standard authorization.
+
+### Server Cards
+
+`server/discover` describes a server, but only to a client that already
+knows where the server is. A *server card* describes a remote server before
+anyone connects: a small public JSON document with the server's name, title,
+version, description, and icons, links to its website and source code, and
+the addresses where it can be reached, each with the protocol revisions it
+supports. Development tools can use it to set up a connection automatically,
+and registries and search engines to find servers. The recommended address
+is the server's MCP endpoint followed by `/server-card`, such as
+`https://mcp.shop.example/mcp/server-card`. A website can also list its
+cards in a catalog at `/.well-known/ai-catalog.json`.
+
+A few rules apply to a card:
+
+- **No tools, and no capabilities.** A card deliberately leaves out tools,
+  resources, prompts, and the extensions the server supports. Those come
+  from the live server, which may show each user something different.
+- **Nothing private.** No credentials, no details of your internal network,
+  and nothing specific to a user or a session. Anyone can read the card.
+- **The same facts as `server/discover`.** Both state the server's identity
+  and protocol revisions, and when they disagree, clients trust the live
+  server. Generate both from the same source.
+- **Served like a public file:** over HTTPS, with caching headers, and with
+  a rate limit. It may be readable from any web page.
+- **Remote servers only.** Servers that users install locally are described
+  by the MCP Registry's `server.json` and by bundles.
+
+Server Cards are in beta at the time of writing, and version 2.3 of the
+Python SDK has no support for them; a server serves its card as a static
+JSON document. Chapter 19 covers Server Cards together with the MCP Registry
+and the other ways users find a server.
+
 ## Deprecated features not to build on
 
 Revision 2026-07-28 deprecated Roots, Sampling, Logging, and Dynamic Client
@@ -370,5 +466,9 @@ model calls one itself, with its own key, and pays for it.
   hints.
 - [ ] Extensions are used only for requests whose client declared them, and
   every tool gives a useful text result without them.
+- [ ] Tokens that name no user, such as those from client credentials, get
+  only the rights defined for that application.
+- [ ] A published server card contains nothing private and states the same
+  facts as `server/discover`.
 - [ ] The server does not rely on Roots, Sampling, Logging, the HTTP+SSE
   transport, or Dynamic Client Registration.

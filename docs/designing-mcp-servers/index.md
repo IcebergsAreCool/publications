@@ -328,8 +328,9 @@ stands for.
 - **11 — Authorization:** when a server needs it; the server as an OAuth
   resource server; protected resource metadata; checking that a token was
   issued for this server; client registration with Client ID Metadata
-  Documents; scopes and asking for more consent later; enterprise-managed
-  authorization; and why a server never passes a token on.
+  Documents; scopes and asking for more consent later; callers without a
+  user, through client credentials; enterprise-managed authorization; and
+  why a server never passes a token on.
 - **12 — Security:** the attacks an MCP server author must plan for, and the
   defense for each: instructions hidden in the server's own results, tool
   poisoning and rug pulls, skills as a way to smuggle in instructions, the
