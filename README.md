@@ -7,6 +7,7 @@ and a top-level tab on the site.
 | Book | Folder |
 | --- | --- |
 | AI-Ready Application Guide | [`docs/ai-ready-application-guide/`](docs/ai-ready-application-guide/) |
+| Modern Business Applications in Java | [`docs/modern-business-applications-java/`](docs/modern-business-applications-java/) |
 
 ## Run locally
 
