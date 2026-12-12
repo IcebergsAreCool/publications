@@ -78,9 +78,9 @@ Extension
 Handle
 :   An identifier that the server creates and returns in a tool result, so
     that later calls can refer to something the server keeps, such as an
-    opened diagnostic bundle. The model passes it back as an ordinary tool
-    argument. In a stateless protocol, handles take the place of sessions.
-    (Chapter 07)
+    uploaded file or a long search result. The model passes it back as an
+    ordinary tool argument. In a stateless protocol, handles take the place
+    of sessions. (Chapter 07)
 
 Host, client, and server
 :   The *host* is the AI application a person works with, such as a desktop

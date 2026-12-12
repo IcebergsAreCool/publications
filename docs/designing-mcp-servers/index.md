@@ -170,42 +170,27 @@ server can offer beyond a single tool call:
 Because support in hosts is still thin, both chapters also cover what to
 offer hosts that do not support the extension yet.
 
-## The running examples
+## Remote and local servers
 
-The book follows two servers for the same company, which sells software to
-business customers and supports them through a support desk. They are
-different on purpose: almost every decision in the book comes out
-differently for a remote server used by many people and for a local server
-used by one.
+Almost every decision in this book comes out differently for a remote
+server used by many people and for a local server used by one. Chapter 02
+explains how to choose; the chapters after it treat both kinds wherever they
+differ.
 
-**The support desk server** lets customers and support staff use the
-support application through their AI assistants. A customer's contact can
-create a ticket, ask about its status, and add a comment. A support agent
-can also search solved tickets for a known fix and resolve tickets. The
-server is part of the support application and calls the application's use
-cases, in the way the
-[AI-Ready Application Guide](../ai-ready-application-guide/index.md)
-describes. Chapter 02 also covers the other common shape: a separate server
-in front of an existing API.
-
-**The diagnostics server** runs on a support engineer's own computer. When a
-customer attaches a diagnostic bundle to a ticket (an archive of log files
-and configuration), the engineer's assistant uses this server to download
-the bundle, search its logs for errors, and build a timeline of what
-happened.
-
-| | Support desk server | Diagnostics server |
+| | Remote server | Local server |
 | --- | --- | --- |
-| Runs | In the company's cluster, behind its API gateway | On the engineer's computer, started by their AI application |
+| Runs | On the provider's infrastructure, often behind an API gateway | On the user's own computer, started by their AI application |
 | Transport | Streamable HTTP | stdio |
-| Users | Many: customers' contacts and support agents | One: the engineer who installed it |
-| Identity | OAuth, through the company's identity provider | The engineer's own account on the computer, and a token for downloading bundles |
-| Skills | `report-a-problem` for customers' assistants: what to collect before creating a ticket. `prepare-handover` for support agents: how to hand a ticket to the next shift. Each user sees only the skills that fit their role. | `investigate-bundle`: the order in which an experienced engineer works through a bundle |
-| Long-running work | Exporting a customer's ticket history, which takes minutes, runs as a task | Downloading and indexing a bundle of several gigabytes runs as a task, and ends with a handle to the opened bundle |
-| Main risks | Wrong permissions, one customer's data reaching another, agent-scale traffic | Instructions hidden in log files, reading files outside the bundle, running commands |
-| Reaches users through | The company's registry and the hosts' connector settings | A package that engineers install in one step |
+| Users | Many, often from different organizations | One: the person who installed it |
+| Identity | OAuth, through an identity provider | The user's own account on the computer; credentials from the environment |
+| Main risks | Wrong permissions, one customer's data reaching another, agent-scale traffic | Instructions hidden in local files, reading files it should not, running commands |
+| Reaches users through | Registries and the hosts' connector settings | A package the user installs in one step |
 
 ## Code in this book
+
+The book explains ideas, not one application. It has no running example:
+each code sample is short, stands on its own, and shows the idea in the
+text around it.
 
 The code samples are written in **Python**, with the official
 [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk),
@@ -226,7 +211,7 @@ the model see, whatever language the server is written in.
 | Tests | pytest with the SDK's in-memory client; the MCP Inspector for trying a server by hand | — |
 | Evaluation | A small Python harness that gives a model the server's tools and skills and a task, and checks the outcome | — |
 | Observability | OpenTelemetry | — |
-| Packaging | A container image for the support desk server; an MCP Bundle for the diagnostics server | Installing from PyPI with `uvx` |
+| Packaging | A container image for a remote server; an MCP Bundle for a local server | Installing from PyPI with `uvx` |
 
 !!! note "SDK versions"
     MCP SDKs change quickly. Version 2 of the Python SDK renamed the
