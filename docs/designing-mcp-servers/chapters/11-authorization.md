@@ -53,10 +53,10 @@ user and sends it with every request.
 
 ```mermaid
 sequenceDiagram
+    participant U as User in a browser
+    participant A as Authorization server
     participant C as Client in the host
     participant S as MCP server
-    participant A as Authorization server
-    participant U as User in a browser
     C->>S: POST /mcp without a token
     S-->>C: 401 with WWW-Authenticate pointing to the metadata
     C->>S: GET protected resource metadata
