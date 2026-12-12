@@ -175,10 +175,10 @@ state:
 
 ```mermaid
 sequenceDiagram
+    participant U as User
     participant M as Model
     participant C as Host (client)
     participant S as Server
-    participant U as User
     M->>C: book_flight(offer_id)
     C->>S: tools/call
     S-->>C: input_required: question, requestState
