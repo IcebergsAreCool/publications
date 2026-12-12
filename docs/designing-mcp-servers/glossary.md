@@ -72,6 +72,11 @@ Consequential action
 :   An action that is hard to undo or that affects other people, such as
     resolving a ticket, sending a message, or deleting data. (Chapter 07)
 
+Context window
+:   The amount of text a model can take into account at once, measured in
+    tokens. Tool definitions, skill descriptions, and tool results from all
+    connected servers share it with the conversation itself. (Chapter 14)
+
 Dynamic Client Registration
 :   OAuth clients registering themselves with an authorization server at run
     time. Deprecated in MCP since revision 2026-07-28, in favor of Client ID
@@ -136,12 +141,12 @@ MCP Apps
 MCP Bundle
 :   A ZIP archive that contains a local MCP server and a `manifest.json`
     describing it, so that a host can install the server in one step. The
-    file extension is `.mcpb`. (Chapter 18)
+    file extension is `.mcpb`. (Chapter 19)
 
 MCP Registry
 :   The official public catalog of MCP servers. Each server is described in a
     `server.json` file. Companies can run their own registries for their
-    internal servers. (Chapter 18)
+    internal servers. (Chapter 19)
 
 Model Context Protocol
 :   Usually shortened to MCP. An open protocol through which AI applications
@@ -172,6 +177,12 @@ Prompt (MCP)
     the user chooses, for example as a slash command in the host.
     (Chapter 03)
 
+Prompt caching
+:   A feature of model providers that reuses the processed start of a request
+    when the next request begins with exactly the same text, which makes it
+    cheaper and faster. Tool definitions usually sit at that start, so a tool
+    list that changes, or changes its order, defeats the cache. (Chapter 14)
+
 Prompt injection
 :   Text that a model follows as an instruction although it came from someone
     with no right to give instructions. For an MCP server, the danger lies in
@@ -186,7 +197,7 @@ Protected resource metadata
 Protocol revision
 :   A dated version of the MCP specification, such as 2026-07-28. Client and
     server agree on one revision, and since 2026-07-28 every request names
-    it. (Chapter 16)
+    it. (Chapter 17)
 
 Rate limit
 :   A cap on how many requests a caller may send in a period. An MCP server
@@ -227,7 +238,7 @@ Server card
 :   A metadata document that describes a server, such as its name, version,
     address, and capabilities, so that clients and registries can learn about
     it before they connect. An extension in beta at the time of writing.
-    (Chapter 18)
+    (Chapter 19)
 
 `server/discover`
 :   The request through which a client learns which protocol revisions,
@@ -267,6 +278,11 @@ Task (MCP)
     stop it with `tasks/cancel`. A task is `working`, `input_required`,
     `completed`, `failed`, or `cancelled`; the last three are final.
     (Chapter 09)
+
+Token
+:   The unit in which models read text and providers charge for it: a word or
+    part of a word. The same text yields a different number of tokens in
+    different models. Not to be confused with an access token. (Chapter 14)
 
 Token passthrough
 :   An MCP server forwarding the token it received to another service. The

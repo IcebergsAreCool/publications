@@ -11,7 +11,8 @@ few lines, and a demo works within an hour. The hard questions come after
 the demo:
 
 - Will a model pick the right tool from its description alone?
-- Do the answers fit into the model's context?
+- How many tokens do the tool list and the answers cost the calling model,
+  in every conversation?
 - How does an agent learn a workflow that takes ten calls, not one?
 - What happens to a job that runs for twenty minutes?
 - What happens when thousands of agents call the same tool at once?
@@ -117,10 +118,10 @@ something different.
 
 | Reader | Reads | Needs | Chapters |
 | --- | --- | --- | --- |
-| The model | Names, descriptions, schemas, results, errors, and skills | To choose the right tool, follow the right workflow, and use the answer, with nothing else to go on | 03–08, 15 |
-| The host | Discovery, capabilities, caching hints, task states, signals to slow down, and metadata | A server that follows the protocol and says honestly what it offers | 09, 10, 13, 16, 18 |
+| The model | Names, descriptions, schemas, results, errors, and skills | To choose the right tool, follow the right workflow, and use the answer, with nothing else to go on, and without filling its context | 03–08, 14, 16 |
+| The host | Discovery, capabilities, caching hints, task states, signals to slow down, and metadata | A server that follows the protocol and says honestly what it offers | 09, 10, 13, 17, 19 |
 | The user | Consent screens, questions, skill approvals, and what the assistant reports | To stay in control: approve what matters, and never gain or lose rights through an assistant | 07, 08, 11 |
-| The operator | Traces, metrics, and logs | To see what agents do, limit them, and change the server without breaking them | 13, 14, 16, 17 |
+| The operator | Traces, metrics, and logs | To see what agents do, limit them, and change the server without breaking them | 13, 15, 17, 18 |
 
 The fifth reader is an attacker. They write content that your server
 returns to the model, such as a ticket or a log file, or they run a server
@@ -158,7 +159,7 @@ it:
 Many hosts will speak the previous revision, 2025-11-25, for some time. The
 Python SDK answers both from the same server. Where the older revision
 behaves differently in a way that matters for your design, the book says so.
-Chapter 16 covers supporting several revisions at once.
+Chapter 17 covers supporting several revisions at once.
 
 Two extensions get a chapter of their own, because they change what a
 server can offer beyond a single tool call:
@@ -238,7 +239,8 @@ is specific to MCP and points there.
 | Which client sees which tools, and what each user may do | MCP authorization from the server's side (11) | In depth: client profiles and user rights (06) |
 | Attacks | The attacks an MCP server author must plan for (12) | All attacks on REST and MCP, and defense in depth (12) |
 | Managing load: limits, budgets, and off switches | From the MCP server's side: MCP-aware gateways, signals that agents and hosts understand, task polling, and caching hints (13) | In depth, for REST and MCP over the same core (08) |
-| Testing | Protocol tests, contract tests, and evaluation with models (14, 15) | The test pyramid for REST and MCP (09) |
+| Token costs the server causes in the calling model | In depth: what the server adds to every conversation, and how to measure and reduce it (14) | Not covered; its budgets count the application's own model calls (08) |
+| Testing | Protocol tests, contract tests, and evaluation with models (15, 16) | The test pyramid for REST and MCP (09) |
 
 ## Who should read what
 
@@ -250,9 +252,10 @@ is specific to MCP and points there.
 | Offering work that takes minutes or hours | Chapters 07 and 09 |
 | Responsible for security | Chapters 11 and 12 |
 | Expecting heavy agent traffic | Chapters 10 and 13 |
-| Running a server in production | Chapters 10, 13, 16, and 17 |
-| Publishing a server for others to install | Chapters 16 and 18 |
-| Reviewing a server that already exists | The checklist (19), then the chapters behind any gaps |
+| Keeping down what your server costs its users in tokens | Chapters 04, 06, and 14 |
+| Running a server in production | Chapters 10, 13, 17, and 18 |
+| Publishing a server for others to install | Chapters 17 and 19 |
+| Reviewing a server that already exists | The checklist (20), then the chapters behind any gaps |
 
 Every chapter opens with a short summary, so you can decide quickly whether
 to read on. Unfamiliar terms are explained in the [glossary](glossary.md).
@@ -338,32 +341,42 @@ stands for.
   timeouts and circuit breakers that protect the systems behind the server;
   shedding load when the server is overloaded; off switches; and keeping a
   local server from overloading the user's own computer.
+- **14 — Token costs:** what a server costs the calling model before any
+  tool is called: the tool definitions, server instructions, and skill
+  descriptions that the host puts in front of the model on every turn. What
+  each call adds: results, errors that lead to retries, and workflows that
+  take more calls than they need. Measuring tokens per tool and per task,
+  across models; tool lists that stay stable, so the host's prompt cache
+  can reuse them; text and structured content that do not say everything
+  twice; resource links, pagination, and short answers by default with
+  details on request; skills and hosts that load tool definitions only when
+  needed; and a token budget for every result.
 
 ### Part V: Ship and evolve
 
-- **14 — Testing:** protocol tests, the tool list and the skill manifests as
+- **15 — Testing:** protocol tests, the tool list and the skill manifests as
   contracts under test, tests over the in-memory client and over real
   transports, compatibility with several hosts and protocol revisions,
   security tests, and load tests that behave like agents.
-- **15 — Evaluating with models:** measuring whether models pick the right
+- **16 — Evaluating with models:** measuring whether models pick the right
   tool, pass the right arguments, follow a skill, and finish the task, at
   what cost in tokens, across models and hosts; and treating descriptions
   and skills as code that needs regression tests.
-- **16 — Versioning and change:** supporting several protocol revisions;
+- **17 — Versioning and change:** supporting several protocol revisions;
   adding, changing, and retiring tools and skills without breaking agents;
   telling clients about changes; and following the protocol's own
   deprecations and extensions.
-- **17 — Operations:** traces from host to server and beyond, metrics per
-  tool and per task, logs without personal data, alerts on load and limits,
-  and handling incidents.
-- **18 — Distribution and discovery:** server metadata, the MCP Registry and
+- **18 — Operations:** traces from host to server and beyond, metrics per
+  tool and per task, including the size of results in tokens, logs without
+  personal data, alerts on load and limits, and handling incidents.
+- **19 — Distribution and discovery:** server metadata, the MCP Registry and
   company registries, server cards, bundles for local servers, documentation
   for the people who install a server, and the signals that make a server
   trustworthy.
 
 ### Reference
 
-- **19 — Checklist:** the whole book as a checklist for design reviews and
+- **20 — Checklist:** the whole book as a checklist for design reviews and
   releases.
 - [Glossary](glossary.md): the terms used in this book, in plain words.
 
