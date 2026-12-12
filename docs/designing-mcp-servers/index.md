@@ -380,7 +380,7 @@ stands for.
 
 ### Reference
 
-- **20 — Checklist:** the whole book as a checklist for design reviews and
+- [20 — Checklist](chapters/20-checklist.md): the whole book as a checklist for design reviews and
   releases.
 - [Glossary](glossary.md): the terms used in this book, in plain words.
 

@@ -170,4 +170,5 @@ nav:
         - "18 Operations": designing-mcp-servers/chapters/18-operations.md
         - "19 Distribution and discovery": designing-mcp-servers/chapters/19-distribution-and-discovery.md
       - Reference:
+        - "20 Checklist": designing-mcp-servers/chapters/20-checklist.md
         - Glossary: designing-mcp-servers/glossary.md
