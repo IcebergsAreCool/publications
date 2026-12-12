@@ -31,4 +31,15 @@ as a reference.
 
     [:lucide-arrow-right: Start reading](modern-business-applications-java/index.md)
 
+-   :lucide-plug:{ .lg .middle } __Designing MCP Servers__
+
+    ---
+
+    What to consider when you build an MCP server: tools a model can use
+    well, skills that teach it your workflows, tasks for long-running work,
+    authorization and security, testing with models, and change without
+    breaking agents.
+
+    [:lucide-arrow-right: Start reading](designing-mcp-servers/index.md)
+
 </div>

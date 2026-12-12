@@ -143,3 +143,7 @@ nav:
         - "24 Evolving the application": modern-business-applications-java/chapters/24-evolving.md
       - Reference:
         - Glossary: modern-business-applications-java/glossary.md
+  - Designing MCP Servers:
+      - designing-mcp-servers/index.md
+      - Reference:
+        - Glossary: designing-mcp-servers/glossary.md

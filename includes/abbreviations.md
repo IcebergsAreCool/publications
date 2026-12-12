@@ -2,6 +2,7 @@
 *[ADR]: Architecture decision record
 *[AKS]: Azure Kubernetes Service
 *[API]: Application programming interface
+*[ASGI]: Asynchronous Server Gateway Interface: the standard interface between Python web servers and web applications
 *[BCE]: Boundary-Control-Entity
 *[BFF]: Backend-for-frontend: a server-side part of your web app that holds the user's tokens
 *[BOLA]: Broken object-level authorization: access to another user's object by naming its ID
@@ -32,6 +33,7 @@
 *[HTTP]: Hypertext Transfer Protocol
 *[HTTPS]: HTTP over an encrypted (TLS) connection
 *[IaC]: Infrastructure as code
+*[IDE]: Integrated development environment
 *[IdP]: Identity provider: the service where users log in
 *[IETF]: Internet Engineering Task Force
 *[ITSM]: IT service management: how a company's IT departments handle incidents, requests, and changes
@@ -46,7 +48,9 @@
 *[LLM]: Large language model
 *[LTS]: Long-term support
 *[MCP]: Model Context Protocol: the open protocol AI agents use to call tools
+*[MCPB]: MCP Bundle: a package format for local MCP servers
 *[MFA]: Multi-factor authentication
+*[MRTR]: Multi round-trip request: MCP's way for a server to ask for input before it answers
 *[MSW]: Mock Service Worker: a library that answers HTTP requests in frontend tests
 *[mTLS]: Mutual TLS: both sides of a connection prove their identity with certificates
 *[OIDC]: OpenID Connect: user login built on OAuth 2
@@ -59,6 +63,7 @@
 *[ReBAC]: Relationship-based access control
 *[REST]: Representational State Transfer: the common style for HTTP APIs
 *[RFC]: Request for Comments: an Internet standard document
+*[RPC]: Remote procedure call
 *[S3]: Simple Storage Service: Amazon's object storage, whose API many other storage products also offer
 *[SAML]: Security Assertion Markup Language
 *[SBOM]: Software bill of materials: a list of every component in a piece of software, with its version
@@ -68,6 +73,7 @@
 *[SLA]: Service-level agreement
 *[SPA]: Single-page application
 *[SQL]: Structured Query Language
+*[SSE]: Server-sent events: a way for a server to stream messages over one HTTP response
 *[SSRF]: Server-side request forgery: making a server fetch a URL the attacker chose
 *[TLS]: Transport Layer Security
 *[TTL]: Time to live

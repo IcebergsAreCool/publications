@@ -8,6 +8,7 @@ and a top-level tab on the site.
 | --- | --- |
 | AI-Ready Application Guide | [`docs/ai-ready-application-guide/`](docs/ai-ready-application-guide/) |
 | Modern Business Applications in Java | [`docs/modern-business-applications-java/`](docs/modern-business-applications-java/) |
+| Designing MCP Servers | [`docs/designing-mcp-servers/`](docs/designing-mcp-servers/) |
 
 ## Run locally
 

@@ -1,0 +1,291 @@
+# Glossary
+
+Short explanations of the terms this book uses. The chapter named at the end
+of an entry explains the term in depth. Abbreviations are listed at the
+[end of this page](#abbreviations).
+
+## Terms
+
+Agent Skills format
+:   An open format for skills: a folder with a `SKILL.md` file, which starts
+    with a short header (frontmatter) giving at least the skill's `name` and
+    `description`, and optional supporting files such as references and
+    templates. The folder's name must match the skill's `name`. (Chapter 08)
+
+Annotations (tool)
+:   Hints about how a tool behaves: whether it only reads, whether it can
+    destroy data, whether calling it twice has the same effect as calling it
+    once, and whether it reaches systems outside the server. Hosts use them,
+    for example, to decide when to ask the user before a call. They are
+    claims, not guarantees, and never a security control. (Chapter 04)
+
+Audience
+:   The service a token is meant for. An MCP server accepts only tokens that
+    were issued for itself, and checks this on every request. Clients name
+    the server they want a token for with the `resource` parameter.
+    (Chapter 11)
+
+Authorization server
+:   The service that lets the user log in and issues tokens, usually the
+    company's identity provider. An MCP server is not an authorization
+    server; it accepts the tokens one issues. (Chapter 11)
+
+Cache hint
+:   The fields `ttlMs` and `cacheScope` on lists, on resource contents, and
+    on the result of `server/discover`. They say how long a client may reuse
+    a result, and whether shared caches may keep it (`public`) or only the
+    client itself (`private`). (Chapter 10)
+
+Capability
+:   A feature that a client or a server declares it supports, such as tools,
+    resources, or an extension. Since revision 2026-07-28, the client sends
+    its capabilities with every request, and the server announces its own
+    through `server/discover`. (Chapter 10)
+
+Client ID Metadata Document
+:   A JSON document at an HTTPS address that describes an OAuth client. The
+    address itself serves as the client's ID. It lets an authorization server
+    accept an MCP client it has never seen before, and it is the way MCP
+    recommends for clients to register. (Chapter 11)
+
+Confused deputy
+:   A server that has more rights than its caller, and is tricked into using
+    them on the caller's behalf. (Chapter 12)
+
+Consequential action
+:   An action that is hard to undo or that affects other people, such as
+    resolving a ticket, sending a message, or deleting data. (Chapter 07)
+
+Dynamic Client Registration
+:   OAuth clients registering themselves with an authorization server at run
+    time. Deprecated in MCP since revision 2026-07-28, in favor of Client ID
+    Metadata Documents. (Chapter 11)
+
+Elicitation
+:   The server asking the user, through the host, for something it needs. In
+    *form mode*, the user fills in a few values that a schema describes. In
+    *URL mode*, the user opens a web page, for steps that must not pass
+    through the host, such as entering a password or paying. Since revision
+    2026-07-28, an elicitation is part of an input-required result.
+    (Chapter 07)
+
+Extension
+:   An optional addition to MCP outside the core protocol, with a name such
+    as `io.modelcontextprotocol/tasks`. It is used only when both client and
+    server opt in. Official extensions include Tasks, MCP Apps, and Skills.
+    (Chapter 03)
+
+Handle
+:   An identifier that the server creates and returns in a tool result, so
+    that later calls can refer to something the server keeps, such as an
+    opened diagnostic bundle. The model passes it back as an ordinary tool
+    argument. In a stateless protocol, handles take the place of sessions.
+    (Chapter 07)
+
+Host, client, and server
+:   The *host* is the AI application a person works with, such as a desktop
+    assistant, an IDE, or a chat app. It holds one MCP *client* for each
+    *server* it connects to. The server offers tools, resources, and prompts.
+    (Chapter 01)
+
+Input-required result
+:   A result that says the server needs something before it can answer, such
+    as a value or a confirmation from the user. The client collects the
+    answers and repeats the original request with them. Introduced in
+    revision 2026-07-28 as *multi round-trip requests*; it replaces requests
+    from the server to the client. (Chapter 07)
+
+Instructions (server)
+:   A text in which the server describes itself and how its tools fit
+    together. Hosts may pass it to the model. (Chapter 04)
+
+JSON-RPC
+:   The message format MCP uses. A request names a method and carries
+    parameters and an ID; the response carries a result or an error.
+    (Chapter 01)
+
+JSON Schema
+:   The standard for describing JSON data. MCP uses it, in its 2020-12
+    version, for the inputs and outputs of tools. (Chapter 05)
+
+MCP Apps
+:   An official extension through which a tool can come with an interactive
+    user interface: an HTML page that the host shows in a sandbox.
+    (Chapter 03)
+
+MCP Bundle
+:   A ZIP archive that contains a local MCP server and a `manifest.json`
+    describing it, so that a host can install the server in one step. The
+    file extension is `.mcpb`. (Chapter 17)
+
+MCP Registry
+:   The official public catalog of MCP servers. Each server is described in a
+    `server.json` file. Companies can run their own registries for their
+    internal servers. (Chapter 17)
+
+Model Context Protocol
+:   Usually shortened to MCP. An open protocol through which AI applications
+    connect to servers that offer tools, resources, and prompts.
+    (Chapter 01)
+
+Output schema and structured content
+:   A tool's *output schema* describes the JSON data in its results; that
+    data is the *structured content*. Programs can rely on it. A result also
+    carries text content, which is what many hosts give the model.
+    (Chapter 06)
+
+Pagination
+:   Splitting a long list into pages. MCP's own list requests use an opaque
+    *cursor* that the client passes back to get the next page. For tool
+    results, the server designs its own. (Chapter 06)
+
+Progress notification
+:   A message the server sends while a request is still running, to say how
+    far it has got. (Chapter 09)
+
+Prompt (MCP)
+:   A template for a message or a conversation that the server offers and
+    the user chooses, for example as a slash command in the host.
+    (Chapter 03)
+
+Prompt injection
+:   Text that a model follows as an instruction although it came from someone
+    with no right to give instructions. For an MCP server, the danger lies in
+    content it returns: a ticket, a log file, a web page. (Chapter 12)
+
+Protected resource metadata
+:   A small JSON document that an MCP server publishes under
+    `/.well-known/oauth-protected-resource`, naming the authorization server
+    that issues tokens for it. Clients find it through the `WWW-Authenticate`
+    header of a 401 response. (Chapter 11)
+
+Protocol revision
+:   A dated version of the MCP specification, such as 2026-07-28. Client and
+    server agree on one revision, and since 2026-07-28 every request names
+    it. (Chapter 15)
+
+Resource (MCP)
+:   Content that a server offers for reading, identified by a URI, such as a
+    ticket or a log file. The host decides when to read it, often because the
+    user chose it. A *resource template* describes many resources with a URI
+    pattern, such as `tickets://{number}`. (Chapter 03)
+
+Resource link
+:   A reference to a resource inside a tool result. The client reads the
+    resource only when it needs it, instead of the server embedding its
+    content in the result. (Chapter 06)
+
+Resource server
+:   In OAuth, a service that accepts tokens and serves requests with them. An
+    MCP server that requires login is a resource server. (Chapter 11)
+
+Roots
+:   A deprecated feature through which the host told a server which folders
+    it may work in. New servers take paths as tool arguments or from their
+    configuration. (Chapter 03)
+
+Sampling
+:   A deprecated feature through which a server asked the host's model to
+    generate text. New servers that need a model call it through the
+    provider's API. (Chapter 03)
+
+Scope
+:   A named permission that a user grants to a client, such as
+    `tickets:write`. Scopes limit what a client may do *for* the user. They
+    never give the user rights they do not already have. (Chapter 11)
+
+Server card
+:   A metadata document that describes a server, such as its name, version,
+    address, and capabilities, so that clients and registries can learn about
+    it before they connect. An extension in beta at the time of writing.
+    (Chapter 17)
+
+`server/discover`
+:   The request through which a client learns which protocol revisions,
+    capabilities, and extensions a server supports, and who the server is.
+    Every server must answer it since revision 2026-07-28. (Chapter 10)
+
+Skill
+:   A packaged set of instructions that teaches an agent how to combine tools
+    for a recurring task, written in the Agent Skills format. A server offers
+    skills through the Skills extension (`io.modelcontextprotocol/skills`):
+    clients list them with `skills/list` and read their files as resources.
+    A skill grants no permissions. (Chapter 08)
+
+Skill manifest
+:   The list of a skill's files that the server returns with `skills/list`
+    and `skills/get`, with the size and a SHA-256 checksum of each file. The
+    host checks the files against it, and the user's approval of a skill
+    holds only as long as the manifest stays the same. (Chapter 08)
+
+stdio and Streamable HTTP
+:   The two standard ways to connect to an MCP server. With *stdio*, the host
+    starts the server as a local program and talks to it through standard
+    input and output. With *Streamable HTTP*, the server runs elsewhere and is
+    reached over HTTPS. (Chapter 10)
+
+Subscription
+:   A long-running request, `subscriptions/listen`, through which a client
+    asks to be told when the server's lists or resources change.
+    (Chapter 10)
+
+Task (MCP)
+:   A long-running request that the client can check on, and cancel, later.
+    Defined by the Tasks extension (`io.modelcontextprotocol/tasks`). The
+    server decides for each request whether to answer with a task, but only
+    for clients that declared support. The client follows the task with
+    `tasks/get`, answers its questions with `tasks/update`, and can ask to
+    stop it with `tasks/cancel`. A task is `working`, `input_required`,
+    `completed`, `failed`, or `cancelled`; the last three are final.
+    (Chapter 09)
+
+Token passthrough
+:   An MCP server forwarding the token it received to another service. The
+    MCP specification forbids it: a token must be issued for the service that
+    accepts it. (Chapter 11)
+
+Tool (MCP)
+:   An operation that a server offers, described by a name, a description,
+    an input schema, and optionally an output schema and annotations. The
+    model decides when to call it. (Chapter 04)
+
+Tool description
+:   The text that tells the model what a tool does, when to use it, and when
+    not to. It is the model's only documentation of the tool. (Chapter 04)
+
+Tool error
+:   A tool result marked with `isError`, with a message for the model. It
+    reports problems the model can do something about, such as a wrong
+    argument or a ticket that is already closed. A *protocol error* is
+    different: it reports a broken request, and the model usually never sees
+    it. (Chapter 06)
+
+Tool poisoning
+:   Hiding instructions for the model in a tool's name, description, or
+    schema. A *rug pull* changes a server's tools after the user has approved
+    the server. (Chapter 12)
+
+## Abbreviations
+
+| Abbreviation | Meaning |
+| --- | --- |
+| API | Application programming interface |
+| ASGI | Asynchronous Server Gateway Interface: the standard interface between Python web servers and web applications |
+| HTTP | Hypertext Transfer Protocol |
+| HTTPS | HTTP over an encrypted (TLS) connection |
+| IDE | Integrated development environment |
+| IdP | Identity provider: the service where users log in |
+| JSON | JavaScript Object Notation |
+| MCP | Model Context Protocol |
+| MCPB | MCP Bundle: a package format for local MCP servers |
+| MRTR | Multi round-trip request: MCP's way for a server to ask for input before it answers |
+| OIDC | OpenID Connect: user login built on OAuth 2 |
+| PKCE | Proof Key for Code Exchange: protects the OAuth login flow against stolen codes |
+| RPC | Remote procedure call |
+| SDK | Software development kit |
+| SEP | Specification Enhancement Proposal: a proposed change to MCP |
+| SSE | Server-sent events: a way for a server to stream messages over one HTTP response |
+| SSRF | Server-side request forgery: making a server fetch a URL the attacker chose |
+| TLS | Transport Layer Security |
+| URI | Uniform Resource Identifier |
+| URL | Uniform Resource Locator |
