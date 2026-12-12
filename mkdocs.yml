@@ -157,5 +157,11 @@ nav:
         - "07 State and input across calls": designing-mcp-servers/chapters/07-state-and-input-across-calls.md
         - "08 Skills": designing-mcp-servers/chapters/08-skills.md
         - "09 Long-running work and tasks": designing-mcp-servers/chapters/09-long-running-work-and-tasks.md
+      - "Part IV: Run it safely":
+        - "10 Transports, state, and scale": designing-mcp-servers/chapters/10-transports-state-and-scale.md
+        - "11 Authorization": designing-mcp-servers/chapters/11-authorization.md
+        - "12 Security": designing-mcp-servers/chapters/12-security.md
+        - "13 Managing load": designing-mcp-servers/chapters/13-managing-load.md
+        - "14 Token costs": designing-mcp-servers/chapters/14-token-costs.md
       - Reference:
         - Glossary: designing-mcp-servers/glossary.md

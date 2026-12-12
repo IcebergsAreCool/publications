@@ -41,6 +41,7 @@
 *[IDE]: Integrated development environment
 *[IdP]: Identity provider: the service where users log in
 *[IETF]: Internet Engineering Task Force
+*[IP]: Internet Protocol: an IP address identifies a computer on a network
 *[ISO]: International Organization for Standardization
 *[ITSM]: IT service management: how a company's IT departments handle incidents, requests, and changes
 *[JDBC]: Java Database Connectivity: the standard Java API for relational databases

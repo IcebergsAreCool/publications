@@ -322,21 +322,21 @@ stands for.
 
 ### Part IV: Run it safely
 
-- **10 — Transports, state, and scale:** stdio and Streamable HTTP; a
+- [10 — Transports, state, and scale](chapters/10-transports-state-and-scale.md): stdio and Streamable HTTP; a
   stateless server behind a load balancer and a gateway; discovery; caching
   hints; subscriptions to changes; and the rules a local server must follow.
-- **11 — Authorization:** when a server needs it; the server as an OAuth
+- [11 — Authorization](chapters/11-authorization.md): when a server needs it; the server as an OAuth
   resource server; protected resource metadata; checking that a token was
   issued for this server; client registration with Client ID Metadata
   Documents; scopes and asking for more consent later; callers without a
   user, through client credentials; enterprise-managed authorization; and
   why a server never passes a token on.
-- **12 — Security:** the attacks an MCP server author must plan for, and the
+- [12 — Security](chapters/12-security.md): the attacks an MCP server author must plan for, and the
   defense for each: instructions hidden in the server's own results, tool
   poisoning and rug pulls, skills as a way to smuggle in instructions, the
   confused deputy, server-side request forgery, command and path injection
   in local servers, and DNS rebinding.
-- **13 — Managing load:** why agent traffic is different: callers that
+- [13 — Managing load](chapters/13-managing-load.md): why agent traffic is different: callers that
   never tire, work in parallel, and retry in loops. Where each control
   belongs: the gateway, the server, or the systems behind it. Rate limits,
   concurrency limits, and budgets per user, client, and tenant, weighted by
@@ -345,7 +345,7 @@ stands for.
   timeouts and circuit breakers that protect the systems behind the server;
   shedding load when the server is overloaded; off switches; and keeping a
   local server from overloading the user's own computer.
-- **14 — Token costs:** what a server costs the calling model before any
+- [14 — Token costs](chapters/14-token-costs.md): what a server costs the calling model before any
   tool is called: the tool definitions, server instructions, and skill
   descriptions that the host puts in front of the model on every turn. What
   each call adds: results, errors that lead to retries, and workflows that

@@ -29,23 +29,26 @@ Audience
 :   The service a token is meant for. An MCP server accepts only tokens that
     were issued for itself, and checks this on every request. Clients name
     the server they want a token for with the `resource` parameter.
-    (Chapter 11)
+    ([Chapter 11](chapters/11-authorization.md))
 
 Authorization server
 :   The service that lets the user log in and issues tokens, usually the
     company's identity provider. An MCP server is not an authorization
-    server; it accepts the tokens one issues. (Chapter 11)
+    server; it accepts the tokens one issues.
+    ([Chapter 11](chapters/11-authorization.md))
 
 Budget
 :   A limit on the total cost that a user, a client, or a tenant may cause in
     a period. It counts what calls really cost, such as weighted tool calls
-    or model tokens, not only the number of requests. (Chapter 13)
+    or model tokens, not only the number of requests.
+    ([Chapter 13](chapters/13-managing-load.md))
 
 Cache hint
 :   The fields `ttlMs` and `cacheScope` on lists, on resource contents, and
     on the result of `server/discover`. They say how long a client may reuse
     a result, and whether shared caches may keep it (`public`) or only the
-    client itself (`private`). (Chapter 10)
+    client itself (`private`).
+    ([Chapter 10](chapters/10-transports-state-and-scale.md))
 
 Cancellation
 :   The client stopping a request that is still running. Over Streamable
@@ -58,26 +61,29 @@ Capability
 :   A feature that a client or a server declares it supports, such as tools,
     resources, or an extension. Since revision 2026-07-28, the client sends
     its capabilities with every request, and the server announces its own
-    through `server/discover`. (Chapter 10)
+    through `server/discover`.
+    ([Chapter 10](chapters/10-transports-state-and-scale.md))
 
 Circuit breaker
 :   A guard in front of a system the server depends on. After too many
     failures, it stops sending requests there for a while, so the struggling
     system gets time to recover and callers get a fast answer instead of a
-    slow failure. (Chapter 13)
+    slow failure. ([Chapter 13](chapters/13-managing-load.md))
 
 Client credentials (OAuth)
 :   An OAuth grant through which an application gets a token for itself,
     without a user, by proving who it is with a signed JWT or a secret. MCP
     supports it through the OAuth Client Credentials extension
     (`io.modelcontextprotocol/oauth-client-credentials`), for callers such
-    as scheduled jobs and other backends. (Chapter 11)
+    as scheduled jobs and other backends.
+    ([Chapter 11](chapters/11-authorization.md))
 
 Client ID Metadata Document
 :   A JSON document at an HTTPS address that describes an OAuth client. The
     address itself serves as the client's ID. It lets an authorization server
     accept an MCP client it has never seen before, and it is the way MCP
-    recommends for clients to register. (Chapter 11)
+    recommends for clients to register.
+    ([Chapter 11](chapters/11-authorization.md))
 
 Completion
 :   Suggestions for the value of a prompt argument or a resource template's
@@ -88,11 +94,11 @@ Completion
 Concurrency limit
 :   The highest number of requests the server works on at the same time,
     overall or per user, client, or tool. Requests beyond it wait briefly or
-    are turned away. (Chapter 13)
+    are turned away. ([Chapter 13](chapters/13-managing-load.md))
 
 Confused deputy
 :   A server that has more rights than its caller, and is tricked into using
-    them on the caller's behalf. (Chapter 12)
+    them on the caller's behalf. ([Chapter 12](chapters/12-security.md))
 
 Consequential action
 :   An action that is hard to undo or that affects other people, such as
@@ -107,12 +113,20 @@ Content block
 Context window
 :   The amount of text a model can take into account at once, measured in
     tokens. Tool definitions, skill descriptions, and tool results from all
-    connected servers share it with the conversation itself. (Chapter 14)
+    connected servers share it with the conversation itself.
+    ([Chapter 14](chapters/14-token-costs.md))
+
+DNS rebinding
+:   An attack through which a web page in the user's browser reaches a server
+    on the user's own computer: the attacker's host name first points to the
+    attacker's server, then to `127.0.0.1`. A local HTTP server defends
+    itself by checking the `Host` and `Origin` headers.
+    ([Chapter 12](chapters/12-security.md))
 
 Dynamic Client Registration
 :   OAuth clients registering themselves with an authorization server at run
     time. Deprecated in MCP since revision 2026-07-28, in favor of Client ID
-    Metadata Documents. (Chapter 11)
+    Metadata Documents. ([Chapter 11](chapters/11-authorization.md))
 
 Elicitation
 :   The server asking the user, through the host, for something it needs. In
@@ -128,7 +142,8 @@ Enterprise-managed authorization
     which a company's identity provider decides which MCP servers its
     employees may use. The client exchanges the employee's login for a
     signed statement of their identity (an ID-JAG), and that statement for
-    an access token, without a consent screen for each server. (Chapter 11)
+    an access token, without a consent screen for each server.
+    ([Chapter 11](chapters/11-authorization.md))
 
 Extension
 :   An optional addition to MCP outside the core protocol, with a name such
@@ -181,7 +196,8 @@ JSON Schema
 
 Load shedding
 :   Turning some requests away on purpose when the server is overloaded, so
-    that the rest are still answered in time. (Chapter 13)
+    that the rest are still answered in time.
+    ([Chapter 13](chapters/13-managing-load.md))
 
 Local and remote server
 :   A *local* server runs on the user's own computer, started by their AI
@@ -204,6 +220,13 @@ MCP Registry
     `server.json` file. Companies can run their own registries for their
     internal servers. (Chapter 19)
 
+Mirrored headers
+:   HTTP headers that repeat parts of an MCP request's body, such as
+    `Mcp-Method` and `Mcp-Name`, so that gateways and load balancers can
+    route and limit requests without reading the body. The server rejects a
+    request whose headers and body differ.
+    ([Chapter 10](chapters/10-transports-state-and-scale.md))
+
 Model Context Protocol
 :   Usually shortened to MCP. An open protocol through which AI applications
     connect to servers that offer tools, resources, and prompts.
@@ -211,7 +234,8 @@ Model Context Protocol
 
 Off switch
 :   A setting that turns off one tool, one client, or one user at once,
-    without a new release. Also called a *kill switch*. (Chapter 13)
+    without a new release. Also called a *kill switch*.
+    ([Chapter 13](chapters/13-managing-load.md))
 
 OpenAPI
 :   A standard format for describing REST APIs. Tools can generate an MCP
@@ -244,18 +268,20 @@ Prompt caching
 :   A feature of model providers that reuses the processed start of a request
     when the next request begins with exactly the same text, which makes it
     cheaper and faster. Tool definitions usually sit at that start, so a tool
-    list that changes, or changes its order, defeats the cache. (Chapter 14)
+    list that changes, or changes its order, defeats the cache.
+    ([Chapter 14](chapters/14-token-costs.md))
 
 Prompt injection
 :   Text that a model follows as an instruction although it came from someone
     with no right to give instructions. For an MCP server, the danger lies in
-    content it returns: a ticket, a log file, a web page. (Chapter 12)
+    content it returns: a ticket, a log file, a web page.
+    ([Chapter 12](chapters/12-security.md))
 
 Protected resource metadata
 :   A small JSON document that an MCP server publishes under
     `/.well-known/oauth-protected-resource`, naming the authorization server
     that issues tokens for it. Clients find it through the `WWW-Authenticate`
-    header of a 401 response. (Chapter 11)
+    header of a 401 response. ([Chapter 11](chapters/11-authorization.md))
 
 Protocol revision
 :   A dated version of the MCP specification, such as 2026-07-28. Client and
@@ -265,7 +291,8 @@ Protocol revision
 Rate limit
 :   A cap on how many requests a caller may send in a period. An MCP server
     counts them per user, client, or tenant, because the protocol has no
-    sessions or connections to count. (Chapter 13)
+    sessions or connections to count.
+    ([Chapter 13](chapters/13-managing-load.md))
 
 Request state
 :   An opaque value in an input-required result, which the client sends back
@@ -289,7 +316,8 @@ Resource link
 
 Resource server
 :   In OAuth, a service that accepts tokens and serves requests with them. An
-    MCP server that requires login is a resource server. (Chapter 11)
+    MCP server that requires login is a resource server.
+    ([Chapter 11](chapters/11-authorization.md))
 
 Roots
 :   A deprecated feature through which the host told a server which folders
@@ -306,7 +334,8 @@ Sampling
 Scope
 :   A named permission that a user grants to a client, such as
     `tickets:write`. Scopes limit what a client may do *for* the user. They
-    never give the user rights they do not already have. (Chapter 11)
+    never give the user rights they do not already have.
+    ([Chapter 11](chapters/11-authorization.md))
 
 Server brief
 :   A one-page summary of what a server is for: its purpose, users, goals,
@@ -321,10 +350,16 @@ Server card
     no tools and no capabilities. An extension in beta at the time of
     writing. (Chapter 19)
 
+Server-side request forgery
+:   Making a server fetch an address the attacker chose, such as an internal
+    service or the cloud's credential endpoint, with the server's own network
+    access. Usually shortened to SSRF. ([Chapter 12](chapters/12-security.md))
+
 `server/discover`
 :   The request through which a client learns which protocol revisions,
     capabilities, and extensions a server supports, and who the server is.
-    Every server must answer it since revision 2026-07-28. (Chapter 10)
+    Every server must answer it since revision 2026-07-28.
+    ([Chapter 10](chapters/10-transports-state-and-scale.md))
 
 Session
 :   In revisions before 2026-07-28, the state a client and server shared from
@@ -351,12 +386,19 @@ stdio and Streamable HTTP
 :   The two standard ways to connect to an MCP server. With *stdio*, the host
     starts the server as a local program and talks to it through standard
     input and output. With *Streamable HTTP*, the server runs elsewhere and is
-    reached over HTTPS. (Chapter 10)
+    reached over HTTPS.
+    ([Chapter 10](chapters/10-transports-state-and-scale.md))
+
+Step-up authorization
+:   Asking the user for more consent when a call needs a scope the token
+    does not have. The server answers `403` with `insufficient_scope` and the
+    scopes the call needs, and the client gets a new token.
+    ([Chapter 11](chapters/11-authorization.md))
 
 Subscription
 :   A long-running request, `subscriptions/listen`, through which a client
     asks to be told when the server's lists or resources change.
-    (Chapter 10)
+    ([Chapter 10](chapters/10-transports-state-and-scale.md))
 
 Task (MCP)
 :   A long-running request that the client can check on, and cancel, later.
@@ -371,12 +413,18 @@ Task (MCP)
 Token
 :   The unit in which models read text and providers charge for it: a word or
     part of a word. The same text yields a different number of tokens in
-    different models. Not to be confused with an access token. (Chapter 14)
+    different models. Not to be confused with an access token.
+    ([Chapter 14](chapters/14-token-costs.md))
+
+Token budget
+:   The most tokens a tool result, or a server's tool definitions, may take,
+    decided as part of the design, enforced in code, and checked in tests.
+    ([Chapter 14](chapters/14-token-costs.md))
 
 Token passthrough
 :   An MCP server forwarding the token it received to another service. The
     MCP specification forbids it: a token must be issued for the service that
-    accepts it. (Chapter 11)
+    accepts it. ([Chapter 11](chapters/11-authorization.md))
 
 Tool (MCP)
 :   An operation that a server offers, described by a name, a description,
@@ -399,7 +447,7 @@ Tool error
 Tool poisoning
 :   Hiding instructions for the model in a tool's name, description, or
     schema. A *rug pull* changes a server's tools after the user has approved
-    the server. (Chapter 12)
+    the server. ([Chapter 12](chapters/12-security.md))
 
 `x-mcp-header`
 :   A marking on a tool parameter that makes clients copy its value into an
@@ -417,14 +465,17 @@ Tool poisoning
 | ASCII | American Standard Code for Information Interchange: the basic set of Latin letters, digits, and punctuation |
 | ASGI | Asynchronous Server Gateway Interface: the standard interface between Python web servers and web applications |
 | CSV | Comma-separated values: a plain-text format for tables |
+| DNS | Domain Name System: translates host names into IP addresses |
 | GCM | Galois/Counter Mode: a way of using AES that encrypts data and detects any change to it |
 | HTTP | Hypertext Transfer Protocol |
 | HTTPS | HTTP over an encrypted (TLS) connection |
 | ID-JAG | Identity Assertion JWT Authorization Grant: a signed statement from a company's identity provider that a client exchanges for an access token |
 | IDE | Integrated development environment |
 | IdP | Identity provider: the service where users log in |
+| IP | Internet Protocol: an IP address identifies a computer on a network |
 | ISO | International Organization for Standardization |
 | JSON | JavaScript Object Notation |
+| JWT | JSON Web Token: a signed token that a server can check without asking the issuer |
 | MCP | Model Context Protocol |
 | MCPB | MCP Bundle: a package format for local MCP servers |
 | MIME | Multipurpose Internet Mail Extensions: the standard names for types of content, such as `application/pdf` |
@@ -432,6 +483,8 @@ Tool poisoning
 | OIDC | OpenID Connect: user login built on OAuth 2 |
 | PDF | Portable Document Format |
 | PKCE | Proof Key for Code Exchange: protects the OAuth login flow against stolen codes |
+| REST | Representational State Transfer: the common style for HTTP APIs |
+| RFC | Request for Comments: an Internet standard document |
 | RPC | Remote procedure call |
 | SDK | Software development kit |
 | SEP | Specification Enhancement Proposal: a proposed change to MCP |
@@ -440,4 +493,5 @@ Tool poisoning
 | TLS | Transport Layer Security |
 | URI | Uniform Resource Identifier |
 | URL | Uniform Resource Locator |
+| UTC | Coordinated Universal Time |
 | YAML | YAML Ain't Markup Language: a plain-text format for structured data |
