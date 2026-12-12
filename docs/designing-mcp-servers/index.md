@@ -20,6 +20,12 @@ the demo:
 - What stops a malicious document from turning the server against its user?
 - Will next year's change break the agents that rely on the server today?
 
+<div class="web-only" markdown>
+
+[:lucide-file-down: Download as PDF](designing-mcp-servers.pdf){ .md-button .md-button--primary }
+
+</div>
+
 ## The idea in one picture
 
 The book makes one central argument: **an MCP server is a user interface
