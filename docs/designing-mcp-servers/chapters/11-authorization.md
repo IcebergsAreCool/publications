@@ -13,7 +13,10 @@
     - The token names the user. Every tool still checks what that user may
       do with the object at hand.
     - Tokens without a user, from machine clients, get rights you defined
-      for them. A token is never passed on to another system.
+      for them.
+    - A token is never passed on. To call another API for the user, the
+      server exchanges it for a token issued for that API, for the same
+      user.
 
 The orders server worked on the developer's laptop without any login. On
 its first day as a remote server, a question comes up that the laptop never
@@ -474,6 +477,156 @@ The second way makes your server a deputy that acts with more rights than
 the user has. It must check the user's rights itself before every call
 (Chapter 12).
 
+### From the MCP server to a REST API
+
+A user asks the assistant what they paid for an order. The client calls
+`get_payments` on the orders server, with the user's token for the orders
+server. The payments live in the payment service, a REST API that the
+same identity provider protects. The payment service must learn which
+user the request is for, and that the user allowed it. So the orders
+server forwards the user's authorization, not the user's token: it
+exchanges the token for a new one, issued for the payment service, for
+the same user. In the diagram, token 1 is the user's token for the orders
+server, and token 2 the new one for the payment service.
+
+```mermaid
+sequenceDiagram
+    participant C as Client in the host
+    participant S as Orders server (MCP)
+    participant A as Authorization server
+    participant P as Payment service (REST)
+    C->>S: get_payments, token 1
+    S->>S: check token 1
+    S->>A: exchange token 1
+    A-->>S: token 2, same user
+    S->>P: GET /payments, token 2
+    P->>P: check token 2 and the user's rights
+    P-->>S: payments
+    S-->>C: result
+```
+
+The exchange is an ordinary request to the authorization server's token
+endpoint, defined in RFC 8693:
+
+```python
+import os
+
+import httpx
+
+from mcp.server.auth.middleware.auth_context import get_access_token
+from mcp.server.mcpserver.exceptions import ToolError
+
+from server import ISSUER, mcp
+
+TOKEN_ENDPOINT = f"{ISSUER}/oauth/token"
+PAYMENTS = "https://payments.shop.example"
+ORDERS_SERVER = httpx.BasicAuth("orders-mcp", os.environ["ORDERS_MCP_SECRET"])  # its own client ID
+
+http = httpx.AsyncClient(timeout=10)
+
+
+async def token_for_payments(scope: str) -> str:
+    """Exchange the user's token for one that the payment service accepts, for the same user."""
+    user_token = get_access_token()
+    if user_token is None or user_token.subject is None:
+        raise ToolError("This tool works only for a signed-in user.")
+    response = await http.post(
+        TOKEN_ENDPOINT,
+        auth=ORDERS_SERVER,  # the orders server proves who it is
+        data={
+            "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+            "subject_token": user_token.token,  # and for whom it asks
+            "subject_token_type": "urn:ietf:params:oauth:token-type:access_token",
+            "resource": PAYMENTS,  # the new token is valid at the payment service only
+            "scope": scope,
+        },
+    )
+    if response.status_code != 200:
+        raise ToolError("The payments of this user cannot be shown. Tell the user, and stop.")
+    return response.json()["access_token"]
+
+
+@mcp.tool()
+async def get_payments(order_number: str) -> str:
+    """Show the payments and refunds for one of the user's orders."""
+    token = await token_for_payments("payments:read")
+    response = await http.get(
+        f"{PAYMENTS}/payments",
+        params={"order": order_number},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    if response.status_code in (403, 404):  # the payment service checked the user's rights
+        raise ToolError(f"There are no payments for order {order_number} for this user.")
+    if response.status_code != 200:
+        raise ToolError("The payment service is not available. Tell the user to try again later.")
+    lines = [f"{p['date']} {p['kind']} {p['amount']} {p['currency']}" for p in response.json()]
+    return "\n".join(lines) or f"Order {order_number} has no payments yet."
+```
+
+The request names two parties. The orders server authenticates as itself,
+with its own client ID and secret at the authorization server; a signed
+key (`private_key_jwt`) avoids the shared secret. The user's token, as
+`subject_token`, says for whom it asks. `resource` names the payment
+service, and `scope` the least that the call needs. The authorization
+server then decides:
+
+- **Whether the user's token is valid,** and still active.
+- **Whether the orders server may exchange tokens for the payment
+  service** at all. Its administrators set this per client and target;
+  without such a rule, the exchange is refused.
+- **Which scopes the new token gets:** never more than the user may have,
+  and only those the rule allows.
+
+The payment service receives a token like this one:
+
+```json
+{
+  "iss": "https://login.shop.example",
+  "aud": "https://payments.shop.example",
+  "sub": "user-4711",
+  "scope": "payments:read",
+  "act": {"sub": "orders-mcp"},
+  "exp": 1796212800
+}
+```
+
+- **The payment service checks it** as the MCP server checks its own:
+  signature, issuer, its own address as the audience, expiry, and scope.
+  Then it applies its own rules to `user-4711`, and finds whether the
+  order is theirs. The user's rights are checked where the data is, so a
+  bug in the orders server cannot show one user another user's payments.
+- **The user stays the user.** `sub` names the same person. Many
+  authorization servers also name the orders server in the `act` claim,
+  the *actor*, so that the payment service and its audit log can tell a
+  request through the orders server from one by the user's own app.
+- **The new token is narrow and short-lived.** Ask for the scope that the
+  call needs, not for everything the user has. To spare the authorization
+  server a request per call, cache the new token for the same incoming
+  token until shortly before it expires; never share it between users.
+- **Failures are tool errors in plain words.** A refused exchange, a `403`,
+  or a `404` tells the model what to tell the user, not why; the details
+  go to the server's log. Someone else's order gets the same answer as an
+  order that does not exist.
+- **The order number is a query parameter,** which `httpx` encodes, and
+  not part of the path, where `../admin` would change the endpoint that
+  the server calls (Chapter 12).
+- **Neither token reaches the model,** in results, errors, or logs
+  (Chapter 18).
+
+Many identity providers support token exchange, some under another name,
+such as the on-behalf-of flow of Microsoft Entra ID, which follows the
+same idea with its own parameters. Check what yours supports before you
+design around it.
+
+Two cases need another way. A REST API that cannot take such tokens, such
+as an older internal service that knows only API keys, gets the second way
+of the table: the orders server calls with its own credentials and sends
+the user's ID along, and the API accepts that ID only from callers it has
+authenticated as trusted services. The orders server then checks the
+user's rights to every object before every call. And a third party's API,
+behind another identity provider, does not accept tokens from yours: the
+user connects their account there, the third way of the table.
+
 ## Testing authorization
 
 The SDK's in-memory client skips authorization entirely: there is no HTTP,
@@ -587,6 +740,8 @@ service callers. Chapter 15 covers testing in general.
   and checks the user's right to the object at hand.
 - [ ] Machine clients act as service accounts with rights defined for
   them, and their actions are logged.
-- [ ] No token is passed on. Downstream systems get tokens of their own.
+- [ ] No token is passed on. Calls to other APIs for the user carry a
+  token exchanged for that API, with the narrowest scope, and the API
+  checks the user's rights itself.
 - [ ] Authorization is tested over HTTP, with missing, expired, foreign,
   and insufficient tokens.

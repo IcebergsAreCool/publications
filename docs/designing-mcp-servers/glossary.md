@@ -473,6 +473,12 @@ Token budget
     decided as part of the design, enforced in code, and checked in tests.
     ([Chapter 14](chapters/14-token-costs.md))
 
+Token exchange
+:   An OAuth request (RFC 8693) in which a server trades the token it
+    received for a new one, issued for another service, for the same user.
+    It is how an MCP server calls another API for the user without passing
+    the user's token on. ([Chapter 11](chapters/11-authorization.md))
+
 Token passthrough
 :   An MCP server forwarding the token it received to another service. The
     MCP specification forbids it: a token must be issued for the service that
