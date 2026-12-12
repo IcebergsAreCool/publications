@@ -362,9 +362,10 @@ The extension leaves open whether every user sees the same skills. Nothing
 stops a server from offering a skill for closing a sprint only to project
 leads, or a skill per tenant with that tenant's format. If you do:
 
-- **Mark the list as private.** A list that depends on the user must say
-  `"cacheScope": "private"`, or a shared cache may serve one user's skills
-  to another.
+- **Mark the list as private.** If the skills depend on the user, your
+  server must return `"cacheScope": "private"` in its `skills/list` and
+  `skills/get` results. Otherwise a shared cache may serve one user's
+  skills to another.
 - **Answer `skills/get` and `resources/read` the same way.** A skill that
   the user does not see in the list does not exist for them: the same
   error -32602, the same "not found" for its files.
