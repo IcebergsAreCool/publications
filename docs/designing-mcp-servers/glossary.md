@@ -6,6 +6,10 @@ of an entry explains the term in depth. Abbreviations are listed at the
 
 ## Terms
 
+Agent
+:   A model in a host that works toward a goal by deciding for itself which
+    tools to call. ([Chapter 01](chapters/01-what-an-mcp-server-is-for.md))
+
 Agent Skills format
 :   An open format for skills: a folder with a `SKILL.md` file, which starts
     with a short header (frontmatter) giving at least the skill's `name` and
@@ -96,6 +100,12 @@ Extension
     server opt in. Official extensions include Tasks, MCP Apps, and Skills.
     (Chapter 03)
 
+Goal
+:   Something a user wants done, written as a sentence the user would say,
+    such as "Where is my order?". A server's tools follow from its goals. Not
+    to be confused with an MCP task.
+    ([Chapter 02](chapters/02-scope-and-shape.md))
+
 Handle
 :   An identifier that the server creates and returns in a tool result, so
     that later calls can refer to something the server keeps, such as an
@@ -107,7 +117,7 @@ Host, client, and server
 :   The *host* is the AI application a person works with, such as a desktop
     assistant, an IDE, or a chat app. It holds one MCP *client* for each
     *server* it connects to. The server offers tools, resources, and prompts.
-    (Chapter 01)
+    ([Chapter 01](chapters/01-what-an-mcp-server-is-for.md))
 
 Input-required result
 :   A result that says the server needs something before it can answer, such
@@ -123,7 +133,7 @@ Instructions (server)
 JSON-RPC
 :   The message format MCP uses. A request names a method and carries
     parameters and an ID; the response carries a result or an error.
-    (Chapter 01)
+    ([Chapter 01](chapters/01-what-an-mcp-server-is-for.md))
 
 JSON Schema
 :   The standard for describing JSON data. MCP uses it, in its 2020-12
@@ -132,6 +142,12 @@ JSON Schema
 Load shedding
 :   Turning some requests away on purpose when the server is overloaded, so
     that the rest are still answered in time. (Chapter 13)
+
+Local and remote server
+:   A *local* server runs on the user's own computer, started by their AI
+    application, and is reached over stdio. A *remote* server runs on the
+    provider's infrastructure and is reached over Streamable HTTP.
+    ([Chapter 02](chapters/02-scope-and-shape.md))
 
 MCP Apps
 :   An official extension through which a tool can come with an interactive
@@ -151,11 +167,17 @@ MCP Registry
 Model Context Protocol
 :   Usually shortened to MCP. An open protocol through which AI applications
     connect to servers that offer tools, resources, and prompts.
-    (Chapter 01)
+    ([Chapter 01](chapters/01-what-an-mcp-server-is-for.md))
 
 Off switch
 :   A setting that turns off one tool, one client, or one user at once,
     without a new release. Also called a *kill switch*. (Chapter 13)
+
+OpenAPI
+:   A standard format for describing REST APIs. Tools can generate an MCP
+    server from an OpenAPI document, one tool for each operation, but such a
+    server is rarely good for models.
+    ([Chapter 02](chapters/02-scope-and-shape.md))
 
 Output schema and structured content
 :   A tool's *output schema* describes the JSON data in its results; that
@@ -234,6 +256,12 @@ Scope
     `tickets:write`. Scopes limit what a client may do *for* the user. They
     never give the user rights they do not already have. (Chapter 11)
 
+Server brief
+:   A one-page summary of what a server is for: its purpose, users, goals,
+    scope, deployment, identity, data, consequential actions, owner, and
+    measures of success. Written before the first tool.
+    ([Chapter 02](chapters/02-scope-and-shape.md))
+
 Server card
 :   A metadata document that describes a server, such as its name, version,
     address, and capabilities, so that clients and registries can learn about
@@ -244,6 +272,13 @@ Server card
 :   The request through which a client learns which protocol revisions,
     capabilities, and extensions a server supports, and who the server is.
     Every server must answer it since revision 2026-07-28. (Chapter 10)
+
+Session
+:   In revisions before 2026-07-28, the state a client and server shared from
+    the opening handshake (`initialize`) until the connection ended. Over
+    HTTP it was identified by the `Mcp-Session-Id` header. Revision
+    2026-07-28 removed sessions.
+    ([Chapter 01](chapters/01-what-an-mcp-server-is-for.md))
 
 Skill
 :   A packaged set of instructions that teaches an agent how to combine tools

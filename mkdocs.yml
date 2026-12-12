@@ -145,5 +145,8 @@ nav:
         - Glossary: modern-business-applications-java/glossary.md
   - Designing MCP Servers:
       - designing-mcp-servers/index.md
+      - "Part I: Decide what to build":
+        - "01 What an MCP server is for": designing-mcp-servers/chapters/01-what-an-mcp-server-is-for.md
+        - "02 Scope and shape": designing-mcp-servers/chapters/02-scope-and-shape.md
       - Reference:
         - Glossary: designing-mcp-servers/glossary.md

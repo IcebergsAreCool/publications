@@ -271,12 +271,14 @@ stands for.
 
 ### Part I: Decide what to build
 
-- **01 — What an MCP server is for:** hosts, clients, and servers; the four
-  readers of a server; how the stateless protocol works; and when a REST
+- [01 — What an MCP server is for](chapters/01-what-an-mcp-server-is-for.md):
+  hosts, clients, and servers; what a server sees and what it does not; who
+  reads what it sends; how the stateless protocol works; and when a REST
   API, a command-line tool, or a skill on its own is the better answer.
-- **02 — Scope and shape:** starting from the tasks agents should do; one
-  server or several; wrapping an existing API versus designing for agents;
-  local versus remote; and who owns and runs the server.
+- [02 — Scope and shape](chapters/02-scope-and-shape.md): starting from the
+  goals users want agents to reach; a tool for each goal rather than for
+  each endpoint; wrapping an existing API; one server or several; local,
+  remote, or both; who owns and runs the server; and a one-page brief.
 
 ### Part II: Design what the model sees
 
@@ -284,10 +286,11 @@ stands for.
   fits which need, and who controls each: the model, the host, or the user.
   MCP Apps for interactive views, where skills and tasks fit, and the
   deprecated features not to build on.
-- **04 — Designing tools:** tasks instead of endpoints; how many tools a
-  model can handle; names that stay clear among other servers' tools;
-  descriptions that say when, and when not, to use a tool; server
-  instructions; and annotations as hints, not guarantees.
+- **04 — Designing tools:** tools for user goals instead of endpoints, and
+  how coarse or fine each should be; how many tools a model can handle;
+  names that stay clear among other servers' tools; descriptions that say
+  when, and when not, to use a tool; server instructions; and annotations as
+  hints, not guarantees.
 - **05 — Input schemas:** few required parameters, enumerations, and
   defaults; identifiers the model can actually get hold of; validation with
   messages the model can act on; and parameters mirrored into headers for
