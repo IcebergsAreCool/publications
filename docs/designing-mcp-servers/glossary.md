@@ -31,6 +31,12 @@ Audience
     the server they want a token for with the `resource` parameter.
     ([Chapter 11](chapters/11-authorization.md))
 
+Audit record
+:   A record of a consequential action: who did it, on whose behalf, with which
+    client and scopes, and with what outcome. Unlike operational logs, it names
+    the user, and it is kept apart from them, with stricter access.
+    ([Chapter 18](chapters/18-operations.md))
+
 Authorization server
 :   The service that lets the user log in and issues tokens, usually the
     company's identity provider. An MCP server is not an authorization
@@ -96,6 +102,11 @@ Concurrency limit
     overall or per user, client, or tool. Requests beyond it wait briefly or
     are turned away. ([Chapter 13](chapters/13-managing-load.md))
 
+Conformance suite
+:   The MCP project's tests that check whether a server or a client follows the
+    specification, for each protocol revision.
+    ([Chapter 15](chapters/15-testing.md))
+
 Confused deputy
 :   A server that has more rights than its caller, and is tricked into using
     them on the caller's behalf. ([Chapter 12](chapters/12-security.md))
@@ -116,12 +127,24 @@ Context window
     connected servers share it with the conversation itself.
     ([Chapter 14](chapters/14-token-costs.md))
 
+Deprecation
+:   The announcement that a feature, a tool, or a skill will be removed,
+    together with what to use instead. MCP keeps a deprecated feature for at
+    least twelve months before a revision may remove it.
+    ([Chapter 17](chapters/17-versioning-and-change.md))
+
 DNS rebinding
 :   An attack through which a web page in the user's browser reaches a server
     on the user's own computer: the attacker's host name first points to the
     attacker's server, then to `127.0.0.1`. A local HTTP server defends
     itself by checking the `Host` and `Origin` headers.
     ([Chapter 12](chapters/12-security.md))
+
+Dual-era server
+:   A server that serves both clients of the older protocol revisions, which
+    start with an initialize handshake, and clients of 2026-07-28 and later,
+    which send every request on its own.
+    ([Chapter 17](chapters/17-versioning-and-change.md))
 
 Dynamic Client Registration
 :   OAuth clients registering themselves with an authorization server at run
@@ -144,6 +167,12 @@ Enterprise-managed authorization
     signed statement of their identity (an ID-JAG), and that statement for
     an access token, without a consent screen for each server.
     ([Chapter 11](chapters/11-authorization.md))
+
+Evaluation
+:   A test in which real models use the server for realistic tasks. It measures
+    whether they choose the right tools, pass the right arguments, and finish
+    the task, and how many tokens that takes.
+    ([Chapter 16](chapters/16-evaluating-with-models.md))
 
 Extension
 :   An optional addition to MCP outside the core protocol, with a name such
@@ -213,12 +242,13 @@ MCP Apps
 MCP Bundle
 :   A ZIP archive that contains a local MCP server and a `manifest.json`
     describing it, so that a host can install the server in one step. The
-    file extension is `.mcpb`. (Chapter 19)
+    file extension is `.mcpb`.
+    ([Chapter 19](chapters/19-distribution-and-discovery.md))
 
 MCP Registry
 :   The official public catalog of MCP servers. Each server is described in a
     `server.json` file. Companies can run their own registries for their
-    internal servers. (Chapter 19)
+    internal servers. ([Chapter 19](chapters/19-distribution-and-discovery.md))
 
 Mirrored headers
 :   HTTP headers that repeat parts of an MCP request's body, such as
@@ -231,6 +261,12 @@ Model Context Protocol
 :   Usually shortened to MCP. An open protocol through which AI applications
     connect to servers that offer tools, resources, and prompts.
     ([Chapter 01](chapters/01-what-an-mcp-server-is-for.md))
+
+Namespace (MCP Registry)
+:   The first part of a server's name in the MCP Registry, such as
+    `io.github.example/` or `example.shop/`. Only the owner of that GitHub
+    account or domain can publish under it.
+    ([Chapter 19](chapters/19-distribution-and-discovery.md))
 
 Off switch
 :   A setting that turns off one tool, one client, or one user at once,
@@ -286,7 +322,12 @@ Protected resource metadata
 Protocol revision
 :   A dated version of the MCP specification, such as 2026-07-28. Client and
     server agree on one revision, and since 2026-07-28 every request names
-    it. (Chapter 17)
+    it. ([Chapter 17](chapters/17-versioning-and-change.md))
+
+Pseudonym
+:   A stand-in for a user's identity in logs, computed with a keyed hash, so
+    that the same user always gets the same pseudonym without being named.
+    ([Chapter 18](chapters/18-operations.md))
 
 Rate limit
 :   A cap on how many requests a caller may send in a period. An MCP server
@@ -337,6 +378,12 @@ Scope
     never give the user rights they do not already have.
     ([Chapter 11](chapters/11-authorization.md))
 
+Semantic conventions (OpenTelemetry)
+:   OpenTelemetry's agreed names for spans, metrics, and their attributes, so
+    that monitoring tools can read telemetry from any software. The conventions
+    for MCP are still in development at the time of writing.
+    ([Chapter 18](chapters/18-operations.md))
+
 Server brief
 :   A one-page summary of what a server is for: its purpose, users, goals,
     scope, deployment, identity, data, consequential actions, owner, and
@@ -348,12 +395,17 @@ Server card
     version, description, and the addresses where it can be reached, so that
     clients and registries can learn about it before they connect. It lists
     no tools and no capabilities. An extension in beta at the time of
-    writing. (Chapter 19)
+    writing. ([Chapter 19](chapters/19-distribution-and-discovery.md))
 
 Server-side request forgery
 :   Making a server fetch an address the attacker chose, such as an internal
     service or the cloud's credential endpoint, with the server's own network
     access. Usually shortened to SSRF. ([Chapter 12](chapters/12-security.md))
+
+`server.json`
+:   The file that describes a server in the MCP Registry: its name, description,
+    version, and the packages or URLs through which it can be used.
+    ([Chapter 19](chapters/19-distribution-and-discovery.md))
 
 `server/discover`
 :   The request through which a client learns which protocol revisions,
@@ -449,6 +501,17 @@ Tool poisoning
     schema. A *rug pull* changes a server's tools after the user has approved
     the server. ([Chapter 12](chapters/12-security.md))
 
+Trace context
+:   The identifiers that join the spans of one request, across programs, into
+    one trace. MCP carries them in a request's `_meta`, as `traceparent` and
+    `tracestate` in the W3C format. ([Chapter 18](chapters/18-operations.md))
+
+Trusted publishing
+:   Publishing a package from a build pipeline that proves its identity to the
+    package registry with a short-lived token, so that no secret is stored. PyPI
+    supports it, and the MCP Registry accepts the same kind of proof from GitHub
+    Actions. ([Chapter 19](chapters/19-distribution-and-discovery.md))
+
 `x-mcp-header`
 :   A marking on a tool parameter that makes clients copy its value into an
     HTTP header named `Mcp-Param-` and a name, so that gateways can route and
@@ -488,10 +551,12 @@ Tool poisoning
 | RPC | Remote procedure call |
 | SDK | Software development kit |
 | SEP | Specification Enhancement Proposal: a proposed change to MCP |
+| SHA-256 | Secure Hash Algorithm with 256 bits: computes a fingerprint that changes whenever a file changes |
 | SSE | Server-sent events: a way for a server to stream messages over one HTTP response |
 | SSRF | Server-side request forgery: making a server fetch a URL the attacker chose |
 | TLS | Transport Layer Security |
 | URI | Uniform Resource Identifier |
 | URL | Uniform Resource Locator |
 | UTC | Coordinated Universal Time |
+| W3C | World Wide Web Consortium: the body that sets web standards |
 | YAML | YAML Ain't Markup Language: a plain-text format for structured data |

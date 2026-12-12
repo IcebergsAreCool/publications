@@ -358,22 +358,22 @@ stands for.
 
 ### Part V: Ship and evolve
 
-- **15 — Testing:** protocol tests, the tool list and the skill manifests as
+- [15 — Testing](chapters/15-testing.md): protocol tests, the tool list and the skill manifests as
   contracts under test, tests over the in-memory client and over real
   transports, compatibility with several hosts and protocol revisions,
   security tests, and load tests that behave like agents.
-- **16 — Evaluating with models:** measuring whether models pick the right
+- [16 — Evaluating with models](chapters/16-evaluating-with-models.md): measuring whether models pick the right
   tool, pass the right arguments, follow a skill, and finish the task, at
   what cost in tokens, across models and hosts; and treating descriptions
   and skills as code that needs regression tests.
-- **17 — Versioning and change:** supporting several protocol revisions;
+- [17 — Versioning and change](chapters/17-versioning-and-change.md): supporting several protocol revisions;
   adding, changing, and retiring tools and skills without breaking agents;
   telling clients about changes; and following the protocol's own
   deprecations and extensions.
-- **18 — Operations:** traces from host to server and beyond, metrics per
+- [18 — Operations](chapters/18-operations.md): traces from host to server and beyond, metrics per
   tool and per task, including the size of results in tokens, logs without
   personal data, alerts on load and limits, and handling incidents.
-- **19 — Distribution and discovery:** server metadata, the MCP Registry and
+- [19 — Distribution and discovery](chapters/19-distribution-and-discovery.md): server metadata, the MCP Registry and
   company registries, server cards, bundles for local servers, documentation
   for the people who install a server, and the signals that make a server
   trustworthy.

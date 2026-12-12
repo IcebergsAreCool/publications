@@ -79,6 +79,7 @@
 *[SCRAM]: Salted Challenge Response Authentication Mechanism: a password-based login, used here for Kafka
 *[SDK]: Software development kit
 *[SEP]: Specification Enhancement Proposal (MCP)
+*[SHA-256]: Secure Hash Algorithm with 256 bits: computes a fingerprint that changes whenever a file changes
 *[SLA]: Service-level agreement
 *[SPA]: Single-page application
 *[SQL]: Structured Query Language
@@ -90,5 +91,6 @@
 *[URI]: Uniform Resource Identifier
 *[URL]: Uniform Resource Locator
 *[UTC]: Coordinated Universal Time
+*[W3C]: World Wide Web Consortium: the body that sets web standards
 *[XSS]: Cross-site scripting: getting a browser to run an attacker's script
 *[YAML]: YAML Ain't Markup Language: a plain-text format for structured data

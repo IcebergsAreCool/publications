@@ -5,8 +5,8 @@
       systems behind it. MCP carries trace context in `_meta`, and the SDK
       creates a span for every request.
     - Measure per tool: calls, errors, duration, and the size of results in
-      tokens. Measure per client: calls, refusals, and the protocol
-      revision.
+      tokens, and the protocol revision of requests. Count per client and
+      per user from the logs.
     - Log every tool call without its arguments and results. They contain
       personal data, and content written by others. Name users by
       pseudonyms.
@@ -53,7 +53,7 @@ The Python SDK creates a span for every request it receives, with no code
 of yours: a span named after the method and the tool, such as `tools/call
 get_order`, with the attributes `mcp.method.name`, `mcp.protocol.version`,
 `jsonrpc.request.id`, and, for tool calls, `gen_ai.tool.name`. A tool
-error marks the span as failed. When the request carries trace context,
+error sets the attribute `error.type`. When the request carries trace context,
 the span continues the host's trace; otherwise it starts a new one.
 
 The SDK only uses OpenTelemetry's API. Nothing is sent anywhere until the
@@ -92,7 +92,7 @@ which are still in development. Some details differ between the
 conventions and the SDK, such as the value that marks a tool error, so
 build dashboards on what your server actually records.
 
-## Metrics per tool and per client
+## Metrics per tool
 
 The SDK's spans give durations per request, but averages over spans hide
 what the story at the start of this chapter needed: the slow tool and the
@@ -179,8 +179,8 @@ It records two metrics:
 
 Metric attributes must have few values. Tools, methods, outcomes, and
 revisions are fine. User IDs are not: they make a metric as large as the
-user base, and they are personal data. Calls per user belong in logs and
-traces, where they can be counted when needed.
+user base, and they are personal data. Calls per user and per client
+belong in the logs, where monitoring systems can count them when needed.
 
 The SDK hands the middleware the result as a plain dictionary in the
 form it will be sent; results from other middleware, such as the limits of
@@ -240,8 +240,8 @@ What it leaves out matters as much as what it contains:
   data.
 - **The trace ID,** which joins the line to the trace, and the trace to
   the host's.
-- **No tokens and no secrets,** ever. The SDK's own logs do not contain
-  them either; check any library you add.
+- **No tokens and no secrets,** ever. Check what the libraries you use
+  log, especially at debug level.
 
 Consequential actions also need an audit record: who did what, on whose
 behalf, with which client and scopes, and the outcome. That record names

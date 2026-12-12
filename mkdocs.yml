@@ -163,5 +163,11 @@ nav:
         - "12 Security": designing-mcp-servers/chapters/12-security.md
         - "13 Managing load": designing-mcp-servers/chapters/13-managing-load.md
         - "14 Token costs": designing-mcp-servers/chapters/14-token-costs.md
+      - "Part V: Ship and evolve":
+        - "15 Testing": designing-mcp-servers/chapters/15-testing.md
+        - "16 Evaluating with models": designing-mcp-servers/chapters/16-evaluating-with-models.md
+        - "17 Versioning and change": designing-mcp-servers/chapters/17-versioning-and-change.md
+        - "18 Operations": designing-mcp-servers/chapters/18-operations.md
+        - "19 Distribution and discovery": designing-mcp-servers/chapters/19-distribution-and-discovery.md
       - Reference:
         - Glossary: designing-mcp-servers/glossary.md
