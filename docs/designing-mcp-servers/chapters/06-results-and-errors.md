@@ -372,6 +372,28 @@ MCP has two kinds of errors:
 | Who sees it | The host, which may pass it on to the model | The model: the specification asks hosts to pass tool errors on, so that the model can correct itself |
 | In the Python SDK | `MCPError`, and what the SDK raises itself | `ToolError` |
 
+A protocol error carries a numeric `code`, a `message`, and optionally
+`data`. The specification lists the codes in its
+[schema reference](https://modelcontextprotocol.io/specification/2026-07-28/schema#errors):
+the five that JSON-RPC defines, and three that MCP adds.
+
+| Code | Meaning | Typical cause |
+| --- | --- | --- |
+| `-32700` | Parse error | The body is not valid JSON |
+| `-32600` | Invalid request | The JSON is not a valid JSON-RPC request |
+| `-32601` | Method not found | The server does not offer the method |
+| `-32602` | Invalid params | Wrong parameters, such as an unknown resource, skill, or task, or an invalid request state (Chapters 03 and 07–09) |
+| `-32603` | Internal error | The server failed while handling the request |
+| `-32020` | Header mismatch | HTTP headers are missing or do not match the body (Chapter 05) |
+| `-32021` | Missing required client capability | The request needs a capability that the client did not declare (Chapter 09) |
+| `-32022` | Unsupported protocol version | The server does not support the request's revision (Chapter 17) |
+
+The SDK sends most of these by itself, for requests it cannot process. When
+you raise an `MCPError` yourself, use a code from this list, with a message
+of one short sentence, as the specification asks. Do not invent codes of
+your own: hosts do not know what they mean, and the model may never see
+them.
+
 Almost every error a tool author writes is a tool error. In the Python SDK,
 what a tool raises decides what the model sees:
 
