@@ -30,6 +30,11 @@ Authorization server
     company's identity provider. An MCP server is not an authorization
     server; it accepts the tokens one issues. (Chapter 11)
 
+Budget
+:   A limit on the total cost that a user, a client, or a tenant may cause in
+    a period. It counts what calls really cost, such as weighted tool calls
+    or model tokens, not only the number of requests. (Chapter 13)
+
 Cache hint
 :   The fields `ttlMs` and `cacheScope` on lists, on resource contents, and
     on the result of `server/discover`. They say how long a client may reuse
@@ -42,11 +47,22 @@ Capability
     its capabilities with every request, and the server announces its own
     through `server/discover`. (Chapter 10)
 
+Circuit breaker
+:   A guard in front of a system the server depends on. After too many
+    failures, it stops sending requests there for a while, so the struggling
+    system gets time to recover and callers get a fast answer instead of a
+    slow failure. (Chapter 13)
+
 Client ID Metadata Document
 :   A JSON document at an HTTPS address that describes an OAuth client. The
     address itself serves as the client's ID. It lets an authorization server
     accept an MCP client it has never seen before, and it is the way MCP
     recommends for clients to register. (Chapter 11)
+
+Concurrency limit
+:   The highest number of requests the server works on at the same time,
+    overall or per user, client, or tool. Requests beyond it wait briefly or
+    are turned away. (Chapter 13)
 
 Confused deputy
 :   A server that has more rights than its caller, and is tricked into using
@@ -108,6 +124,10 @@ JSON Schema
 :   The standard for describing JSON data. MCP uses it, in its 2020-12
     version, for the inputs and outputs of tools. (Chapter 05)
 
+Load shedding
+:   Turning some requests away on purpose when the server is overloaded, so
+    that the rest are still answered in time. (Chapter 13)
+
 MCP Apps
 :   An official extension through which a tool can come with an interactive
     user interface: an HTML page that the host shows in a sandbox.
@@ -116,17 +136,21 @@ MCP Apps
 MCP Bundle
 :   A ZIP archive that contains a local MCP server and a `manifest.json`
     describing it, so that a host can install the server in one step. The
-    file extension is `.mcpb`. (Chapter 17)
+    file extension is `.mcpb`. (Chapter 18)
 
 MCP Registry
 :   The official public catalog of MCP servers. Each server is described in a
     `server.json` file. Companies can run their own registries for their
-    internal servers. (Chapter 17)
+    internal servers. (Chapter 18)
 
 Model Context Protocol
 :   Usually shortened to MCP. An open protocol through which AI applications
     connect to servers that offer tools, resources, and prompts.
     (Chapter 01)
+
+Off switch
+:   A setting that turns off one tool, one client, or one user at once,
+    without a new release. Also called a *kill switch*. (Chapter 13)
 
 Output schema and structured content
 :   A tool's *output schema* describes the JSON data in its results; that
@@ -162,7 +186,12 @@ Protected resource metadata
 Protocol revision
 :   A dated version of the MCP specification, such as 2026-07-28. Client and
     server agree on one revision, and since 2026-07-28 every request names
-    it. (Chapter 15)
+    it. (Chapter 16)
+
+Rate limit
+:   A cap on how many requests a caller may send in a period. An MCP server
+    counts them per user, client, or tenant, because the protocol has no
+    sessions or connections to count. (Chapter 13)
 
 Resource (MCP)
 :   Content that a server offers for reading, identified by a URI, such as a
@@ -198,7 +227,7 @@ Server card
 :   A metadata document that describes a server, such as its name, version,
     address, and capabilities, so that clients and registries can learn about
     it before they connect. An extension in beta at the time of writing.
-    (Chapter 17)
+    (Chapter 18)
 
 `server/discover`
 :   The request through which a client learns which protocol revisions,
