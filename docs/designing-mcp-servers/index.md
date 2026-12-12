@@ -282,20 +282,20 @@ stands for.
 
 ### Part II: Design what the model sees
 
-- **03 — Tools, resources, prompts, and extensions:** which building block
+- [03 — Tools, resources, prompts, and extensions](chapters/03-tools-resources-prompts-and-extensions.md): which building block
   fits which need, and who controls each: the model, the host, or the user.
   MCP Apps for interactive views, where skills and tasks fit, and the
   deprecated features not to build on.
-- **04 — Designing tools:** tools for user goals instead of endpoints, and
+- [04 — Designing tools](chapters/04-designing-tools.md): tools for user goals instead of endpoints, and
   how coarse or fine each should be; how many tools a model can handle;
   names that stay clear among other servers' tools; descriptions that say
   when, and when not, to use a tool; server instructions; and annotations as
   hints, not guarantees.
-- **05 — Input schemas:** few required parameters, enumerations, and
+- [05 — Input schemas](chapters/05-input-schemas.md): few required parameters, enumerations, and
   defaults; identifiers the model can actually get hold of; validation with
   messages the model can act on; and parameters mirrored into headers for
   gateways.
-- **06 — Results and errors:** text and structured content, output schemas,
+- [06 — Results and errors](chapters/06-results-and-errors.md): text and structured content, output schemas,
   how much to return, pagination and truncation, resource links instead of
   large embedded content, marking content that comes from others, and errors
   that tell the model what to do next.

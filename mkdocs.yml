@@ -148,5 +148,10 @@ nav:
       - "Part I: Decide what to build":
         - "01 What an MCP server is for": designing-mcp-servers/chapters/01-what-an-mcp-server-is-for.md
         - "02 Scope and shape": designing-mcp-servers/chapters/02-scope-and-shape.md
+      - "Part II: Design what the model sees":
+        - "03 Tools, resources, prompts, and extensions": designing-mcp-servers/chapters/03-tools-resources-prompts-and-extensions.md
+        - "04 Designing tools": designing-mcp-servers/chapters/04-designing-tools.md
+        - "05 Input schemas": designing-mcp-servers/chapters/05-input-schemas.md
+        - "06 Results and errors": designing-mcp-servers/chapters/06-results-and-errors.md
       - Reference:
         - Glossary: designing-mcp-servers/glossary.md

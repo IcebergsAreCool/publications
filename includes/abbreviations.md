@@ -2,6 +2,7 @@
 *[ADR]: Architecture decision record
 *[AKS]: Azure Kubernetes Service
 *[API]: Application programming interface
+*[ASCII]: American Standard Code for Information Interchange: the basic set of Latin letters, digits, and punctuation
 *[ASGI]: Asynchronous Server Gateway Interface: the standard interface between Python web servers and web applications
 *[BCE]: Boundary-Control-Entity
 *[BFF]: Backend-for-frontend: a server-side part of your web app that holds the user's tokens
@@ -36,6 +37,7 @@
 *[IDE]: Integrated development environment
 *[IdP]: Identity provider: the service where users log in
 *[IETF]: Internet Engineering Task Force
+*[ISO]: International Organization for Standardization
 *[ITSM]: IT service management: how a company's IT departments handle incidents, requests, and changes
 *[JDBC]: Java Database Connectivity: the standard Java API for relational databases
 *[JIT]: Just-in-time compiler: the part of the JVM that compiles frequently used code while the application runs
@@ -50,6 +52,7 @@
 *[MCP]: Model Context Protocol: the open protocol AI agents use to call tools
 *[MCPB]: MCP Bundle: a package format for local MCP servers
 *[MFA]: Multi-factor authentication
+*[MIME]: Multipurpose Internet Mail Extensions: the standard names for types of content, such as application/pdf
 *[MRTR]: Multi round-trip request: MCP's way for a server to ask for input before it answers
 *[MSW]: Mock Service Worker: a library that answers HTTP requests in frontend tests
 *[mTLS]: Mutual TLS: both sides of a connection prove their identity with certificates
@@ -58,6 +61,7 @@
 *[ORM]: Object-relational mapper
 *[OTLP]: OpenTelemetry Protocol: the format for sending logs, metrics, and traces
 *[OWASP]: Open Worldwide Application Security Project
+*[PDF]: Portable Document Format
 *[PKCE]: Proof Key for Code Exchange: protects the OAuth login flow against stolen codes
 *[RBAC]: Role-based access control
 *[ReBAC]: Relationship-based access control

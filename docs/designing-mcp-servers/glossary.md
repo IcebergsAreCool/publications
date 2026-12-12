@@ -21,7 +21,8 @@ Annotations (tool)
     destroy data, whether calling it twice has the same effect as calling it
     once, and whether it reaches systems outside the server. Hosts use them,
     for example, to decide when to ask the user before a call. They are
-    claims, not guarantees, and never a security control. (Chapter 04)
+    claims, not guarantees, and never a security control.
+    ([Chapter 04](chapters/04-designing-tools.md))
 
 Audience
 :   The service a token is meant for. An MCP server accepts only tokens that
@@ -63,6 +64,12 @@ Client ID Metadata Document
     accept an MCP client it has never seen before, and it is the way MCP
     recommends for clients to register. (Chapter 11)
 
+Completion
+:   Suggestions for the value of a prompt argument or a resource template's
+    parameter, which the host asks for with `completion/complete` while the
+    user types.
+    ([Chapter 03](chapters/03-tools-resources-prompts-and-extensions.md))
+
 Concurrency limit
 :   The highest number of requests the server works on at the same time,
     overall or per user, client, or tool. Requests beyond it wait briefly or
@@ -75,6 +82,11 @@ Confused deputy
 Consequential action
 :   An action that is hard to undo or that affects other people, such as
     resolving a ticket, sending a message, or deleting data. (Chapter 07)
+
+Content block
+:   One piece of a tool result's content: text, an image, audio, a resource
+    link, or an embedded resource. Hosts give the content blocks to the
+    model. ([Chapter 06](chapters/06-results-and-errors.md))
 
 Context window
 :   The amount of text a model can take into account at once, measured in
@@ -98,7 +110,7 @@ Extension
 :   An optional addition to MCP outside the core protocol, with a name such
     as `io.modelcontextprotocol/tasks`. It is used only when both client and
     server opt in. Official extensions include Tasks, MCP Apps, and Skills.
-    (Chapter 03)
+    ([Chapter 03](chapters/03-tools-resources-prompts-and-extensions.md))
 
 Goal
 :   Something a user wants done, written as a sentence the user would say,
@@ -128,7 +140,9 @@ Input-required result
 
 Instructions (server)
 :   A text in which the server describes itself and how its tools fit
-    together. Hosts may pass it to the model. (Chapter 04)
+    together, returned in the `instructions` field of the `server/discover`
+    result. Hosts may pass it to the model.
+    ([Chapter 04](chapters/04-designing-tools.md))
 
 JSON-RPC
 :   The message format MCP uses. A request names a method and carries
@@ -137,7 +151,8 @@ JSON-RPC
 
 JSON Schema
 :   The standard for describing JSON data. MCP uses it, in its 2020-12
-    version, for the inputs and outputs of tools. (Chapter 05)
+    version, for the inputs and outputs of tools.
+    ([Chapter 05](chapters/05-input-schemas.md))
 
 Load shedding
 :   Turning some requests away on purpose when the server is overloaded, so
@@ -152,7 +167,7 @@ Local and remote server
 MCP Apps
 :   An official extension through which a tool can come with an interactive
     user interface: an HTML page that the host shows in a sandbox.
-    (Chapter 03)
+    ([Chapter 03](chapters/03-tools-resources-prompts-and-extensions.md))
 
 MCP Bundle
 :   A ZIP archive that contains a local MCP server and a `manifest.json`
@@ -183,12 +198,13 @@ Output schema and structured content
 :   A tool's *output schema* describes the JSON data in its results; that
     data is the *structured content*. Programs can rely on it. A result also
     carries text content, which is what many hosts give the model.
-    (Chapter 06)
+    ([Chapter 06](chapters/06-results-and-errors.md))
 
 Pagination
 :   Splitting a long list into pages. MCP's own list requests use an opaque
     *cursor* that the client passes back to get the next page. For tool
-    results, the server designs its own. (Chapter 06)
+    results, the server designs its own.
+    ([Chapter 06](chapters/06-results-and-errors.md))
 
 Progress notification
 :   A message the server sends while a request is still running, to say how
@@ -197,7 +213,7 @@ Progress notification
 Prompt (MCP)
 :   A template for a message or a conversation that the server offers and
     the user chooses, for example as a slash command in the host.
-    (Chapter 03)
+    ([Chapter 03](chapters/03-tools-resources-prompts-and-extensions.md))
 
 Prompt caching
 :   A feature of model providers that reuses the processed start of a request
@@ -230,12 +246,13 @@ Resource (MCP)
 :   Content that a server offers for reading, identified by a URI, such as a
     ticket or a log file. The host decides when to read it, often because the
     user chose it. A *resource template* describes many resources with a URI
-    pattern, such as `tickets://{number}`. (Chapter 03)
+    pattern, such as `tickets://{number}`.
+    ([Chapter 03](chapters/03-tools-resources-prompts-and-extensions.md))
 
 Resource link
 :   A reference to a resource inside a tool result. The client reads the
     resource only when it needs it, instead of the server embedding its
-    content in the result. (Chapter 06)
+    content in the result. ([Chapter 06](chapters/06-results-and-errors.md))
 
 Resource server
 :   In OAuth, a service that accepts tokens and serves requests with them. An
@@ -244,12 +261,14 @@ Resource server
 Roots
 :   A deprecated feature through which the host told a server which folders
     it may work in. New servers take paths as tool arguments or from their
-    configuration. (Chapter 03)
+    configuration.
+    ([Chapter 03](chapters/03-tools-resources-prompts-and-extensions.md))
 
 Sampling
 :   A deprecated feature through which a server asked the host's model to
     generate text. New servers that need a model call it through the
-    provider's API. (Chapter 03)
+    provider's API.
+    ([Chapter 03](chapters/03-tools-resources-prompts-and-extensions.md))
 
 Scope
 :   A named permission that a user grants to a client, such as
@@ -327,39 +346,52 @@ Token passthrough
 Tool (MCP)
 :   An operation that a server offers, described by a name, a description,
     an input schema, and optionally an output schema and annotations. The
-    model decides when to call it. (Chapter 04)
+    model decides when to call it.
+    ([Chapter 04](chapters/04-designing-tools.md))
 
 Tool description
 :   The text that tells the model what a tool does, when to use it, and when
-    not to. It is the model's only documentation of the tool. (Chapter 04)
+    not to. It is the model's only documentation of the tool.
+    ([Chapter 04](chapters/04-designing-tools.md))
 
 Tool error
 :   A tool result marked with `isError`, with a message for the model. It
     reports problems the model can do something about, such as a wrong
     argument or a ticket that is already closed. A *protocol error* is
     different: it reports a broken request, and the model usually never sees
-    it. (Chapter 06)
+    it. ([Chapter 06](chapters/06-results-and-errors.md))
 
 Tool poisoning
 :   Hiding instructions for the model in a tool's name, description, or
     schema. A *rug pull* changes a server's tools after the user has approved
     the server. (Chapter 12)
 
+`x-mcp-header`
+:   A marking on a tool parameter that makes clients copy its value into an
+    HTTP header named `Mcp-Param-` and a name, so that gateways can route and
+    limit calls without reading the request body. The server rejects a
+    request whose header and body differ.
+    ([Chapter 05](chapters/05-input-schemas.md))
+
 ## Abbreviations
 
 | Abbreviation | Meaning |
 | --- | --- |
 | API | Application programming interface |
+| ASCII | American Standard Code for Information Interchange: the basic set of Latin letters, digits, and punctuation |
 | ASGI | Asynchronous Server Gateway Interface: the standard interface between Python web servers and web applications |
 | HTTP | Hypertext Transfer Protocol |
 | HTTPS | HTTP over an encrypted (TLS) connection |
 | IDE | Integrated development environment |
 | IdP | Identity provider: the service where users log in |
+| ISO | International Organization for Standardization |
 | JSON | JavaScript Object Notation |
 | MCP | Model Context Protocol |
 | MCPB | MCP Bundle: a package format for local MCP servers |
+| MIME | Multipurpose Internet Mail Extensions: the standard names for types of content, such as `application/pdf` |
 | MRTR | Multi round-trip request: MCP's way for a server to ask for input before it answers |
 | OIDC | OpenID Connect: user login built on OAuth 2 |
+| PDF | Portable Document Format |
 | PKCE | Proof Key for Code Exchange: protects the OAuth login flow against stolen codes |
 | RPC | Remote procedure call |
 | SDK | Software development kit |
