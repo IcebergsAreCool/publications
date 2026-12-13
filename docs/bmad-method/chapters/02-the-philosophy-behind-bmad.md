@@ -1,6 +1,6 @@
 # Chapter 2: The Philosophy Behind BMad
 
-Every tool embeds a philosophy. Understanding BMad's philosophy makes every workflow decision intelligible — you can reason about the framework rather than just follow it. The thinking behind the design comes into focus here: why context precedes code, why consistency is the undervalued property of great codebases, and why the feedback loop architecture is what makes BMad self-improving over time.
+Every tool embeds a philosophy. Understanding BMad's philosophy makes every workflow decision intelligible — you can reason about the framework rather than just follow it. The thinking behind the design comes into focus here: why context precedes code, why the ticket is the spec, why consistency is the undervalued property of great codebases, and why the feedback loop architecture is what makes BMad self-improving over time.
 
 ## The Central Conviction
 
@@ -22,10 +22,10 @@ This is not a failure of AI capability. It is a failure of context engineering. 
 
 BMad addresses this at every level:
 
-- **The project context file** encodes conventions once and applies them universally across every agent session.
-- **Progressive document building** ensures that later phases always inherit the decisions made in earlier phases, rather than re-inventing them.
+- **The project context block in `AGENTS.md`** encodes the rules the code cannot state once and applies them across every agent session.
+- **The ticket as the spec** ensures that later work always inherits the decisions made earlier — numbered requirements, constraints, and links to shared UX and architecture documents — rather than re-inventing them.
 - **Fresh chats with documents** ensure that each session starts with clean, focused context rather than a polluted conversation history.
-- **Structured workflows** ensure that every agent asks the same questions and produces the same types of artefacts, making their outputs composable.
+- **One shared facilitation flow** ensures that every agent coaches documents the same way and produces the same types of artefacts, making their outputs composable.
 
 ## AI as Collaborator, Not Generator
 
@@ -35,22 +35,23 @@ Most AI tools position themselves as generators: describe what you want, and the
 
 BMad positions AI agents as **collaborators**: they ask questions you haven't thought to ask, surface assumptions you didn't know you were making, challenge weak thinking, and help you articulate what you want. The best thinking in a BMad session comes from the human. The agent is the structure that draws it out.
 
-This distinction is most visible in the PRD creation workflow. John (the PM agent) does not write your PRD for you. He coaches you through a disciplined discovery process: who are the users, what are their goals, what does success look like in six months, what are the must-haves vs the nice-to-haves, what constraints exist. The PRD that emerges reflects *your* understanding of your domain — not a generic template filled with reasonable-sounding defaults.
+This distinction is most visible when John (the PM agent) writes a PRD with you. He does not write your PRD for you. He coaches you through a disciplined discovery process: who are the users, what are their goals, what does success look like in six months, what are the must-haves vs the nice-to-haves, what constraints exist. He asks only for the judgment calls that belong to you and looks up other facts himself. Even in fast mode, where he drafts most of the document on his own, every guess carries an `[ASSUMPTION]` tag that you confirm or correct one by one. The PRD that emerges reflects *your* understanding of your domain — not a generic template filled with reasonable-sounding defaults.
 
 The difference in the output is the difference between a requirements document you stand behind and one you feel vaguely uncomfortable with but can't articulate why.
 
 ## Context Builds Progressively
 
-One of the most important architectural decisions in BMad is that context is built progressively across phases, with each phase's output feeding the next.
+One of the most important architectural decisions in BMad is that context is built progressively, with each document feeding the next and each ticket recording what was settled.
 
 This is not obvious. It would be simpler to have one big session where you describe everything and the AI produces everything. But simplicity here is a trap. A single context containing all requirements, all architecture, all stories, and all implementation is too large to reason about coherently. Decisions get made without proper context. Later decisions contradict earlier ones without anyone noticing.
 
-Progressive context building solves this by ensuring each phase has exactly the context it needs and no more:
+Progressive context building solves this by ensuring each step has exactly the context it needs and no more:
 
-- The **PRD** captures requirements without making implementation decisions. The PM agent works from the product vision and user needs. She doesn't need to know which database will be used or how the API will be structured.
-- The **architecture document** is built with the PRD as context. Winston (the Architect) knows exactly what needs to be built because the PRD told him. He makes technical decisions in service of those requirements, not in a vacuum.
-- **Epics and stories** are created after architecture. This is a key v6 improvement: stories written after architecture decisions are technically informed. They reflect the actual components, APIs, and patterns that exist, rather than abstract feature descriptions that developers have to interpret.
-- **Story implementation** happens with the story file, the architecture document, and the project context as context. The developer agent knows exactly what to build, why, how it fits the system, and which conventions to apply.
+- The **PRD** captures requirements without making implementation decisions. The PM agent works from the product vision and user needs. He doesn't need to know which database will be used or how the API will be structured.
+- The **shared architecture document** is built with the PRD as context. Winston (the Architect) knows exactly what needs to be built because the PRD told him. He makes technical decisions in service of those requirements, not in a vacuum.
+- The **initiative and epic tickets** are where Sofia (the Product Owner) lifts what the PRD, the UX design, and the architecture settle into numbered requirements, with citations back to their sources. From then on, the ticket is the single source of truth at its level; only Sofia goes back to the upstream documents when the ticket needs updating.
+- **Stories** are written just in time, when an epic is about to be built. Stories written after architecture decisions are technically informed: they reflect the actual components, APIs, and patterns that exist, rather than abstract feature descriptions that developers have to interpret. And because later epics stay thin until their turn, lessons from the first epic can still reshape them.
+- **Story implementation** happens with the story file, the documents it links to, and the project's `AGENTS.md` as context. The build knows exactly what to build, why, how it fits the system, and which rules to follow.
 
 At each step, the agent has what it needs and nothing extraneous. The result is consistent, coherent work across every session.
 
@@ -60,17 +61,17 @@ BMad is not an invention out of thin air. It is a synthesis of agile methodologi
 
 The core concepts will be familiar to anyone who has worked in an agile environment:
 
-**User stories** express requirements in terms of user value, not technical implementation. "As a user, I want to reset my password so that I can regain access to my account" is more useful than "implement password reset endpoint" because it preserves the reason behind the requirement. BMad's story format preserves this human-centred framing while adding the technical precision that AI agents need.
+**User stories** express requirements in terms of user value, not technical implementation. "As a user, I want to reset my password so that I can regain access to my account" is more useful than "implement password reset endpoint" because it preserves the reason behind the requirement. BMad keeps this human-centred framing but changes the size of a story: a BMad story is one complete capability a person can see working end to end and verify in one sitting. Tiny layer-by-layer tickets — one for the migration, one for the endpoint, one for the form — were a workaround for coordinating several humans editing the same files. For AI coding agents, they hide the full behaviour and exhaust the reviewer with fragmented diffs. The internal coding steps belong in the build's own plan instead, while the story carries precise, testable requirements.
 
-**Epics** group related stories into coherent units of deliverable value. An epic is not a feature dump — it is a meaningful increment of capability that a stakeholder can understand and a team can deliver in a bounded timeframe. BMad's epic structure ensures that every story belongs to a coherent narrative of progress.
+**Epics** group related stories into coherent units of deliverable value. An epic is not a feature dump — it is one cohesive capability that a stakeholder can see working by itself. BMad epics are small by traditional standards: often one to a few stories. They follow user-visible capabilities, not the team's org chart.
 
-**Sprint planning** sequences work to maximise value delivery and minimise dependency risk. BMad's sprint status file tracks this explicitly, making the sequencing visible and adjustable throughout the project.
+**Backlog ordering** sequences work to maximise value delivery and minimise dependency risk. BMad records the build order and the dependencies between stories in the ticket tree itself, so "what is ready next?" always has a deterministic answer. It deliberately leaves out estimation: BMad sizes work by its scope and coupling, not by story points or calendar guesses.
 
-**Retrospectives** capture learning and apply it to the next cycle. BMad makes retrospectives a first-class workflow step after every epic — not an optional team ceremony that gets cut when time is short, but a required step that updates the project context with what was learned.
+**Retrospectives** capture learning and apply it to the next cycle. BMad makes the retrospective the closing step of every epic — not an optional team ceremony that gets cut when time is short, but an evidence-based review of the whole epic that ends with a verdict. Lessons that recur become permanent rules in the project's `AGENTS.md`, and significant decisions become decision records.
 
-**Architecture decisions** — significant technical choices captured as dedicated sections inside the living `architecture.md` document, recording not just what was decided but why, what alternatives were rejected, and what the consequences are. In a fast-moving project, decisions get made and forgotten. The reasoning evaporates. Embedding decisions in a single evolving document is institutional memory — they answer "why did we do it this way?" months or years later, when the original team may no longer be present.
+**Architecture decisions** — significant technical choices recorded with not just what was decided but why, what alternatives were rejected, and what the consequences are. In a fast-moving project, decisions get made and forgotten. The reasoning evaporates. BMad keeps the decisions every epic must follow in one shared architecture document, and records individual decisions as Architecture Decision Records (ADRs) — the retrospective even proposes ADRs for choices made during implementation. That is institutional memory: it answers "why did we do it this way?" months or years later, when the original team may no longer be present.
 
-What BMad adds to these time-tested practices is the infrastructure to make them work with AI agents: structured prompts, document formats that AI can reason about efficiently, workflows that ensure consistent artefact production, and a project context mechanism that applies decisions universally.
+What BMad adds to these time-tested practices is the infrastructure to make them work with AI agents: specialist agents, document formats that AI can reason about efficiently, a shared facilitation flow that ensures consistent artefacts, a ticket tree that every session reads first, and a project context mechanism that applies the team's rules universally.
 
 ## The Human-AI Partnership in Practice
 
@@ -84,9 +85,11 @@ With BMad, the same feature is developed differently:
 
 *The PM agent (John) guides you through the PRD. He asks: who initiates expense claims, who approves them, what happens when an approver is unavailable, what are the receipt retention requirements, what integrates with what in the existing system. You answer these questions. The answers reveal that the approval workflow is more complex than you realised — there are three different approval paths depending on expense amount and department.*
 
-*The Architect agent (Winston) reads the PRD and the existing architecture document. He designs the expense system using your existing object storage for receipts (as documented in the storage decisions section of `architecture.md`), your existing event-driven approval pattern (as per the integration decisions section), and your API conventions from the project context. He adds a new decision section for the multi-path approval logic, documenting why the other approaches were rejected.*
+*The Architect agent (Winston) reads the PRD and the existing shared architecture document. He designs the expense system using your existing object storage for receipts (as the architecture already prescribes), your existing event-driven approval pattern, and the API conventions recorded in your `AGENTS.md`. He records the multi-path approval logic as a new decision, documenting why the other approaches were rejected.*
 
-*The Developer agent (Amelia) implements each story with the story file, the architecture document, and the project context in hand. She applies the correct patterns, uses the right storage, follows the approval logic exactly as specified. The code review finds a missed edge case in the unavailable approver path, which is fixed before the story is marked done.*
+*The Product Owner agent (Sofia) turns the PRD and the architecture into an epic with numbered requirements and writes its stories, each with explicit acceptance criteria for the three approval paths.*
+
+*Each story is then built in a fresh session with `bmad-build`, which reads the story file, the architecture it links to, and `AGENTS.md`. It applies the correct patterns, uses the right storage, and follows the approval logic exactly as specified. Its review finds a missed edge case in the unavailable approver path, which is fixed before the commit. You check the result and mark the story done.*
 
 The difference is not AI capability. The difference is context. The same AI that produced the naive first implementation produces excellent work when given the structure to work within.
 
@@ -94,33 +97,35 @@ The difference is not AI capability. The difference is context. The same AI that
 
 A common objection to structured methodologies is that they are only necessary for large teams or complex projects. Small teams move fast because they skip the ceremony.
 
-BMad's response to this objection is the Quick Flow track: for small, well-understood work, BMad collapses the planning apparatus into a single fast workflow. No PRD, no architecture document, no epics and stories — just clarify, specify, implement, review, done. The discipline scales *down* to meet the complexity of the work.
+BMad's response to this objection is that a single clear change needs no planning apparatus at all. Hand it straight to `bmad-build`: no PRD, no architecture document, no epics and stories — just investigate, plan, implement, review, commit. For a change of a hundred lines or so, `bmad-build` even skips its plan-approval gate. The discipline scales *down* to meet the complexity of the work.
 
-But even at the small end, the core philosophical principle remains: quality of context determines quality of output. Quick Flow still produces a spec document. The developer agent still reads the project context. The code review still checks against the spec. The mechanism is lighter, but the underlying discipline is the same.
+But even at the small end, the core philosophical principle remains: quality of context determines quality of output. `bmad-build` still investigates the codebase before it writes anything. It still writes a build plan, however compact. It still reads `AGENTS.md`. Its review still checks the change against the intent. The mechanism is lighter, but the underlying discipline is the same.
 
 The full methodology scales up as complexity increases — not because process is valuable for its own sake, but because the cost of ambiguity grows faster than the cost of structure as project complexity grows. For a solo developer building a weekend project, the cost of vague requirements is low — they can always change their mind. For a team of ten building a product with external users, regulatory requirements, and a six-month roadmap, vague requirements are dangerous. BMad applies the level of structure that matches the level of risk.
 
 ## Openness as a Philosophical Commitment
 
-The BMad Method's MIT license and entirely open-source codebase are not just practical choices — they reflect a philosophical position. The framework's value comes from the structure and the thinking it enables, not from proprietary algorithms or locked-in ecosystems. Anyone can read every workflow, every agent definition, every template. Anyone can modify them for their context, build on them with the BMad Builder module, or share their adaptations with the community.
+The BMad Method's MIT license and entirely open-source codebase are not just practical choices — they reflect a philosophical position. The framework's value comes from the structure and the thinking it enables, not from proprietary algorithms or locked-in ecosystems. Anyone can read every skill, every agent definition, every template. Anyone can modify them for their context, build on them with the Toolsmith module, or share their adaptations with the community as a module of their own. Since version 7, the open Agent Skills format extends the same openness in the other direction: BMad runs alongside any other skills you use, and the BMad Agent coaches them together.
 
-This openness is why BMad has grown to over 42,000 GitHub stars through community adoption rather than marketing spend. Developers and architects who use it, see the value in the approach, and share it with others. The methodology improves through hundreds of contributors who have applied it to real projects across diverse domains — web applications, enterprise systems, games, APIs, embedded systems — and contributed what they learned back to the framework.
+This openness is why BMad has grown to over 56,000 GitHub stars through community adoption rather than marketing spend. Developers and architects who use it, see the value in the approach, and share it with others. The methodology improves through hundreds of contributors who have applied it to real projects across diverse domains — web applications, enterprise systems, games, APIs, embedded systems — and contributed what they learned back to the framework.
 
 ## Code Sovereignty — Your Code Stays Yours
 
 One of the most important properties of the BMad Method follows directly from its architecture as a local framework: **your source code never leaves your control, and it is never shared with BMad or anyone affiliated with it.**
 
-Understanding why requires a brief description of how BMad works. When you install BMad, the installer writes a set of skill files into your project — structured prompt files that live in a folder your AI IDE knows to read. These files contain instructions for how an agent should behave, what documents to load, and which workflow to follow. They are plain text. They contain no telemetry, no callbacks, no data collection, and no network calls of their own.
+Understanding why requires a brief description of how BMad works. When you install BMad, the installer adds a set of skills to the folder your AI coding tool reads them from, and `bmad setup` writes BMad's configuration and helper scripts into a `_bmad/` folder in your project. Each skill is a plain-text `SKILL.md` file with instructions for how an agent should behave, what documents to load, and which workflow to follow, sometimes accompanied by small Python scripts that run locally on your machine — for example to keep the ticket tree consistent. None of it contains telemetry, analytics, or data collection.
 
-When you invoke a skill — `bmad-prd`, `bmad-create-architecture`, `bmad-dev-story` — your AI IDE loads the skill file and constructs a prompt. That prompt, together with any files you have in context, is sent to **the LLM you have chosen and configured in your IDE**. The communication is exclusively between your development environment and your chosen model provider. BMad itself is not in that communication path.
+When you invoke a skill — `bmad-agent-pm`, `bmad-agent-architect`, `bmad-build` — your coding tool loads the skill file and constructs a prompt. That prompt, together with any files you have in context, is sent to **the LLM you have chosen and configured in your coding tool**. The communication is exclusively between your development environment and your chosen model provider. BMad itself is not in that communication path.
+
+Two kinds of network traffic are worth knowing about, because a security review will ask. First, the BMad Agent checks the repositories of your installed modules for newer releases (at most once every 24 hours, from a local cache) — it looks up version numbers, not your code. Second, integrations you configure yourself send exactly what you ask them to: if you sync your tickets with GitHub Issues or Jira, ticket content goes to that service, and if a research skill searches the web, it does so through your coding tool's own search. Nothing leaves your machine for a destination you did not choose.
 
 This has three concrete implications:
 
-**You choose which LLM sees your code.** Whether that is Claude via Claude Code, a model accessed through Cursor or Windsurf, a locally hosted model, or an enterprise-deployed model running inside your own infrastructure — that choice is entirely yours. BMad is agnostic. The skill files work with any LLM that your IDE supports. If your organization's security policy requires that source code never leave the corporate network, you can deploy a compatible model inside that network and use BMad against it. BMad does not require any specific model or any specific cloud provider.
+**You choose which LLM sees your code.** Whether that is Claude via Claude Code, a model accessed through Codex, Cursor, or Windsurf, a locally hosted model, or an enterprise-deployed model running inside your own infrastructure — that choice is entirely yours. BMad is agnostic. The skills work with any LLM that your coding tool supports. If your organization's security policy requires that source code never leave the corporate network, you can deploy a compatible model inside that network and use BMad against it. BMad does not require any specific model or any specific cloud provider.
 
-**Your code stays in your source control system.** The `_bmad-output/` folder where BMad writes its artefacts — PRDs, architecture documents, story files, sprint status — exists on your local filesystem and inside your project's repository. These documents are yours. They are committed to your version control system under your access controls. BMad does not maintain a copy, a cache, or a record of anything you produce. When a chat session ends, the artefacts that persist are the files in your project — nothing else.
+**Your code stays in your source control system.** The `_bmad-output/` folder where BMad writes its artefacts — briefs, PRDs, architecture documents, the ticket tree with its stories and build plans — exists on your local filesystem and inside your project's repository. These documents are yours. They are committed to your version control system under your access controls. BMad does not maintain a copy, a cache, or a record of anything you produce. When a chat session ends, the artefacts that persist are the files in your project — nothing else.
 
-**BMad has no visibility into your work.** The framework has no telemetry infrastructure, no analytics collection, and no mechanism for observing what you are building. The only entity that processes your code and documents is the LLM you chose. What that LLM's provider does with your data is governed entirely by your agreement with that provider — your Claude subscription terms, your Azure OpenAI contract, your locally hosted model policy — and is entirely independent of BMad.
+**BMad has no visibility into your work.** The framework has no telemetry infrastructure, no analytics collection, and no mechanism for observing what you are building. Apart from the integrations you configure yourself, the only entity that processes your code and documents is the LLM you chose. What that LLM's provider does with your data is governed entirely by your agreement with that provider — your Claude subscription terms, your Azure OpenAI contract, your locally hosted model policy — and is entirely independent of BMad.
 
 This property matters particularly for teams working on proprietary systems, regulated data, or commercially sensitive codebases. The question "who can see this code?" has a simple answer in a BMad project: the same people and systems that could see it before BMad was installed. The framework adds structure and guidance to your development workflow. It does not add any new parties to your information-sharing relationships.
 
@@ -134,7 +139,7 @@ There is a useful lens from information theory for understanding why BMad works:
 
 Traditional development minimises the number of explicit channels — "just build it" trades formal artefacts for speed. But the information loss at each informal handoff is not zero. It accumulates. By the time the code is deployed, the product manager's original intent may be almost unrecognisable — not because anyone was careless, but because entropy is a physical property of communication, not a product of negligence.
 
-BMad maximises channel capacity at each handoff by making the artefacts explicit, structured, and validated before they pass to the next step. The PRD is a high-capacity channel from product intent to architecture. The architecture document is a high-capacity channel from technical decisions to story implementation. The project context file is a persistent broadcast channel to every agent session for the entire project lifetime. The result is that more of the original intent survives to the deployed product — not because the people involved are smarter, but because the channels have been improved.
+BMad maximises channel capacity at each handoff by making the artefacts explicit, structured, and validated before they pass to the next step. The PRD is a high-capacity channel from product intent to architecture. The ticket, with its numbered requirements and its citations back to the PRD, UX design, and architecture, is a high-capacity channel from all of those decisions to story implementation. The project context block in `AGENTS.md` is a persistent broadcast channel to every agent session for the entire project lifetime. The result is that more of the original intent survives to the deployed product — not because the people involved are smarter, but because the channels have been improved.
 
 ## Why Consistency Is Undervalued
 
@@ -142,7 +147,9 @@ Developers tend to value cleverness. The elegant solution, the insightful optimi
 
 But consistency is what makes a codebase maintainable. Consistent naming conventions mean a new developer can find anything without asking. Consistent error handling means a bug in one service predicts bugs in others. Consistent test patterns mean a failing test tells you exactly what broke rather than requiring you to understand the test author's particular approach. Consistent API design means integrators can infer the behaviour of new endpoints from existing ones.
 
-BMad's project context file is a consistency engine. It encodes the conventions that make a codebase coherent, and it applies them without exception across every agent session. In a human team, consistency depends on code reviews, linting rules, and cultural norms that take years to establish and degrade the moment a senior developer leaves. In a BMad project, consistency is enforced by the project context file, which is as consistent in session 100 as it was in session 1.
+BMad's project context is a consistency engine. The `bmad-project-context` skill maintains a small, verified block of rules in your repository's `AGENTS.md`, and every agent session reads it. In a human team, consistency depends on code reviews, linting rules, and cultural norms that take years to establish and degrade the moment a senior developer leaves. In a BMad project, the rules are written down once and are as present in session 100 as they were in session 1.
+
+The block is deliberately small. It holds only what an agent cannot learn from the code itself — the facts that are expensive to rediscover, or that an agent learns only after making a mistake. Directory trees and tech-stack summaries stay out, because agents read source code more accurately than prose descriptions of it, and such summaries go stale quickly. A short list of rules that change behaviour beats a long document that dilutes them.
 
 The project context does not replace human judgement about *what* the conventions should be. It is a mechanism for *applying* them reliably once they have been established.
 
@@ -152,7 +159,7 @@ One of the deepest problems in software development is epistemological: how do w
 
 Traditional requirements processes try to solve this by extracting knowledge from each stakeholder and combining it in a document. This works poorly because the extraction is lossy — the PM cannot fully articulate tacit knowledge about user behaviour, the developer cannot fully specify which technical constraints matter most — and because the combination is usually done by one person who has to interpret everyone else's input.
 
-BMad's coached discovery model takes a different approach. John (the PM agent) does not extract and combine knowledge from stakeholders. He asks the questions that help the product manager surface their own tacit knowledge — the knowledge they have but have not yet articulated. The PRFAQ workflow asks the PM to write a press release, which forces them to confront whether they can articulate the value proposition clearly. The PRD validation workflow asks whether success criteria are measurable, which forces them to confront whether they know what success looks like.
+BMad's coached discovery model takes a different approach. John (the PM agent) does not extract and combine knowledge from stakeholders. He asks the questions that help the product manager surface their own tacit knowledge — the knowledge they have but have not yet articulated. The PRFAQ that Mary (the Analyst agent) coaches asks the PM to write a press release, which forces them to confront whether they can articulate the value proposition clearly. Validating the PRD asks whether success criteria are measurable, which forces them to confront whether they know what success looks like.
 
 The requirement that emerges from this process is not a summary of everyone's input. It is the product manager's own knowledge — made explicit and precise. That is a fundamentally different thing, and it is why BMad PRDs tend to hold up better under the scrutiny of implementation than traditionally written requirements documents.
 
@@ -166,15 +173,17 @@ BMad constrains the dimensions of software development where improvisation is ex
 
 ## The Feedback Loop Architecture
 
-> **Key principle:** BMad's phase structure is not a waterfall. Artefacts do not flow in one direction only — each phase validates the one before it. A gap found in Phase 3 is feedback that Phase 2 was incomplete. A retrospective finding in Phase 4 is feedback that Phase 3 was underspecified.
+> **Key principle:** BMad's activities are not a waterfall. Artefacts do not flow in one direction only — each step validates the one before it. A conflict Sofia finds while adopting the architecture is feedback that the PRD or the UX design was incomplete. A retrospective finding is feedback that the plan was underspecified.
 
-BMad's four phases are not a waterfall — they are a feedback loop architecture. Each phase produces artefacts that validate the previous phase's output and constrain the next phase's input. The relationships are:
+BMad's four activities are not a waterfall — they are a feedback loop architecture. Each produces artefacts that validate earlier output and constrain later input. The relationships are:
 
-- Phase 1 artefacts (brainstorming report, product brief, PRFAQ) validate the product concept before requirements are written
-- Phase 2 artefacts (PRD, UX spec) validate the requirements before architecture is designed
-- Phase 3 artefacts (architecture document, implementation readiness check) validate the architecture before implementation begins
-- Phase 4 artefacts (code review, retrospective, sprint status) validate the implementation against the plan and feed lessons back into future planning
+- Clarify artefacts (brainstorming notes, brief, PRFAQ, research) validate the product concept before requirements are written
+- Plan artefacts (PRD, UX design, shared architecture, the initiative and epic tickets, the approved story breakdown) validate the requirements and the design before a line of code is written
+- Build and verify artefacts (build plans, reviews, tests, commits) validate each story against its acceptance criteria
+- Learn and adjust artefacts (the retrospective with its verdict, decision records, recorded pitfalls) validate the finished epic against its goals and feed lessons back into future planning
 
-When a gap is found in Phase 3's readiness check, it is a feedback signal that Phase 2's requirements were incomplete. When a retrospective identifies a pattern of mid-sprint course corrections, it is a feedback signal that Phase 3's stories were underspecified. The artefacts do not just record work — they create feedback loops that make the process self-correcting over time.
+Five of these moments are natural sign-off points where a human decision gates the next step: the PRFAQ verdict, the PRD validation, the shared architecture review, the approval of an epic's story breakdown, and the retrospective verdict. Each produces a written artefact you can attach to a ticket, a pull request, or a governance record.
 
-This feedback architecture is what distinguishes BMad from a documentation methodology. Documentation records what happened. BMad's artefacts are active participants in the development process — they constrain, validate, and improve successive phases.
+When requirements change mid-flight, the change goes back to the plan rather than into the code: the owner of the affected document updates it first, then Sofia updates the requirements, adjusts the remaining stories, and marks obsolete work as dropped with a dated reason. When the same agent mistake shows up twice, it becomes a rule in `AGENTS.md`. The artefacts do not just record work — they create feedback loops that make the process self-correcting over time.
+
+This feedback architecture is what distinguishes BMad from a documentation methodology. Documentation records what happened. BMad's artefacts are active participants in the development process — they constrain, validate, and improve every step that follows.

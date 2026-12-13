@@ -12,23 +12,26 @@ This pattern is not caused by bad people or bad intentions. It is caused by the 
 
 The costs are predictable and compounding. A requirement gap discovered during planning costs an hour to fix. The same gap discovered during implementation costs a sprint. Discovered in production, it can cost months of rework plus the reputational damage of shipping something that doesn't work. Every team that has ever been through a failed project knows this intuitively. Yet most teams continue to operate in ways that guarantee the gap will be discovered at the most expensive possible moment.
 
+AI coding agents sharpen both sides of this pattern. They produce code far faster than any team can review it, so a wrong assumption reaches more files before anyone notices. And they start every session with no memory of the last one, so a decision that lives only in a chat transcript is a decision the next session will make again — differently.
+
 ## The BMad Way: Context-First Development
 
 BMad restructures the entire workflow around a single principle: **build context before building software**.
 
-Every artifact produced in BMad — the brainstorming report, the product brief, the PRD, the architecture document, the project context file, the story file — exists to give the next person (or agent) in the chain exactly what they need to make good decisions. Nothing is left to be assumed. Everything important is made explicit.
+Every artefact produced in BMad — the brainstorming notes, the brief, the PRD, the UX design, the shared architecture, the initiative and epic tickets, the story file, the `AGENTS.md` rules — exists to give the next person (or agent) in the chain exactly what they need to make good decisions. Nothing important is left to be assumed. Where an agent did have to assume something, it says so in writing.
 
 The result is a fundamentally different flow:
 
 | Traditional Flow | BMad Flow |
 |---|---|
-| Vague ticket → developer guesses → rework | Clear story (from PRD + architecture) → developer implements → review |
-| Architecture invented during implementation | Architecture decided before first story is written |
-| Requirements discovered during development | Requirements validated before architecture begins |
-| Technical debt from day one | Technical constraints encoded in project context |
-| "Done" is subjective | "Done" is defined by testable acceptance criteria |
-| Institutional knowledge in heads | Institutional knowledge in documents |
-| AI fills gaps with generic defaults | AI applies project-specific conventions from context |
+| Vague ticket → developer guesses → rework | Story with numbered requirements and acceptance criteria → build → review → you check it |
+| Architecture invented during implementation | Shared architecture settled before the first story is written |
+| Requirements discovered during development | Requirements validated before UX and architecture work begins |
+| Specification and tickets drift apart | The ticket *is* the spec, and every session reads it first |
+| Technical debt from day one | Project rules recorded in `AGENTS.md` and applied in every session |
+| "Done" is subjective | "Done" means a person checked a story whose criteria were met |
+| Institutional knowledge in heads | Institutional knowledge in documents and decision records |
+| AI fills gaps with generic defaults | AI applies project-specific rules and marks what it had to assume |
 
 ## Before and After: A Concrete Comparison
 
@@ -38,11 +41,11 @@ Consider a team building a user authentication system. Here is the same project,
 A developer creates a `User` table, adds a login endpoint, and starts implementing JWT. Midway through, the security team says they require OIDC with Keycloak. The data model needs to change. The login endpoint needs to be replaced. Two sprints of work are discarded.
 
 **With BMad:**
-During Phase 2, the PRD explicitly captures the security requirement: "Authentication must integrate with the existing Keycloak instance using OIDC." During Phase 3, the Architect (Winston) designs the integration pattern and records the Keycloak decision as a dedicated section in `architecture.md`, documenting why it was chosen and what alternatives were rejected. When Amelia (Developer) implements the authentication story, she has the full architecture document and the project context file — all of which make the Keycloak pattern explicit. There is no surprise. There is no rework.
+While John writes the PRD with the product manager, he asks what the product must never do and who must be able to sign in. The security requirement surfaces in that conversation and becomes an invariant: "Authentication must integrate with the existing Keycloak instance using OIDC." Winston, the Architect, designs the integration pattern in the shared architecture document and records the Keycloak decision, why it was chosen, and what alternatives were rejected. Sofia, the Product Owner, lifts the invariant into the initiative and links the architecture from every epic that touches authentication. When the authentication story is built, `bmad-build` reads the story, the linked architecture, and the project's `AGENTS.md` — all of which make the Keycloak pattern explicit. There is no surprise. There is no rework.
 
 The difference is not that BMad prevented the requirement from existing. The difference is that BMad surfaced the requirement at the right time — during planning, when it costs an hour to address, rather than during implementation, when it costs two sprints.
 
-This pattern repeats across every dimension of a project. Performance requirements that would have been discovered during load testing are captured in the PRD as measurable NFRs. Integration constraints that would have been discovered when the third-party API's rate limit was hit are recorded in the architecture document as design constraints. Security requirements that would have been discovered during a penetration test are encoded in the project context as mandatory conventions. The discovery moments shift from expensive to cheap.
+This pattern repeats across every dimension of a project. Performance requirements that would have been discovered during load testing are captured in the PRD as measurable requirements. Integration constraints that would have been discovered when the third-party API's rate limit was hit are recorded in the architecture as design constraints. Security rules that would have been discovered during a penetration test are recorded in the shared architecture and in `AGENTS.md`, where every build reads them. The discovery moments shift from expensive to cheap.
 
 ## How Each Role's Day Changes
 
@@ -50,57 +53,57 @@ This pattern repeats across every dimension of a project. Performance requiremen
 
 Before BMad, a developer's day starts with ambiguity. What exactly should this feature do? Where in the codebase should it live? What conventions should it follow? Is this the right approach, or will the architect say something different in tomorrow's standup?
 
-With BMad, a developer's day starts with a story file. The story file contains the acceptance criteria, a reference to the relevant architecture decisions, the specific files to modify, and the project context that specifies exactly how this codebase does things. The cognitive load of figuring out "what" and "how" is sharply reduced. The developer can focus entirely on the craft of building.
+With BMad, a developer's day starts with a story. The story file contains precise, testable requirements and verification checks, and links to the architecture and UX documents that apply. `AGENTS.md` holds the rules for how this codebase does things. When the developer runs `bmad-build` on the story, it investigates the codebase, writes a build plan for approval, implements, reviews, and commits — and the developer spends their attention on the decisions that need a human: approving the plan, checking the result, and marking the story done.
 
-The build cycle — create story, implement, review — becomes a rhythm. Each session is focused and bounded. Progress is visible and measurable. Rework rates drop because the definition of "done" was established before work began.
+The build cycle — plan, build, review, check — becomes a rhythm. Each session is focused on one goal and bounded in size. Progress is visible in the ticket tree. Rework rates drop because the definition of "done" was established before work began.
 
-Perhaps most importantly for developers: the adversarial code review cycle catches problems at the story level rather than at the integration level. A misaligned implementation is identified and corrected within the same sprint, not three sprints later when it collides with another team's work.
+Perhaps most importantly for developers: review happens at the story level rather than at the integration level. Every build runs its own review before it commits, risky changes get an independent `bmad-code-review`, and the retrospective reviews the whole epic's diff for the seams between stories that no single session saw. A misaligned implementation is identified and corrected within the epic, not three sprints later when it collides with another team's work.
 
 ### For Architects
 
 Before BMad, an architect's influence is often informal and reactive. They review pull requests, answer questions in Slack, and try to steer the codebase from a position of limited leverage. Their decisions are made verbally, in meetings and messages that leave no permanent record. New team members arrive and ask "why is it done this way?" The architect explains again. The answer is never as complete the second time.
 
-With BMad, the architect is involved at the right moment: Phase 3, before implementation begins. The architecture document is produced once, validated against the PRD, and then automatically applied by every agent in every subsequent session — through the project context file. The architect's decisions persist inside `architecture.md` as a living record. They don't have to be re-explained in every chat.
+With BMad, the architect is involved at the right moment: during planning, before the stories of an epic are written. Winston helps write the shared architecture once; Sofia adopts it into the plan and links it from every ticket that needs it, and every build reads the linked contracts before it writes code. Rules that must hold in every session go into `AGENTS.md`. Individual decisions persist as decision records. They don't have to be re-explained in every chat.
 
-The Implementation Readiness Check is important for architects: it is the formal gate that catches misalignments between requirements and architecture before any code is written. It costs an hour at the start of each sprint. It saves days of mid-sprint rework.
+The shared architecture review is one of BMad's five natural sign-off points: the moment to catch misalignments between requirements and architecture before any detailed epic requirements are written. When Sofia adopts the architecture and finds a conflict with the PRD or the UX design, she raises it then — an hour of discussion that saves days of mid-epic rework.
 
 ### For Product Managers
 
 Before BMad, a product manager writes requirements and then largely waits — hoping the development team understood them correctly, finding out at the demo that they didn't. The ticket was written. Surely that's enough. But the ticket contained implicit assumptions the PM never articulated because they seemed obvious. The developer made different implicit assumptions because their context was different.
 
-With BMad, the PM is the author of the PRD — coached through a structured discovery process that forces every important question to be answered up front. The PM reviews the story breakdown (epics and stories) and approves them before implementation begins. This is the moment to catch misalignments, not the demo.
+With BMad, the PM is the author of the PRD — coached through a structured discovery process that forces every important question to be answered up front. Anything John had to assume is tagged as an `[ASSUMPTION]` for the PM to confirm. The PM reviews the epics Sofia proposes and approves each epic's story breakdown before implementation begins. This is the moment to catch misalignments, not the demo.
 
-The PRD validation workflow produces a structured findings report before architecture begins. A PM who reviews this report and fixes the gaps is investing an hour to save a sprint. Most PMs who do this once never want to skip it again.
+Validating the PRD produces a findings report before UX and architecture work begins. A PM who reviews this report and fixes the gaps is investing an hour to save a sprint. Most PMs who do this once never want to skip it again.
 
-The sprint status file gives the PM a real-time view of progress in plain language. `bmad-sprint-status` produces a readable update without requiring a stand-up meeting. "Done" in BMad means all acceptance criteria have been met and code review has passed — not "done but needs testing."
+Sofia gives the PM a view of progress in plain language: ask her what is ready next, what is built, or what is blocked, and she answers from the ticket tree without requiring a stand-up meeting. "Done" in BMad means the story's requirements were met, its build passed review, and a person checked the result — not "done but needs testing."
 
 ### For QA Engineers
 
 Before BMad, QA engineers discover requirements gaps during testing. The feature works technically but doesn't handle the edge cases the user would encounter. The acceptance criteria were too vague to test against. The error handling returns a 500 where a 400 would be correct. These are not testing failures — they are planning failures discovered during testing.
 
-With BMad, QA engineers engage earlier. The TEA (Test Architect) module integrates with Phase 2 to assess whether NFRs are testable. Test design and ATDD scenarios are created from story acceptance criteria before implementation begins. The result is a test suite that validates the system against documented requirements — not just against what happened to be implemented.
+With BMad, QA engineers engage earlier and have something precise to test against. Story requirements are written as flat, atomic, numbered statements with verification checks, so each one maps directly to a test. `bmad-build` writes unit tests with every change, `bmad-qa-generate-e2e-tests` adds API and end-to-end tests that cite the requirement IDs they cover, and the optional Test Architect (TEA) module adds risk-based test design, requirement-to-test tracing, non-functional assessments, release gates, and acceptance tests written before the code. The result is a test suite that validates the system against documented requirements — not just against what happened to be implemented.
 
 ### For the Whole Team
 
-The most profound change BMad introduces is the elimination of the "interpretation gap" — the distance between what was intended and what was understood. Every phase of BMad exists to close that gap one document at a time.
+The most profound change BMad introduces is the elimination of the "interpretation gap" — the distance between what was intended and what was understood. Every activity in BMad exists to close that gap one document at a time.
 
-The product brief forces the product owner to articulate the value proposition clearly enough to share with stakeholders. The PRD forces the business and technology teams to agree on what "success" means before anything is built. The architecture document forces technical decisions to be made explicitly rather than discovered implicitly. The story file forces each unit of work to be defined precisely enough that acceptance criteria are testable.
+The brief forces the product owner to articulate the value proposition clearly enough to share with stakeholders. The PRD forces the business and technology teams to agree on what "success" means before anything is built. The shared architecture forces technical decisions to be made explicitly rather than discovered implicitly. The story file forces each unit of work to be defined precisely enough that acceptance criteria are testable.
 
-By the time a developer writes code, every important decision has been made by the right person, at the right time, with the right information.
+By the time a build writes code, every important decision has been made by the right person, at the right time, with the right information.
 
 ## The Shift from Reactive to Proactive
 
 Traditional software development is fundamentally reactive. Problems are discovered during development and addressed by reworking. The cost model is: low upfront investment, high downstream cost.
 
-BMad inverts this. It front-loads thinking — through analysis, planning, and solutioning — so that implementation is largely free of surprises. The cost model is: moderate upfront investment, far lower downstream cost.
+BMad inverts this. It front-loads thinking — through clarifying and planning — so that building is largely free of surprises. The cost model is: moderate upfront investment, far lower downstream cost. And because BMad right-sizes the planning, the upfront investment is proportional to the size and stakes of the work: a small change pays almost nothing, a regulated product pays more.
 
-BMad does not eliminate change. It means BMad handles change more cheaply. The `bmad-correct-course` workflow exists because requirements evolve. But changing a PRD and a story file is vastly cheaper than changing code that has been written, tested, and integrated.
+BMad does not eliminate change. It handles change more cheaply. When requirements evolve mid-flight, you tell Sofia "this changed, what now": the owner of the affected document updates it first, she updates the requirements while keeping their IDs stable, adjusts the remaining stories, and records the decision with a date. Changing a PRD and a few story files is vastly cheaper than changing code that has been written, tested, and integrated.
 
 ## The Effect on Velocity
 
-Teams that adopt BMad often report an initial slow-down during the first project: planning takes longer than it did when planning was skipped. This is real and expected. The investment in Phase 1 through Phase 3 takes time that was previously spent directly on implementation.
+Teams that adopt BMad often report an initial slow-down during the first project: planning takes longer than it did when planning was skipped. This is real and expected. The investment in clarifying and planning takes time that was previously spent directly on implementation.
 
-The return appears in Phase 4. Stories implement faster because the definition of done is clear. Code review is more rigorous because the reviewer has a story file and architecture document to check against. Rework is rarer because requirements were validated before architecture and architecture was validated before stories. Sprints close cleanly instead of carrying forward a tail of "done but needs revision" items.
+The return appears when building starts. Stories are built faster because the definition of done is clear. Review is more rigorous because the reviewer has a story, a build plan, and an architecture document to check against. Rework is rarer because requirements were validated before design, and the design was settled before stories were written. Epics close cleanly instead of carrying forward a tail of "done but needs revision" items.
 
 By the second or third project, teams typically report that the total time from idea to production has decreased. The upfront investment has been optimised, the team has learned the workflow, and the quality of PRDs, architecture decisions, and story files has improved through the retrospective feedback loop. The process is faster because it is more disciplined, not despite it.
 
@@ -108,88 +111,8 @@ By the second or third project, teams typically report that the total time from 
 
 ## The Compounding Return
 
-One of the less obvious benefits of BMad is that its value compounds over time. The architectural decisions captured in `architecture.md` during Phase 3 are still useful six months later when a new team member joins. The project context file written at the start of the project is still applied correctly by the developer agent in the hundredth story, just as it was in the first. The retrospective learnings captured after each epic feed into better planning for the next.
+One of the less obvious benefits of BMad is that its value compounds over time. The decisions recorded in the shared architecture and in decision records are still useful six months later when a new team member joins. The rules in `AGENTS.md` are still followed in the hundredth story, just as they were in the first — and they get sharper every time a recurring mistake is recorded. The findings of each epic's retrospective feed into better planning for the next.
 
-In a traditional workflow, institutional knowledge lives in people's heads and decays as team members change. In a BMad workflow, institutional knowledge lives in documents that persist, are referenced automatically, and accumulate into a coherent record of how and why the software was built the way it was.
+In a traditional workflow, institutional knowledge lives in people's heads and decays as team members change. In a BMad workflow, institutional knowledge lives in documents that persist, are read automatically, and accumulate into a coherent record of how and why the software was built the way it was. Finished and dropped tickets are never rewritten; they remain the record, with the reason for every change of direction.
 
 The fundamental shift BMad introduces is this: from software development as a series of individual decisions scattered across time, to software development as a structured, documented, continuously improving practice.
-
----
-
-
-
-BMad restructures the entire workflow around a single principle: **build context before building software**.
-
-Every artifact produced in BMad — the brainstorming report, the product brief, the PRD, the architecture document, the project context file, the story file — exists to give the next person (or agent) in the chain exactly what they need to make good decisions. Nothing is left to be assumed. Everything important is made explicit.
-
-The result is a fundamentally different flow:
-
-| Traditional Flow | BMad Flow |
-|---|---|
-| Vague ticket → developer guesses → rework | Clear story (from PRD + architecture) → developer implements → review |
-| Architecture invented during implementation | Architecture decided before first story is written |
-| Requirements discovered during development | Requirements validated before architecture begins |
-| Technical debt from day one | Technical constraints encoded in project context |
-| "Done" is subjective | "Done" is defined by testable acceptance criteria |
-
-## Before and After: A Concrete Comparison
-
-Consider a team building a user authentication system. Here is the same project, done two ways.
-
-**Without BMad:**
-A developer creates a `User` table, adds a login endpoint, and starts implementing JWT. Midway through, the security team says they require OIDC with Keycloak. The data model needs to change. The login endpoint needs to be replaced. Two sprints of work are discarded.
-
-**With BMad:**
-During Phase 2, the PRD explicitly captures the security requirement: "Authentication must integrate with the existing Keycloak instance using OIDC." The requirement is documented, validated, and reflected in the architecture before a line of code is written. The same principle applies across every requirement — see Chapter 3 for the full Keycloak example worked through the before/after comparison.
-
-The difference is not that BMad prevented the requirement from existing. The difference is that BMad surfaced the requirement at the right time — during planning, when it costs an hour to address, rather than during implementation, when it costs two sprints.
-
-## How Each Role's Day Changes
-
-### For Developers
-
-Before BMad, a developer's day starts with ambiguity. What exactly should this feature do? Where in the codebase should it live? What conventions should it follow?
-
-With BMad, a developer's day starts with a story file. The story file contains the acceptance criteria, a reference to the relevant architecture decisions, and the project context that specifies exactly how this codebase does things. The cognitive load of figuring out "what" and "how" is sharply reduced. The developer can focus entirely on the craft of building.
-
-The build cycle — create story, implement, review — becomes a rhythm. Each session is focused and bounded. Progress is visible and measurable.
-
-### For Architects
-
-Before BMad, an architect's influence is often informal and reactive. They review pull requests, answer questions in Slack, and try to steer the codebase from a position of limited leverage.
-
-With BMad, the architect is involved at the right moment: Phase 3, before implementation begins. The architecture document is produced once, validated against the PRD, and then automatically applied by every agent in every subsequent session — through the project context file. The architect's decisions persist inside `architecture.md` as a living record. They don't have to be re-explained in every chat.
-
-The Implementation Readiness Check is important for architects: it is the formal gate that catches misalignments between requirements and architecture before any code is written.
-
-### For Product Managers
-
-Before BMad, a product manager writes requirements and then largely waits — hoping the development team understood them correctly, finding out at the demo that they didn't.
-
-With BMad, the PM is the author of the PRD — coached through a structured discovery process that forces every important question to be answered up front. The PM reviews the story breakdown (epics and stories) and approves them before implementation begins. This is the moment to catch misalignments, not the demo.
-
-The sprint status file gives the PM a real-time view of progress in plain language. `bmad-sprint-status` produces a readable update without requiring a stand-up meeting.
-
-### For the Whole Team
-
-The most profound change BMad introduces is the elimination of the "interpretation gap" — the distance between what was intended and what was understood. Every phase of BMad exists to close that gap one document at a time.
-
-The product brief forces the product owner to articulate the value proposition clearly enough to share with stakeholders. The PRD forces the business and technology teams to agree on what "success" means before anything is built. The architecture document forces technical decisions to be made explicitly rather than discovered implicitly. The story file forces each unit of work to be defined precisely enough that acceptance criteria are testable.
-
-By the time a developer writes code, every important decision has been made by the right person, at the right time, with the right information.
-
-## The Shift from Reactive to Proactive
-
-Traditional software development is fundamentally reactive. Problems are discovered during development and addressed by reworking. The cost model is: low upfront investment, high downstream cost.
-
-BMad inverts this. It front-loads thinking — through analysis, planning, and solutioning — so that implementation is largely free of surprises. The cost model is: moderate upfront investment, far lower downstream cost.
-
-This does not mean BMad eliminates change. It means BMad handles change more cheaply. The `bmad-correct-course` workflow exists because requirements evolve. But changing a PRD and a story file is vastly cheaper than changing code that has been written, tested, and integrated.
-
-## The Compounding Return
-
-One of the less obvious benefits of BMad is that its value compounds over time. The architectural decisions captured in `architecture.md` during Phase 3 are still useful six months later when a new team member joins. The project context file written at the start of the project is still applied correctly by the developer agent in the hundredth story, just as it was in the first. The retrospective learnings captured after each epic feed into better planning for the next.
-
-In a traditional workflow, institutional knowledge lives in people's heads and decays as team members change. In a BMad workflow, institutional knowledge lives in documents that persist, are referenced automatically, and accumulate into a coherent record of how and why the software was built the way it was.
-
-This is the fundamental shift BMad introduces: from software development as a series of individual decisions scattered across time, to software development as a structured, documented, continuously improving practice.
