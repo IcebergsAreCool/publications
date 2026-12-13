@@ -9,6 +9,7 @@ and a top-level tab on the site.
 | AI-Ready Application Guide | [`docs/ai-ready-application-guide/`](docs/ai-ready-application-guide/) |
 | Modern Business Applications in Java | [`docs/modern-business-applications-java/`](docs/modern-business-applications-java/) |
 | Designing MCP Servers | [`docs/designing-mcp-servers/`](docs/designing-mcp-servers/) |
+| Build More, Architect Dreams (the BMad Method) | [`docs/bmad-method/`](docs/bmad-method/) |
 
 ## Run locally
 
@@ -60,9 +61,12 @@ The publishing workflow builds the PDF of every book before it builds the
 site, so the published PDF always matches the published pages.
 
 Requirements: pandoc, a TeX Live installation with XeLaTeX, KOMA-Script,
-fvextra, and tcolorbox, and the Lato and DejaVu Sans Mono fonts. Mermaid
-diagrams are rendered with [mermaid-cli](https://github.com/mermaid-js/mermaid-cli)
-(`mmdc`) when it is installed; otherwise the PDF shows their source.
+fvextra, and tcolorbox, and the Lato, DejaVu Sans, and DejaVu Sans Mono fonts.
+Mermaid diagrams are rendered with [mermaid-cli](https://github.com/mermaid-js/mermaid-cli)
+(`mmdc`) when it is installed; otherwise the PDF shows their source. Emoji
+such as ✅ have no glyph in these fonts; `scripts/pdf/header.tex` maps each one
+to a similar symbol from DejaVu Sans, or leaves it out. Add a mapping there
+when a book uses a new emoji, or the PDF shows a blank in its place.
 
 ## Add a book
 

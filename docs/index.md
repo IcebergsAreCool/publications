@@ -42,4 +42,15 @@ as a reference.
 
     [:lucide-arrow-right: Start reading](designing-mcp-servers/index.md)
 
+-   :lucide-bot:{ .lg .middle } __Build More, Architect Dreams__
+
+    ---
+
+    A complete guide to the BMad Method for AI-driven agile development:
+    specialized AI agents and structured workflows that take a product
+    from first idea through requirements and architecture to working code,
+    story by story.
+
+    [:lucide-arrow-right: Start reading](bmad-method/index.md)
+
 </div>

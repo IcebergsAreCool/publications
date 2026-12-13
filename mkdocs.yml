@@ -172,3 +172,35 @@ nav:
       - Reference:
         - "20 Checklist": designing-mcp-servers/chapters/20-checklist.md
         - Glossary: designing-mcp-servers/glossary.md
+  - Build More, Architect Dreams:
+      - bmad-method/index.md
+      - "Part I: What, why, and how":
+        - "01 What Is the BMad Method?": bmad-method/chapters/01-what-is-the-bmad-method.md
+        - "02 The Philosophy Behind BMad": bmad-method/chapters/02-the-philosophy-behind-bmad.md
+        - "03 How BMad Changes the Workflow": bmad-method/chapters/03-how-bmad-changes-the-workflow.md
+      - "Part II: Ecosystem and core workflow":
+        - "04 The BMad Ecosystem": bmad-method/chapters/04-the-bmad-ecosystem.md
+        - "05 Clarify": bmad-method/chapters/05-clarify.md
+        - "06 Plan — Requirements and Tickets": bmad-method/chapters/06-plan-requirements-and-tickets.md
+        - "07 Plan — UX, Architecture, and Stories": bmad-method/chapters/07-plan-ux-and-architecture.md
+        - "08 Build, Verify, and Adjust": bmad-method/chapters/08-build-verify-and-adjust.md
+        - "09 Brownfield Projects": bmad-method/chapters/09-brownfield-projects.md
+        - "10 Small Changes": bmad-method/chapters/10-small-changes.md
+        - "11 Unattended Builds": bmad-method/chapters/11-unattended-builds.md
+      - "Part III: Specialized topics":
+        - "12 Party Mode": bmad-method/chapters/12-party-mode.md
+        - "13 Customizing and Extending BMad": bmad-method/chapters/13-customizing-and-extending.md
+        - "14 Security with BMad": bmad-method/chapters/14-security.md
+        - "15 Testing with BMad": bmad-method/chapters/15-testing.md
+        - "16 The Creative Module": bmad-method/chapters/16-creative-module.md
+        - "17 Documentation": bmad-method/chapters/17-documentation.md
+        - "18 BMad for Developers": bmad-method/chapters/18-for-developers.md
+        - "19 BMad for IT Architects": bmad-method/chapters/19-for-it-architects.md
+        - "20 BMad for Product Managers and Business Stakeholders": bmad-method/chapters/20-for-product-managers.md
+        - "21 Game Development with BMad": bmad-method/chapters/21-game-development.md
+      - "Part IV: Reference":
+        - "22 Common Questions and Pitfalls": bmad-method/chapters/22-common-questions-and-pitfalls.md
+        - "23 Getting Started Today": bmad-method/chapters/23-getting-started-today.md
+        - "Appendix A: Agents": bmad-method/chapters/appendix-a-agents.md
+        - "Appendix B: Skills and Commands": bmad-method/chapters/appendix-b-skills-and-commands.md
+        - "Appendix C: Glossary": bmad-method/chapters/appendix-c-glossary.md

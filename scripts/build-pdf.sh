@@ -8,7 +8,7 @@
 #   given, so the site publishes it and the book's start page can link to it.
 #
 # Requires pandoc, XeLaTeX (TeX Live with KOMA-Script, fvextra, tcolorbox),
-# and the Lato and DejaVu Sans Mono fonts. Mermaid diagrams are rendered when
+# and the Lato, DejaVu Sans, and DejaVu Sans Mono fonts. Mermaid diagrams are rendered when
 # mermaid-cli (`mmdc`) is installed; otherwise their source is included.
 # Set MMDC to a custom command (e.g. "npx -y @mermaid-js/mermaid-cli") and
 # MMDC_PUPPETEER_CONFIG to a puppeteer config file if needed.
