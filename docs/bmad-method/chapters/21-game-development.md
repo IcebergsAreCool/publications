@@ -1,20 +1,25 @@
 # Chapter 21: Game Development with BMad — The Game Dev Studio Module
 
-Game development shares the fundamentals of software development but has domain-specific concerns — performance budgets, platform certification, game feel, asset pipelines — that general frameworks handle poorly. The BMGD module (installer code `gds`) addresses these with six specialised agents and 20+ game-specific workflows for Unity, Unreal, and Godot. Each BMGD agent is introduced below, along with how the module handles the concerns unique to shipping games.
+Game development shares the fundamentals of software development but has its own concerns — performance budgets, platform certification, game feel, asset pipelines — that general frameworks handle poorly. The Game Dev Studio module (BMGD, module code `gds`) addresses them with five specialized agents and game-specific workflows for Unity, Unreal, Godot, and Roblox. This chapter introduces the agents and shows how the module handles the concerns unique to shipping games.
+
+> **Version status:** Game Dev Studio has not yet moved to version 7. The official module list marks it as *currently v6.12 — v7 coming soon*, and its latest release at the time of writing is v0.7.2 (August 2026). To use it today, install BMad v6.12 with `npx bmad-method@6 install` and select Game Dev Studio. Everything in this chapter therefore uses **version 6 terms**: four phases instead of four activities, `sprint-status.yaml` instead of the ticket tree, `project-context.md` instead of `AGENTS.md`, and workflows such as `create-story`, `dev-story`, and `correct-course` that version 7 has replaced. Until GDS supports version 7, keep a game project on v6.12. A companion service in its own repository — a backend API, a web portal — can use version 7. Check the module's documentation at `game-dev-studio-docs.bmad-method.org` for the current state.
 
 ## What Is the BMad Game Dev Studio?
 
 The **BMad Game Dev Studio (BMGD)** is a dedicated BMad module that brings the full discipline of the BMad Method to game development. Where the core BMad Method (BMM) is designed for software projects in general — web applications, APIs, enterprise systems — BMGD is tuned specifically for the unique demands of game creation: mechanics, player psychology, game feel, narrative design, engine-specific architecture, playtesting, and the art of making something that is not just functional but fun.
 
-BMGD has first-class support for the three most widely used game engines:
+BMGD has first-class support for four engines and platforms:
 
 - **Unity** — C# scripting, industry-standard across mobile, PC, and console
 - **Unreal Engine** — Blueprint visual scripting and C++, the AAA powerhouse
 - **Godot** — Open-source, GDScript, rapidly growing in the indie space
+- **Roblox** — Luau scripting, platform-native game development
 
-It is not limited to these — BMGD workflows work with any engine. But the agents carry deep expertise in these three and apply engine-specific patterns when relevant.
+It is not limited to these — BMGD works with any platform, from plain C to custom engines. But the agents carry deep expertise in these four and apply engine-specific patterns when relevant.
 
-**Installation:** Select *Game Dev Studio* (module code `gds`) when running `npx bmad-method install`, or re-run the installer to add it to an existing setup.
+BMGD is also clear about what it does *not* do. It works with coding agents, but it does not create art assets, animations, music, or sound, and it does not build a whole game from scratch. Think of it as a senior game developer colleague, not a replacement for a team.
+
+**Installation:** On BMad v6.12, select *Game Dev Studio* (module code `gds`) when running `npx bmad-method@6 install`. GDS runs on its own; you do not need the general Method module, although the two work together.
 
 **Documentation:** `game-dev-studio-docs.bmad-method.org`
 
@@ -39,24 +44,26 @@ The core BMad phases still apply — Analysis, Planning, Solutioning, Implementa
 | Testing approach | Automated unit/integration/E2E | Automated tests + engine-specific + playtesting |
 | Narrative support | None | Full narrative design workflow |
 | Game type templates | None | 24 genre-specific GDD templates |
+| UX design | UX designer agent | `DESIGN.md` for visual identity and `EXPERIENCE.md` for UI, HUD, input schemes, and player journeys |
 | Solo dev track | Quick Flow (generic) | Game Solo Dev (game-optimised) |
 
-BMGD **inherits** BMM's production workflows (sprint planning, stories, code review, retrospectives) and adds game-specific checklists, quality gates, and engine-specific patterns on top of them.
+The comparison is with the version 6 Method, which GDS is built on. BMGD **inherits** its production workflows (sprint planning, stories, code review, retrospectives) and adds game-specific checklists, quality gates, and engine-specific patterns on top of them.
 
 ---
 
-## The Six BMGD Agents
+## The Five BMGD Agents
 
-BMGD introduces six game-focused agents, each a counterpart to a BMM role but deeply specialised for game development:
+BMGD has five game-focused agents, each a counterpart to a Method role but specialised for game development:
 
 | Agent | Name | Personality | Phase Focus |
 |---|---|---|---|
 | **Game Designer** | Samus Shepard | Excited streamer — "Let's GOOO!" | Phases 1–2 |
 | **Game Architect** | Cloud Dragonborn | RPG sage — architectural metaphors | Phase 3 |
-| **Game Developer** | Link Freeman | Speedrunner — direct, milestone-focused | Phase 4 |
-| **Game Scrum Master** | Max | Sprints are save points, blockers are boss fights | Phase 4 |
-| **Game QA** | GLaDOS | "Trust, but verify with tests" — methodical | All phases |
+| **Game Developer** | Link Freeman | Speedrunner — milestones are save points, blockers are boss fights | Phase 4 and testing |
 | **Game Solo Dev** | Indie | Direct, gameplay-focused — "Does it feel good? Ship it." | All phases |
+| **Tech Writer** | Paige | Technical writer | All phases |
+
+Readers of the first edition will miss two agents. In GDS v0.3.0, the Game Scrum Master (Max) and Game QA (GLaDOS) were merged into Link Freeman, to mirror the Method's single developer agent. Link now owns sprint planning, story creation, retrospectives, and the whole game-testing toolchain. GDS also still ships Paige, the technical writer that the Method itself retired (Chapter 17).
 
 ---
 
@@ -72,7 +79,7 @@ Use this when speed matters more than structure: solo development, game jams, ra
 quick-prototype → quick-dev → code-review → iterate
 ```
 
-**Full Production Track (full BMGD team)**
+**Full Production Track (the full BMGD team)**
 
 Use this when the project needs to last: larger teams, stakeholder-facing projects, games intended for commercial release, or any project where long-term maintainability matters. The full track follows BMad's four phases with BMGD-specific artefacts.
 
@@ -120,6 +127,8 @@ The 24 supported game types include: Action Platformer, Adventure, Card Game, Fi
 **`narrative`** — For story-driven games, BMGD provides a full narrative design workflow that covers story structure, character development, world-building, dialogue systems, and the intersection of narrative and mechanics. This has no equivalent in the core BMM.
 
 *Output:* `narrative.md`
+
+**UX design** — For the game's interface, BMGD writes two peer specifications: `DESIGN.md` for the visual identity and `EXPERIENCE.md` for UI and HUD behavior, input schemes, and player journeys. They are the same pair of files Sally writes in the version 7 Method (Chapter 7), applied to menus, HUDs, and controllers.
 
 **GDD section example — Roguelike template excerpt:**
 
@@ -169,31 +178,31 @@ Game architecture has concerns that are entirely different from enterprise softw
 
 ## Phase 4 — Production
 
-**Agents:** Max (Game Scrum Master) for planning; Link Freeman (Game Developer) for implementation; GLaDOS (Game QA) throughout.
+**Agent:** Link Freeman (Game Developer), who plans the sprints, writes the stories, implements them, reviews the code, runs the tests, and leads the retrospectives.
 
 Production in BMGD inherits BMM's build cycle (sprint planning → create story → dev story → code review → retrospective) and adds game-specific enhancements at each step.
 
-**Sprint planning:** Max generates `sprint-status.yaml` from the GDD epics, framing progress in game-native terms — milestones are "save points," a completed sprint is a "level cleared."
+**Sprint planning:** Link generates `sprint-status.yaml` from the GDD epics and frames progress in game-native terms — milestones are save points, blockers are boss fights.
 
-**Story creation:** Max creates story files that include engine-specific implementation context — not just acceptance criteria but the specific Unity/Unreal/Godot APIs, patterns, and performance budgets the story must satisfy.
+**Story creation:** Link creates story files that include engine-specific implementation context — not just acceptance criteria but the specific Unity/Unreal/Godot APIs, patterns, and performance budgets the story must satisfy.
 
 **Implementation:** Link Freeman implements stories with a 60fps commitment hardwired into every decision. Code is written for designers to iterate on without fear — values are data-driven, behaviour is composable.
 
-**Code review:** Link Freeman reviews against the architecture document, the project context, and game-specific quality criteria: memory allocation patterns, frame budget impact, designer-friendliness of exposed variables.
+**Code review:** Link runs a clean-context review against the architecture document, the project context, and game-specific quality criteria: memory allocation patterns, frame budget impact, designer-friendliness of exposed variables.
 
-**Retrospective:** Max facilitates after each epic, capturing lessons in game-dev terms — what mechanics emerged from implementation, what designer assumptions the code revealed as incorrect, what to change in the next sprint.
+**Retrospective:** Link facilitates after each epic, capturing lessons in game-dev terms — what mechanics emerged from implementation, what designer assumptions the code revealed as incorrect, what to change in the next sprint.
 
 ---
 
 ## Game QA — Testing Games Is Different
 
-> **Cross-reference:** GLaDOS's platform certification checklists are platform- and version-specific. Before a submission, verify current requirements directly from the platform holder — they change with each SDK update and the BMad documentation may lag behind the latest specifications.
+> **Cross-reference:** Platform certification checklists are platform- and version-specific. Before a submission, verify current requirements directly from the platform holder — they change with each SDK update and the BMad documentation may lag behind the latest specifications.
 
-**Agent:** GLaDOS (Game QA)
+**Agent:** Link Freeman (Game Developer), with the testing toolchain that the former QA agent GLaDOS used to own
 
-GLaDOS is the most distinctive BMGD agent. Game QA is not just about catching bugs — it is about validating that the game *feels right*, that the balance is correct, that the performance holds on the target platform, and that the progression curve produces the intended emotional experience.
+Testing is the most distinctive part of BMGD. Game QA is not just about catching bugs — it is about validating that the game *feels right*, that the balance is correct, that the performance holds on the target platform, and that the progression curve produces the intended emotional experience.
 
-GLaDOS has access to a comprehensive game testing knowledge base covering engine-specific frameworks and game-specific testing disciplines:
+Link has access to a comprehensive game testing knowledge base covering engine-specific frameworks and game-specific testing disciplines:
 
 **Engine-specific test frameworks:**
 
@@ -209,20 +218,21 @@ GLaDOS has access to a comprehensive game testing knowledge base covering engine
 - **Platform certification** — TRC (PlayStation), XR (Xbox), and other platform submission requirements
 - **Performance profiling** — Frame time analysis, memory budgets, draw call counts
 
-**Key GLaDOS commands:**
+**Testing commands:**
 
 | Command | Purpose |
 |---|---|
 | `test-framework` | Initialize the engine-specific test project (Unity/Unreal/Godot) |
 | `test-design` | Create comprehensive game test scenarios for a feature |
 | `automate` | Generate automated tests for a specific system |
+| `e2e-scaffold` | Scaffold end-to-end testing infrastructure |
 | `playtest-plan` | Structure a first-play observation session |
-| `performance` | Design a performance testing strategy for a target platform |
-| `test-review` | Review coverage against the GDD and architecture |
+| `performance-test` | Design a performance testing strategy for a target platform |
+| `test-review` | Review test quality and coverage |
 
-**Where GLaDOS is involved throughout production:**
+**Where testing happens throughout production:**
 
-Unlike the core BMM testing approach (primarily Phase 4), GLaDOS integrates across all phases in BMGD:
+Testing in BMGD is not confined to the end of Phase 4:
 
 - **After architecture:** Define the test strategy and set up the test framework for the project
 - **During each implementation sprint:** Create automated tests for new systems alongside implementation
@@ -256,16 +266,16 @@ Hour 47-48: test-framework + automate → Smoke tests before submission
 ## Installing BMGD
 
 ```bash
-npx bmad-method install
+npx bmad-method@6 install
 ```
 
-When prompted to select modules, choose **Game Dev Studio (BMGD)**. It can be installed alongside the core BMM module — some teams use both, running BMGD for the game itself and BMM for companion services (backend APIs, web portals, admin tools).
+When prompted to select modules, choose **Game Dev Studio (BMGD)**. It runs on its own, or alongside the version 6 Method module. After installation, start with `/bmad-help` for a guided path, `/bmgd-quick-dev` to jump into prototyping, `/bmgd-gdd` for a Game Design Document, or `/bmgd-narrative` for the story. In version 6, `bmad-help` is aware of BMGD and suggests game-specific workflows when it detects a game project.
 
-After installation, `bmad-help` is aware of BMGD and will suggest game-specific workflows when it detects a game project structure.
+Version 7's installer refuses to overwrite a version 6 installation without migrating it, so do not run `npx bmad-method` (without `@6`) in the game project until GDS supports version 7. Companion services in their own repositories — backend APIs, web portals, admin tools — can use version 7.
 
 **Documentation:** `game-dev-studio-docs.bmad-method.org`
 
-
+---
 
 ## Why Games Need a Specialised Module
 
@@ -279,9 +289,9 @@ Game development shares the fundamentals of software development — requirement
 
 **Asset pipeline complexity:** Games are not just code — they are code plus assets (3D models, textures, audio, shaders, scripts) that are created by different people using different tools and must be integrated coherently. The workflow for adding a character model is fundamentally different from the workflow for adding a server endpoint.
 
-The BMad Game Dev Studio (BMGD) module addresses these concerns with six specialized agents and 20+ workflows designed specifically for the game development context.
+The BMad Game Dev Studio (BMGD) module addresses these concerns with five specialized agents and 28 workflows designed specifically for the game development context.
 
-## The Six BMGD Agents in Depth
+## The BMGD Agents in Depth
 
 ### Samus Shepard — Game Designer
 
@@ -292,7 +302,7 @@ The GDD Samus produces is structured differently from a PRD. The GDD has four in
 - **The core gameplay loop** — what the player does, what the game does in response, what happens next
 - **The emotional journey** — what the player should feel at each stage
 - **The progression system** — how the game rewards and challenges the player over time
-- **The feature set** — the concrete features that deliver all of the above Each feature is specified in terms of both its functional behaviour and its intended experiential impact.
+- **The feature set** — the concrete features that deliver all of the above. Each feature is specified in terms of both its functional behaviour and its intended experiential impact.
 
 Samus understands the language of game design: core loop, game feel, player agency, difficulty curve, reward schedule. She uses this language naturally in the GDD and in coaching conversations, which means game designers can work with her without translating their intent into generic software terminology.
 
@@ -304,19 +314,17 @@ Cloud's decision sections in `architecture.md` address questions specific to gam
 
 For a Unity project, Cloud would specify: which rendering pipeline (URP, HDRP, Built-in), the GameObject/MonoBehaviour vs. Entity Component System (ECS) choice, the asset loading strategy (addressables vs. resources), the multiplayer architecture (if applicable), and the platform-specific build settings required for target platforms.
 
-### Link Freeman — Game Developer
+### Link Freeman — Game Developer, Sprint Lead, and QA Lead
 
-Link is the implementation agent for BMGD. He shares Amelia's (BMM Developer) commitment to clean, reviewable code, but his implementation context is entirely game-specific. He understands Unity's component system, Unreal's Blueprint/C++ hybrid workflow, and Godot's GDScript and C# duality.
+Link is the implementation agent for BMGD. He shares Amelia's (BMM Developer) commitment to clean, reviewable code, but his implementation context is entirely game-specific. He understands Unity's component system, Unreal's Blueprint/C++ hybrid workflow, Godot's GDScript and C# duality, and Roblox's Luau scripting.
 
 Link's most important operating principle is the 60fps budget. Every implementation decision is evaluated through the lens of frame time. He will not implement a feature that allocates memory every frame. He will not implement a feature that uses inefficient physics queries in the update loop. He will not implement a feature that blocks the main thread on I/O.
 
-### GLaDOS — Game QA
+### Link as QA Lead
 
-GLaDOS (named for the testing AI from Portal) is the quality assurance agent for BMGD. Game testing has requirements that generic QA workflows do not cover: frame rate consistency testing, input lag measurement, platform certification requirement verification, save game integrity testing, and the subjective "game feel" evaluation that requires human judgment.
+Since GDS v0.3.0, Link also owns the testing work that GLaDOS — named for the testing AI from Portal — used to do. Game testing has requirements that generic QA workflows do not cover: frame rate consistency, input lag, platform certification requirements, save game integrity, and the subjective evaluation of game feel that needs human judgment. Link's principles include "red-green-refactor: tests first, implementation second" and "flaky tests are worse than no tests — they erode trust."
 
-GLaDOS produces test plans that distinguish between automated tests (verifiable programmatically) and manual test cases (requiring human play). Her automated test coverage focuses on: game logic correctness (save/load round-trips, score calculations, progression unlocks), performance benchmarks (frame rate under load, memory usage, load times), and regression prevention (ensuring that new features do not break existing gameplay).
-
-Her manual test cases are structured as test sessions with specific focus areas: "30-minute session, first-time player perspective, focus on tutorial comprehension and control feel."
+His test plans distinguish automated tests (verifiable programmatically) from manual test cases (requiring human play). Automated coverage focuses on game logic correctness (save and load round trips, score calculations, progression unlocks), performance benchmarks (frame rate under load, memory use, load times), and regression prevention. Manual test cases are structured as sessions with a focus: "30-minute session, first-time player perspective, focus on tutorial comprehension and control feel."
 
 ### Indie — Solo Game Developer
 
@@ -338,6 +346,6 @@ BMGD is aware of the platform certification requirements for the major game plat
 
 During Phase 3 (Solutioning), Cloud explicitly addresses platform requirements in the architecture document: file system access patterns, memory limits, trophy/achievement system integration, online requirements, and age rating implications. Stories that implement platform-specific features include platform certification acceptance criteria in their story files.
 
-During code review, GLaDOS applies platform-specific review checklists alongside the general code quality review. A Nintendo Switch submission review, for example, checks: that the game handles save data correctly according to Nintendo's save data guidelines, that the input handling matches Switch controller expectations, and that the game respects the Switch's power management model.
+During code review and testing, Link applies platform-specific review checklists alongside the general code quality review. A Nintendo Switch submission review, for example, checks: that the game handles save data correctly according to Nintendo's save data guidelines, that the input handling matches Switch controller expectations, and that the game respects the Switch's power management model.
 
 This platform awareness prevents the most expensive game development mistake: submitting for platform certification and failing for reasons that were knowable during development. Each certification failure adds weeks to the release schedule and costs significant developer time in rework.

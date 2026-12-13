@@ -1,217 +1,237 @@
 # Chapter 19: BMad for IT Architects
 
-*This chapter speaks specifically to IT architects — those responsible for technical decisions, system design, ensuring what gets built will work at scale, and that decisions made today do not become tomorrow's technical debt.*
+*This chapter is written for IT architects: the people responsible for technical decisions and system design, for making sure what gets built works at scale, and for keeping today's decisions from becoming tomorrow's technical debt.*
 
-It covers the architect's role across all four phases, how to use Winston (the Architect agent) as a structured thinking partner, the living architecture document model, and the Quarkus-specific decisions that benefit most from explicit documentation.
+It covers the architect's role across the four activities and how to use Winston as a structured thinking partner. It also covers what version 7's short, filtered architecture means for your work, how to keep the architecture alive while epics are built, and the Quarkus and Angular decisions that most need to be written down. Chapter 7 describes Winston's documents in detail; this chapter is about how an architect works with them.
 
 ## The Architect's Place in BMad
 
-Of all the roles in a software team, the architect's role is most transformed by BMad — not because it changes what architects do, but because it changes *when* they do it and *how* their decisions propagate.
+Of all the roles in a software team, the architect's changes the most with BMad. What architects do stays the same. What changes is *when* they do it and *how* their decisions reach the code.
 
-In a traditional workflow, the architect is often reactive: reviewing PRs, answering Slack questions, and trying to steer a codebase whose trajectory was set without their input. BMad makes the architect proactive by design. Phase 3 (Solutioning) is the architect's phase — it is where decisions are made, documented, and locked in before a single line of implementation code is written. By the time Amelia begins implementing stories, every decision she needs has already been made and is available in `architecture.md`.
+In a traditional workflow the architect is often reactive: reviewing pull requests, answering chat questions, steering a codebase whose direction was set without them. BMad makes the architect proactive. Shared decisions are made and written down *before* the code that depends on them, and every build session reads them. By the time Amelia builds a story, the decisions it needs are cited in the story and linked in its context.
 
-This sequencing is not just organisational tidiness. It is the mechanism that prevents the most expensive class of software engineering mistake: architectural decisions made implicitly during implementation, discovered late, and unwound at enormous cost.
+Version 7 changes the timing in a second way. Version 6 settled the whole architecture once, in a Solutioning phase, before any story existed. Version 7 splits it in two. The **architecture spine** settles the decisions that several epics share, early in the initiative. Each **epic technical design** is written just in time, when that epic starts, against the code that earlier epics have already shipped. The architect is involved at every epic start, not just once at the beginning, and decides each detail when the most is known about it.
+
+The sequencing prevents the most expensive kind of engineering mistake: architectural decisions made implicitly during implementation, discovered late, and unwound at great cost.
+
+---
 
 ## Your Primary Agent: Winston
 
-Invoke with `bmad-agent-architect`.
+Winston (`bmad-agent-architect`) favors boring, dependable technology over fashion. He explains options and trade-offs in plain language and saves concise documents under `_bmad-output/`. You can open him with a question:
+
+```text
+/bmad-agent-architect Help me choose between Postgres row-level security and application-level tenant checks for our app.
+```
 
 **Winston is strong at:**
 
-- Structuring architecture documents systematically — ensuring no dimension is left vague
-- Documenting decision sections with complete context: what was decided, why, what alternatives were rejected, what the consequences are
-- Identifying cross-cutting concerns — security, observability, scalability, reliability — that individual stories tend to miss
-- Validating that stories are technically coherent with the architecture before implementation begins
-- Running the Implementation Readiness Check
+- Settling only the decisions where independent choices would clash, and leaving the rest to the coding sessions
+- Designing a feature against the live codebase, respecting the patterns that already work in production
+- Designing AI and agent systems: model boundaries, evaluation hooks, guardrails, latency budgets, and cost ceilings
+- Weighing build versus buy, with weighted criteria, total cost of ownership, and lock-in
+- Writing decision records, API contracts, migration plans, security reviews, production readiness reviews, and postmortems
+- Auditing an existing repository for what slows AI coding agents down
+- Checking every decision against the PRD's numeric OKR bounds and its invariants
 
 **Winston needs your expertise for:**
 
-- Domain-specific constraints not visible in the codebase (regulatory requirements, organisational standards, infrastructure commitments)
-- Long-term strategic considerations — where the system needs to be in three years, not just what the current PRD requires
-- Trade-offs that depend on your team's actual skills, not textbook best practices
-- Institutional knowledge about what has been tried before and why it failed
+- Constraints that are not visible in the code: regulation, organizational standards, infrastructure commitments
+- Where the system needs to be in three years, not just what the current PRD asks for
+- Trade-offs that depend on your team's actual skills rather than on textbook best practice
+- Institutional memory: what has been tried before and why it failed
 
-The best results come from treating Winston as a structured thinking partner, not an oracle. Bring the domain knowledge; let him impose structure and challenge reasoning.
+Treat Winston as a structured thinking partner, not an oracle. You bring the domain knowledge; he brings structure, challenges the reasoning, and makes sure nothing load-bearing stays implicit.
 
-## How Architects Engage Across Phases
+---
 
-**Phase 1 — Analysis:** Use Technical Research (`bmad-technical-research`) to validate architectural assumptions before they become requirements. What are the real production performance characteristics of the approach you are considering? Technical research in Phase 1 prevents architectural surprises in Phase 3.
+## How Architects Engage Across the Four Activities
 
-**Phase 2 — Planning:** Ensure the PRD captures the NFRs that will drive your decisions. Push back on requirements stated without measurable criteria. "Fast" is not a requirement. "Search results returned within 200ms at the 99th percentile under 500 concurrent users" is a requirement you can architect against.
+**Clarify.** Validate technical assumptions before they become requirements. `bmad-deep-recon` researches a technical question with cited sources, from the web or from your own repository. What are the real production characteristics of the approach you are considering? Does the vendor's library actually support native compilation? Research now prevents surprises in the architecture later.
 
-Key NFR dimensions to verify are present in every PRD:
+**Plan — the PRD.** Make sure the PRD states the numbers you will design against. In version 7 these are **OKRs with three bands** — Passable, Good, Excellent — each with a note on how production will measure it, and **invariants**: binary rules that every epic inherits. Push back on requirements without measurable criteria. "Fast" is not a requirement. "Search returns results within 200 ms at the 99th percentile with 500 concurrent users" is one you can design against.
 
-- Latency and throughput targets (with percentile specifications, not averages)
-- Security and authentication requirements (specific frameworks, compliance obligations)
-- Scalability model (horizontal vs. vertical, stateless vs. stateful, multi-region)
-- Availability and DR requirements (RTO, RPO, uptime targets)
-- Data retention, residency, and deletion requirements (GDPR, HIPAA implications)
-- Integration constraints (existing systems, third-party APIs, internal service contracts)
+Dimensions to check in every PRD:
 
-**Phase 3 — Solutioning:** This is where you live. Run `bmad-create-architecture` after the PRD is finalized and validated. Read the PRD in full before starting. Every PRD requirement should map to an explicit architectural decision.
+- Latency and throughput targets, as percentiles, not averages
+- Security and authentication requirements, including compliance obligations
+- Scalability model: horizontal or vertical, stateless or stateful, one region or several
+- Availability and recovery: uptime targets, recovery time, acceptable data loss
+- Data retention, residency, and deletion
+- Integration constraints: existing systems, third-party APIs, internal contracts
 
-**Phase 4 — Implementation:** Oversight and course correction, not daily involvement. Monitor story files for decisions that drift from the architecture. Run the Implementation Readiness Check at the start of each epic. When `correct-course` is triggered, evaluate the architectural implications before the change propagates to stories.
+**Plan — the spine.** Once the PRD is settled, work with Winston on the architecture spine. Read the PRD in full first. Every OKR bound and every invariant should be traceable to a decision, a convention, or an explicit statement that it needs none.
 
-## Architecture for Java/Quarkus and Angular Stacks
+**Build and verify — epic by epic.** At each epic's inception, Winston writes the epic technical design when the epic introduces non-trivial contracts: the seams between its stories, schemas and migrations, state flows, and local decisions. Between epics, your job is oversight, not daily involvement: read the stories of the next epic for architectural fit, and handle the changes that reach the architecture.
 
-**Quarkus Backend Decision Areas:**
+**Learn and adjust.** The retrospective checks the shipped code against every traced requirement and invariant. Read it as an architect: repeated deviations from a decision mean either the decision is unclear or it is wrong. Either way, it is your move.
 
-| Decision Area | Questions to Resolve in architecture.md |
-|---|---|
-| REST layer | RESTEasy Reactive vs. Classic? Uni/Multi reactive types or blocking? |
-| ORM / persistence | Hibernate ORM with Panache (active record or repository)? Hibernate Reactive? |
-| Authentication | Quarkus OIDC extension? JWT with SmallRye? Keycloak integration pattern? |
-| Configuration | MicroProfile Config profiles? Vault integration for secrets? |
-| Build / deployment | JVM mode or native compilation (GraalVM)? Container image strategy? |
-| Observability | MicroProfile Metrics? OpenTelemetry tracing? Structured logging format? |
-| Database migrations | Flyway or Liquibase? Migration ownership (app or DBA)? |
-| Testing | QuarkusTest vs. QuarkusIntegrationTest? Testcontainers for dependencies? |
+---
 
-**Angular Frontend Decision Areas:**
+## The Filter, and What It Means for You
 
-| Decision Area | Questions to Resolve in architecture.md |
-|---|---|
-| State management | NgRx (full store)? NgRx ComponentStore (local)? Angular Signals? Services? |
-| Module architecture | Feature modules with lazy loading? Standalone components (Angular 17+)? |
-| API communication | HttpClient service wrappers? OpenAPI generated clients? |
-| Authentication | OIDC client library? Token storage strategy? |
-| Component patterns | Smart vs. presentational split? Container/presenter pattern? |
-| Testing | Jasmine/Karma (unit)? Playwright or Cypress (E2E)? |
+Version 7 applies a strict filter to the shared architecture. A decision belongs there only when all three of these are true: two people building separately could choose incompatibly, the choice is not obvious, and it involves a real trade-off (Chapter 7). Everything else is left to the coding sessions, and the document says so.
 
-Each of these becomes a dedicated decision section in `architecture.md`. Winston produces them systematically as you work through the architecture session — your job is to provide the context that makes each decision correct for your specific situation, not just generally reasonable.
+For architects used to comprehensive architecture documents, this takes some adjustment. The forty-page document that anticipated every decision is gone on purpose: people skim it and agents half-read it. A short spine with only the load-bearing decisions is read in full by every session. The details the filter rejects are not lost. They are decided later, closer to the code — in an epic's technical design, in a build session's plan, or in `AGENTS.md` when they are conventions agents would otherwise get wrong.
 
-## The Living Architecture Document in Practice
+A practical way to apply the filter is to sort each candidate decision into one of four places:
 
-**At project start:** Winston creates the initial `architecture.md` from the PRD. Foundational decisions — stack, service boundaries, data models, security architecture — are established here. Relatively stable, not immutable.
+| Where it goes | When | Example from the user management service |
+|---|---|---|
+| **`AD-n` decision in the spine** | Separate builders could choose incompatibly, it is not obvious, and it is a real trade-off | AD-1 Keycloak owns identity; AD-2 native executable in production |
+| **Consistency convention in the spine** | Many epics must agree, but no deep trade-off is involved | RFC 7807 error envelope; ISO 8601 dates; UUID identifiers |
+| **Epic technical design** | Only one epic's stories must agree | The reset-token handoff between stories 1.2 and 1.3 |
+| **`AGENTS.md` or nothing** | An agent would get it wrong without being told — or a sensible default is fine | "Use `@QuarkusIntegrationTest` for API tests" — or nothing at all |
 
-**During each epic:** New patterns that emerge during implementation are documented as new decision sections. If a story requires an approach not anticipated in the initial session, that approach is documented and added to the project context before the next story begins.
+The last row matters as much as the first. A decision that any competent developer would make the same way does not need recording. Writing it down anyway makes the document longer and the important decisions harder to find.
 
-**When `correct-course` is triggered:** Relevant decision sections are updated to reflect the changed direction. The old reasoning is preserved as a note — understanding why a decision changed is often as valuable as understanding the current state.
+---
 
-**At project close:** The architecture document is the most complete record of the technical decisions that shaped the system. Review and validate it against the actual codebase before handoff to a new team or maintenance phase.
+## Architecture for Quarkus and Angular Stacks
 
-**What makes a strong decision section:**
+Teams building on Quarkus and Angular face a recurring set of decisions. The tables list the candidates. Run each one through the filter: many become `AD-n` decisions, some become conventions, and some belong in `AGENTS.md`.
 
-1. *What was decided?* — One or two sentences.
-2. *Why?* — Specific requirements or constraints. Not "it seemed better" but "the PRD requires P99 latency under 200ms, and benchmarks showed reactive endpoints achieving 40% lower tail latency than blocking under the expected load profile."
-3. *What alternatives were rejected?* — Options considered and why ruled out. An alternative rejected without documented reasoning will be re-evaluated — often expensively — when a new team member arrives.
-4. *Consequences?* — Both benefits and costs. What does this make easier? What does it make harder? What technical debt does it accept?
+**Quarkus backend:**
 
-## Implementation Readiness — The Architect's Gate
+| Decision area | Questions to settle | Usually lands in |
+|---|---|---|
+| REST layer | Quarkus REST with reactive types (`Uni`, `Multi`) or blocking endpoints? | `AD-n` — mixing models causes thread-model bugs |
+| Persistence | Hibernate ORM with Panache, active record or repository? Hibernate Reactive? | `AD-n` |
+| Authentication | Quarkus OIDC extension? Keycloak integration pattern? Token propagation between services? | `AD-n` |
+| Configuration | Profiles? Vault for secrets? | Convention; `AD-n` if secrets handling is contested |
+| Build and deployment | JVM or native executable? Container image strategy? | `AD-n` when an OKR bound drives it |
+| Observability | OpenTelemetry tracing? Metrics? Structured log format? | Convention |
+| Database migrations | Flyway or Liquibase? Who owns migrations? | `AD-n` for ownership, convention for the tool |
+| Testing | `@QuarkusTest` versus `@QuarkusIntegrationTest`? Testcontainers or Dev Services? | `AGENTS.md` |
 
+**Angular frontend:**
+
+| Decision area | Questions to settle | Usually lands in |
+|---|---|---|
+| State management | NgRx Store, ComponentStore, Signals, or plain services? | `AD-n` |
+| Application structure | Standalone components? Lazy-loaded feature routes? | Convention |
+| API communication | Hand-written services or clients generated from OpenAPI? | `AD-n` — it decides who owns the contract |
+| Authentication | OIDC client library? Token storage? | `AD-n` — a security decision |
+| Component patterns | Container and presentational split? | Convention |
+| Testing | Unit runner? Playwright or Cypress for end-to-end tests? | `AGENTS.md` |
+
+Your job in the session is to supply the context that makes each decision right for *your* situation, not just generally reasonable. On an existing codebase, Winston reads the code first and records the decisions already working in production as `[ADOPTED]`, deciding only what new work adds or changes.
+
+### Three Quarkus Decisions That Are Often Left Implicit
+
+**Reactive versus blocking endpoints.** Quarkus supports both. Mixing them in one service creates complexity and subtle bugs where blocking work runs on an event-loop thread. The spine must say which model the service uses, and that the choice applies to every endpoint.
+
+**Panache active record versus repository.** Both are valid, and both appear in Quarkus tutorials, so a model that has seen both will use either. Active record is simpler; the repository pattern is easier to test in isolation. Record the choice and the reason, or the codebase will contain both by the third epic.
+
+**Test annotations.** `@QuarkusTest` runs fast in JVM mode; `@QuarkusIntegrationTest` tests the packaged application — including, with AD-2, the native executable. The choice decides what the tests prove. Because it is a convention agents get wrong rather than a trade-off between builders, it belongs in `AGENTS.md`.
+
+---
+
+## The Living Architecture
+
+The spine and the epic designs are not written once and filed. They change as the system does, under a few rules that keep them trustworthy:
+
+**At initiative start**, Winston writes the spine: paradigm and boundaries, the `AD-n` decisions, conventions, the verified stack, the structural seed, and the contract index. It is stable but not immutable.
+
+**At each epic's inception**, the epic technical design adds local decisions, numbered above the highest `AD-n` already used, so no ID is ever allocated twice. Contracts that several epics share are indexed in the spine and owned by the epic that introduces them.
+
+**When something changes**, the change flows from the top. Sofia's "this changed, what now" names the documents that no longer hold. When the architecture is among them, she stops and lists the fresh chat you need with Winston, with a brief. Winston updates the spine. Decision IDs stay stable: a changed decision is amended in place, and a retired ID is never reused, so a story citing `AD-2` always means the same thing. Record why a decision changed; understanding that is often as valuable as knowing the current decision.
+
+**Deferred decisions are written down.** The spine's *Explicitly deferred decisions* section names each decision deliberately left for later, the epic that owns it, and the trigger to revisit it. The difference between a deferral and architecture debt is whether it is written down.
+
+**At any time**, Winston can validate an architecture document read-only, without editing it, or update it when the system has moved on.
+
+### What Makes a Strong Decision
+
+For a choice with real alternatives, Winston's `decision-record` template asks for the context, the decision drivers, the options considered, the decision, its consequences, a confirmation, and links. Four of them carry most of the value:
+
+1. **What was decided?** One or two sentences.
+2. **Why?** Specific requirements and constraints. Not "it seemed better", but "OKR-3 requires new pods to serve traffic within two seconds, and the JVM start-up measured on our hardware is too slow for that".
+3. **Which alternatives were rejected, and why?** An alternative rejected without recorded reasoning will be re-evaluated, often expensively, when a new person joins.
+4. **What are the consequences?** Benefits and costs. What becomes easier? What becomes harder? What debt does it accept?
+
+The **confirmation** section deserves special mention: how will we know the decision holds? For AD-2, a start-up time check in the pipeline confirms it on every build. A decision with a confirmation check cannot drift silently.
+
+---
+
+## The Architect's Gates
+
+Version 6 had one formal gate, the Implementation Readiness Check, run once before the first sprint. Version 7 removed it and moved its checks to where each problem arises: Sofia's coverage checks, the stories' citations of decisions, the refined story files, and the dependency checks in `tickets.py` (Chapter 7). For an architect, three habits take the gate's place:
+
+**Epic start review.** At each epic's inception, read the refined stories before anyone builds them. Do they respect the service boundaries? Do they rely on contracts that do not exist yet? Do they cite the decisions that bind them? Correcting a story costs minutes; correcting a built epic costs days.
+
+**Mid-epic spot checks.** For an epic with real architectural complexity, read one or two built stories halfway through. Catching a deviation pattern at story three is far cheaper than catching it at story ten.
+
+**Drift review at the end of each epic.** Run `bmad-review` with the adversarial lens on the epic's diff, with the architecture as an area to keep in mind:
+
+```text
+/bmad-review the epic/sign-in-and-recovery branch — adversarial lens; also consider drift from arch-spine-user-management: service boundary violations, pattern inconsistencies, security architecture deviations, and implicit decisions that should be recorded
 ```
-bmad-architect
-> IR
-```
 
-Run at the end of Phase 3, after epics and stories are created, before the first sprint begins. Winston validates:
+Each finding is one of two things. An intentional deviation that needs recording goes to Winston as a decision update. An accidental deviation that needs correcting goes to Sofia as a ticket. The code review lenses also help between these checks, because they compare every diff against the plan and the decisions it links.
 
-- Every PRD requirement is addressed by at least one story
-- Stories do not implicitly require architectural decisions that haven't been made
-- Interface contracts between stories are consistent
-- Security requirements appear explicitly in relevant stories' acceptance criteria
-- NFR requirements are reflected in stories, not just in the architecture document
-
-A FAIL result means implementation will produce surprises. Those surprises, discovered mid-sprint, cost at least 3–5× what they would have cost to resolve during Phase 3.
-
-## Architecture Review During Implementation
-
-Architects do not disappear after Phase 3. In Phase 4:
-
-**Adversarial review for critical paths:** When stories touch security boundaries, cross-service interfaces, or performance-critical paths, run `bmad-review-adversarial-general` against the implementation as an architectural quality gate — separate from Amelia's standard code review.
-
-**Story validation:** Before each epic begins, review the story files for architectural coherence. Do they respect service boundaries? Do they introduce patterns not in the project context?
-
-**`correct-course` evaluation:** When developers trigger `correct-course`, evaluate the architectural implication before the change propagates to stories. Some changes are isolated. Others invalidate decision sections and require `architecture.md` to be updated first.
+---
 
 ## Architecture for Brownfield Projects
 
-Bringing BMad to an existing codebase means the architect's Phase 3 task is reconstruction, not creation. The architecture document needs to describe what exists, make implicit decisions explicit, and identify gaps future development will need to address. The key architectural contribution is documenting retrospective decision sections — capturing the reasoning behind decisions made in the past and reflected in the existing code, even if no formal decision was ever recorded.
+On an existing codebase, the architect's first task is reconstruction, not creation. Winston reads the code before proposing anything and records the decisions already working in production as `[ADOPTED]`. The spine then describes what exists, makes the implicit decisions explicit, and decides only what new work adds or changes.
 
-See Chapter 10 for the full brownfield approach.
+Two Winston tools are made for this situation. An **agent-readiness** assessment audits the repository for what confuses AI coding agents: hidden friction, misleading comments, inconsistent patterns. A **migration plan** handles moving data, traffic, or APIs from an old system to a new one, with parity proof and rollback gates. Chapter 9 covers the brownfield approach as a whole.
+
+---
+
+## Designing AI and Agent Systems
+
+More and more systems contain a language model somewhere — a support assistant, a classification step, a retrieval pipeline. Version 7 treats this as an architecture concern with its own sections:
+
+- The spine's **AI and probabilistic boundaries** keep deterministic code in charge of authentication, money, and state. They define fallbacks for outages and low-confidence answers, and set evaluation gates and spending caps.
+- The epic design fixes context and token budgets, isolates tenants and enforces access control *before* retrieval, and records a **tool permission table**: each tool, the data it can reach, its side effects, and its authentication and tenant checks.
+- Winston's security review probes indirect prompt injection and least-privilege approval gates (Chapter 14), and TEA's Evaluate skill tests the behavior with scored evaluations (Chapter 15).
+
+The architect's question is the same as for any dependency: what happens when it fails, and how is the damage contained? The difference is that a model can fail by being confidently wrong. The design has to assume that it sometimes will.
+
+---
 
 ## The Architect's Communication Responsibilities
 
-Architecture is not just design — it is communication. An architecture document that only Winston and the lead developer can interpret is not an effective architecture document. The architect's responsibility extends to ensuring that every decision section can be read and understood by a junior developer implementing their first story, a product manager asking "why can't we just add this feature?", a new architect taking over mid-project, and a security auditor reviewing the system years from now.
+Architecture is communication as much as design. A spine that only Winston and the lead developer can interpret is not doing its job. It has to work for several readers: a junior developer building their first story, a product manager asking why a feature cannot just be added, a new architect taking over mid-project, a security auditor years from now — and every agent session that reads it without any of the conversations behind it.
 
-This audience diversity shapes how decision sections should be written. Technical precision is necessary but not sufficient. What distinguishes a useful decision section from a technically complete but opaque one is context: the business constraint that drove the decision, the failure mode that made the alternative dangerous, the simplification that made the approach practical.
+That last reader changes the standard. An agent cannot ask what you meant. Write each decision so that someone who was not there can apply it correctly:
 
-> **Architecture review test:** Before Phase 4 begins, ask of each decision section: "Could a developer who has never worked on this system make the right implementation choice by reading this?" If the answer is no, the section needs more context — not more technical detail.
+**Expand the acronyms and give the reason in the reader's terms.** "We chose OIDC over SAML" means little to a developer who has never worked with single sign-on. "We chose OIDC (OpenID Connect) over SAML because it is JSON-based and fits our existing token handling, while SAML would need XML parsing and validation code" explains the choice.
 
-When reviewing the architecture document before Phase 4 begins, ask: "Could a developer who has never worked on this system make the right implementation choice by reading each decision section?" If the answer is no for any section, that section needs more context, not more technical detail.
+**State the implementation consequence.** "We use the strangler fig pattern for extracting the monolith" is half a decision. "This means new functionality is always built as a separate service, and monolith code moves to a service only when it needs to change; the monolith is never extended" is a whole one.
 
-## Architecture Patterns for Quarkus-Specific Decisions
+**Mark the boundaries.** What would make you revisit the decision? "This assumes a single-tenant deployment. If multi-tenancy becomes a requirement, revisit it, because the shared schema it relies on gets much harder."
 
-Teams building Quarkus applications face a set of recurring architectural decisions that benefit from explicit documentation in `architecture.md`. The most consequential and most frequently underdocumented:
+> **Architecture review test:** For each decision, ask: could a developer who has never worked on this system make the right implementation choice from this text alone? If not, the decision needs more context, not more technical detail.
 
-**Reactive vs. blocking endpoints:** Quarkus supports both RESTEasy Reactive (returning `Uni<T>`) and RESTEasy Classic (blocking). Mixing them creates complexity and potential thread model bugs. The architecture document must specify which model the project uses and why — and make clear the choice applies uniformly.
+---
 
-**Panache active record vs. repository pattern:** Both are valid in Quarkus. Active record is simpler; the repository pattern is more testable in isolation. The architecture document must specify the choice and the rationale, because both appear in Quarkus tutorials and a developer who picks the wrong one creates inconsistency that is difficult to unify later.
+## Microservices or Monolith: A Decision Guide
 
-**Test profiles:** `@QuarkusTest` (JVM mode, fast) vs. `@QuarkusIntegrationTest` (tests the packaged application) serve different purposes. The architecture document must specify which tests use which annotation and why — because the choice affects what the tests verify.
+One of the most consequential architecture decisions is how to divide the system into services. Winston raises it early, when it is cheap to get right.
 
-Each of these decisions, once made and documented, propagates correctly through every story. Without the documentation, each developer makes the choice independently and the codebase accumulates inconsistency across epics.
+**Start with the data.** Where are the natural ownership boundaries? A service that owns its data — no other service writes it directly — is a natural candidate. A service that shares tables with others is not.
 
-One of the most important and least discussed aspects of the architect's role in a BMad project is the role of explainer. The architecture document is the technical constitution of the project — but a constitution nobody understands is a constitution nobody follows.
+**Follow the team structure.** Conway's law is real: the architecture tends to mirror how the teams communicate. A two-person team building a monolith and a ten-person team building services can both be making the right choice for their organization.
 
-Each decision section in `architecture.md` should be written as if explaining it to a skilled developer who has not been part of the decision. The audience is not the architect's peers — it is the developer who will implement the third story in Epic E05, nine months after the architecture was created, who has never heard the conversation that led to the RS256/HS256 decision.
+**Count the operational cost.** Every service is a deployment, a monitoring target, a logging domain, a failure mode, and a network round trip. A team without operational maturity should not add that complexity before it runs a monolith well.
 
-This audience constraint shapes how decision sections should be written:
+**Default to the strangler fig.** For a new system with growth ambitions, start with a modular monolith and extract services when there is evidence that a part needs to scale or change independently. It avoids premature complexity and keeps the option open.
 
-**Avoid acronyms without expansion:** "We chose OIDC over SAML for the SSO integration" is meaningless to a developer who has not worked with enterprise SSO. "We chose OIDC (OpenID Connect) over SAML for the SSO integration because OIDC is JSON-based and integrates naturally with our existing JWT infrastructure, while SAML is XML-based and would have required significant additional parsing and validation code" explains the reasoning in terms a developer can follow.
+Expect Winston to challenge a services proposal with one question: what specific problem does this boundary solve that a modular monolith would not? If the answer is "flexibility" or "scalability" without evidence, the monolith is probably the right start.
 
-**Include the implementation implications:** A decision section that records a decision but not how it affects the code is half a decision section. "We use the strangler fig pattern for the monolith extraction" should be followed by "this means new functionality is always implemented as standalone services, and existing monolith code is migrated to services when it needs to change — the monolith is never extended directly."
-
-**Flag the boundaries:** What would trigger a revisit of this decision? "This decision is predicated on maintaining a single-tenant deployment model. If multi-tenancy becomes a requirement, this decision should be revisited because the shared schema approach it relies on becomes significantly more complex in a multi-tenant context."
-
-## Architecture Quality Gates
-
-The Implementation Readiness Check is the primary formal gate, but architects should maintain additional quality gates throughout Phase 4.
-
-**Epic start review:** Before each epic begins, review the story files for that epic for architectural consistency. Stories that reference components which haven't been created yet, or that make assumptions about API contracts that haven't been finalised, need to be corrected before implementation begins — not during.
-
-**Mid-epic spot checks:** For epics with significant architectural complexity, review one or two implemented stories mid-epic. If the implementations are deviating from the architecture in unexpected ways, catching the pattern at story 3 is much cheaper than catching it at story 10.
-
-**Architecture drift detection:** Periodically (at the end of each epic, or more frequently on fast-moving projects) run `bmad-review-adversarial-general` against the implementation with explicit focus on architectural compliance. The review prompt:
-
-```
-bmad-review-adversarial-general
-> Review the implementation for architectural drift from architecture.md.
-> Focus on: service boundary violations, pattern inconsistencies,
-> security architecture deviations, and any implicit architectural
-> decisions that should be documented in architecture.md.
-```
-
-Findings from this review either become `bmad-correct-course` inputs (if they represent intentional deviations that need to be recorded) or immediate fix stories (if they represent accidental deviations that need to be corrected).
-
-## Microservices vs. Monolith: An Architectural Decision Guide
-
-One of the most consequential architectural decisions teams face is the service decomposition question. The BMad architecture session surfaces this question early, when it is cheap to decide correctly.
-
-The decision framework for service decomposition:
-
-**Start with the data.** Where are the natural data ownership boundaries? A service that "owns" its data — meaning no other service writes to that data directly — is a natural decomposition candidate. A service that shares data tables with other services is not.
-
-**Follow the team structure.** Conway's Law is real: the architecture tends to mirror the communication structure of the team. A two-person team building a monolith and a ten-person team building microservices are both making reasonable architectural choices for their organisational contexts.
-
-**Consider the operational overhead.** Each service is a deployment, a monitoring target, a logging domain, a failure mode, and a network roundtrip. Teams without DevOps maturity should not add microservices complexity before they have mastered monolith operations.
-
-**The strangler fig as a default path.** For new projects with growth ambitions, the strangler fig pattern — start monolith, extract services when they need to scale or evolve independently — is almost always the right default. It avoids the premature complexity of microservices while preserving the option to extract when there is evidence that extraction is warranted.
-
-Winston (the Architect agent) will challenge any microservices proposal with the question: "What specific problem does this service boundary solve that a modular monolith would not?" If the answer is "flexibility" or "scalability" without specific evidence, the monolith is probably the right starting point.
+---
 
 ## The Architect and Technical Debt
 
-Technical debt is an architectural concern that manifests in the code. The architect's role in managing it is different from the developer's role.
+Technical debt is an architectural concern that shows up in the code. The developer's role is execution: build stories cleanly, flag unexpected debt when it blocks progress, respect the boundaries the architecture sets. The architect's role is strategy:
 
-The developer's role is execution: implement stories cleanly, flag unexpected debt when it blocks progress, and respect the debt boundary documentation in the project context.
+**Know where the debt lives.** Keep a map of the significant debt, the risk each item carries, and the conditions under which it must be addressed. The spine's deferred decisions hold the deliberate deferrals. An agent-readiness assessment finds the places where the codebase confuses agents, which are usually the places where it confuses people too.
 
-The architect's role is strategy: maintain a map of where the significant debt lives, assess the risk that each debt item poses, and plan the migration path. In BMad terms, this means:
+**Mark the dangerous areas.** High-risk areas get a line in `AGENTS.md` (Chapter 9): "Do not change the transitions in `AccountStatus`; raise a ticket instead." Agents then approach them with the right caution, and changes there surface for review.
 
-**Debt cataloguing:** The `architecture.md` document should include a Technical Debt section that records known significant debt items, their risk level, and the conditions under which they should be addressed. This is not the same as a backlog item — it is a risk register.
+**Plan the way out.** For debt on a path to remediation, record the target state and the migration approach, in a migration plan when the move is risky. That keeps different developers from inventing different migrations in different parts of the codebase.
 
-**Debt boundary documentation:** High-risk debt areas should be clearly marked in the project context file (see the example in Chapter 9). This ensures that developers approach these areas with appropriate caution and that changes to high-risk areas are flagged for architect review.
-
-**Migration path planning:** For debt that is on a remediation path, the architecture document should record the target state and the migration strategy. This prevents different developers from implementing different migration approaches in different parts of the codebase.
-
-**Debt admission:** When time pressure forces a deliberate debt choice — "we will implement this the wrong way now and fix it in Q3" — the debt must be recorded explicitly. `bmad-correct-course` has a debt admission mode that records the deliberate deviation and links it to the remediation story. Unrecorded deliberate debt is the most expensive kind.
+**Admit deliberate debt in writing.** When time pressure forces a shortcut — "we build it the wrong way now and fix it next quarter" — record the decision with its consequences and give the fix a ticket. Unrecorded deliberate debt is the most expensive kind, because nobody remembers it was deliberate.

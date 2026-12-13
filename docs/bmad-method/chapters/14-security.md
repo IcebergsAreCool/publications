@@ -285,7 +285,7 @@ void requestReset_forUnknownAddress_showsSameConfirmation() {
 
 The skill runs every new test twice to rule out flakiness. If a test catches a real bug, the skill reports the bug and keeps the failing test rather than weakening the assertion. For security tests, that behavior is exactly what you want.
 
-**TEA**, the optional Test Architect module with Murat, goes further. It adds risk-based test design, requirement-to-test traceability, test review, assessments of non-functional requirements — including security — and release gates. When the stakes are high, a TEA assessment of the security requirements before building, and a release gate that requires the security tests to pass, turn "we tested security" into evidence. Chapter 15 covers how to install and run it.
+**TEA**, the optional Test Architect module with Murat, goes further. It adds risk-based test design, requirement-to-test traceability, test review, assessments of non-functional requirements — including security — and release gates. When the stakes are high, security thresholds planned before building, an audit of the security evidence before release, and a gate that refuses a release while critical scenarios lack coverage turn "we tested security" into evidence. Chapter 15 covers how to install and run it.
 
 ---
 
@@ -389,11 +389,11 @@ The OWASP Top 10 is revised every few years, and its numbering changes between e
 
 The most complete security testing combines BMad's review tools with TEA. Install TEA as described in Chapter 15. Mapped to the activities, the integration looks like this:
 
-**Plan:** TEA's assessment of non-functional requirements reads the security requirements and invariants and tells you which are testable, which need human assessment, and which are too vague to verify. The gaps go back to John or Sofia as sharper requirements before stories are built. TEA's risk-based test design can then plan which security tests each epic needs.
+**Plan:** Murat's test design (`bmad-tea-test-design`) runs at system level once the architecture is settled. Next to its risk assessment, it records the thresholds for non-functional requirements, security included, and the evidence that will prove each one. Run per epic, it scores each risk by probability and impact and assigns priorities from P0 to P3. A scenario whose failure would have a security consequence with no safe workaround is P0. Thresholds that nobody can state go back to John or Winston as sharper invariants or decisions before stories are built.
 
 **Build and verify:** TEA's automate skill generates deeper suites — fixtures for users with different roles, tokens in different states, payloads at the limits — on top of what `bmad-qa-generate-e2e-tests` writes. With red mode, failing acceptance tests for the security requirements can be written before implementation starts (ATDD). To run that before every full build, customize the build's implementation handoff (Chapter 15).
 
-**Learn and adjust:** TEA's traceability audit shows which security requirements have tests and which do not. Its release gate turns that into a decision before deployment: no release while a security requirement lacks a passing test.
+**Before release:** TEA's NFR audit (`bmad-tea-nfr`) checks the evidence that now exists — test reports, scans, logs, monitoring — against the planned thresholds and rates each category, security included, as PASS, CONCERNS, or FAIL. Its traceability skill (`bmad-tea-trace`) maps requirements to tests and then makes the gate decision, also PASS, CONCERNS, or FAIL. The gate requires full coverage of P0 scenarios, so a critical security scenario without a test blocks the release. Waivers are recorded separately, so an accepted risk stays visible.
 
 ---
 

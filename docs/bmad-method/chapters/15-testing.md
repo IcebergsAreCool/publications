@@ -1,303 +1,353 @@
-# Chapter 15: Testing with BMad — The Built-in QA Workflow and Test Architect Module
+# Chapter 15: Testing with BMad — Tests in Every Build, the QA Skill, and the Test Architect
 
-BMad provides two complementary testing paths: the built-in QA workflow for fast, framework-native test generation, and the TEA (Test Architect) module for risk-based test strategy, ATDD, traceability, and CI quality gate design. Both paths are explained in depth below — when to use each, and how to combine them for complete coverage.
+Testing in BMad happens on three levels. Every build writes and runs unit tests as part of the change. `bmad-qa-generate-e2e-tests` adds API and end-to-end tests to features that already work. The optional Test Architect module, TEA, adds risk-based test strategy, acceptance tests before coding, traceability, and release gates. This chapter explains each level, when to use it, and how to combine them, starting where good tests actually start: in the ticket.
 
-## Two Testing Paths
+## Three Levels of Testing
 
-BMad provides two distinct paths for testing, designed for different project sizes and quality requirements. Understanding which to use — and when to combine them — is one of the more consequential decisions in a BMad project.
+Choosing how much testing machinery a project needs is one of the more consequential decisions in a BMad project. The three levels are not alternatives but layers, and most projects use the first two from day one:
 
-**The built-in QA workflow** is part of the core BMad Method (BMM) module. It requires nothing extra to install and is accessible through the Developer agent (Amelia). It generates working tests quickly from existing code, covering happy paths and critical edge cases. It is the right choice for most projects and the right starting point for all projects.
+| Level | What it is | Where it comes from | When it runs |
+|---|---|---|---|
+| **Tests in the build** | Unit tests written with the change; the existing suite kept green | `bmad-build` (Amelia) | Every build session |
+| **API and end-to-end tests** | Tests that exercise finished features the way a user or client does | `bmad-qa-generate-e2e-tests`, part of the Method module | After a story or a feature works |
+| **Test architecture** | Risk-based test design, acceptance tests before coding, deeper suites with fixtures, test review, traceability, NFR evidence audits, release gates, evaluations of AI behavior | TEA module, with Murat | When the stakes, the suite size, or the compliance requirements call for it |
 
-**The Test Architect (TEA) module** is a separately installed module that delivers an expert agent — Murat, the Master Test Architect and Quality Advisor — and nine structured workflows covering everything from risk-based test strategy and requirements traceability to NFR assessment, ATDD, and CI/CD quality gate design. TEA is the right choice for large projects, regulated domains, or any situation where test strategy is as important as test execution.
-
-These two paths are complementary, not competing. Many teams start with the built-in QA workflow and add TEA when complexity demands it. TEA is automatically added to Party Mode after installation, meaning Murat participates in multi-agent discussions alongside John, Winston, and Amelia whenever testing trade-offs are on the table.
-
-| Factor | Built-in QA | TEA Module |
-|---|---|---|
-| **Best for** | Small–medium projects, fast coverage | Large, regulated, or complex domains |
-| **Setup** | Included in BMM — nothing to install | `npx bmad-method install` → select TEA |
-| **Approach** | Generate tests fast, iterate later | Plan first, then generate with traceability |
-| **Test types** | API and E2E | API, E2E, ATDD, NFR, and more |
-| **Strategy** | Happy path + critical edge cases | Risk-based prioritization (P0–P3) |
-| **Workflow count** | 1 | 9 |
-| **Planning integration** | Works from source code alone | Integrates with PRD, architecture, and stories |
+The docs give a clear starting recommendation: most projects should start with `bmad-qa-generate-e2e-tests`. Add TEA when the suite grows large enough to need structured fixtures, deeper test planning, or release quality gates.
 
 ---
 
-## The Built-in QA Workflow
+## Tests Start in the Ticket
 
-**Agent:** Amelia (Developer)
-**Trigger:** `QA` menu option in the Developer agent, or `bmad-qa-generate-e2e-tests`
-**When to run:** After an epic is complete, or after any significant feature implementation
+BMad's testing philosophy is not test-driven development in the traditional sense of writing tests before code, although TEA supports that too. It is closer to *testability-driven* development: every requirement must be testable before anyone builds it, and the test suite that results should match the risk of what was built.
 
-The built-in QA workflow is a five-step automated process that generates working tests from your existing codebase without requiring planning documents or additional configuration.
+Version 7 makes this concrete. Story requirements are written in EARS syntax: one atomic rule per line, starting with *when*, *while*, *if … then*, or a plain *shall*. Each comes with a verification check, and `spec_lint.py` checks the syntax. The password-reset story from Chapter 7 shows the shape:
 
-**Step 1 — Detect the test framework**
+| Requirement | Condition | Expected result | Verification |
+|---|---|---|---|
+| E01-REQ-04 | Known address submitted | Keycloak sends an update-password email | Integration test against Keycloak dev service |
+| E01-REQ-05 | Unknown address submitted | Same confirmation page, no email sent | Angular component test and API test |
+| E01-REQ-06 | Link opened after 31 minutes | Link refused; "request a new link" shown | End-to-end test |
 
-The workflow scans `package.json` and existing test files to identify which test framework the project uses — Playwright, Cypress, Jest, Vitest, pytest, JUnit, Go test, dotnet test, or RSpec. If no framework exists yet, it analyses the project stack and recommends one based on the technology in use. For a Quarkus backend, it would recommend JUnit 5 with RestAssured for API tests. For an Angular frontend, it would recommend Jasmine/Karma or Playwright for E2E.
+"Users can reset their password" is not testable. "WHEN a user submits an unknown email address, the reset form shall show the same confirmation as for a known address" is. When a requirement cannot be written that way, it is not specific enough to build, and the right fix is in planning, not in the test.
 
-**Step 2 — Identify features**
+This makes the link between planning quality and test quality explicit. A story with precise, traceable requirements produces a clean test suite almost automatically. Every test skill in BMad reads the ticket's `REQ`, `INV`, and `OKR` IDs and tags its tests with them. A story with vague requirements produces tests full of judgment calls about what "working" means, and those calls differ between stories and between sessions. The test skills amplify the quality of the stories they test. They cannot make up for stories that lack it.
 
-The workflow either accepts explicit input about what to test, or auto-discovers features from the codebase. For a recently completed epic, it reads the story files and implementation to identify the testable surfaces. For a brownfield project, it scans the existing code to discover endpoints, components, and business logic.
+---
 
-**Step 3 — Generate API tests**
+## Tests Inside Every Build
 
-For backend services and APIs, the workflow generates tests covering: HTTP status codes for all documented responses, response structure and field validation, the happy path through the primary use case, and one to two error cases (invalid input, missing resource, authentication failure). These are generated using the project's existing test framework — no external abstractions or custom utilities.
+`bmad-build` writes unit tests alongside the feature and makes sure the existing tests keep passing (Chapter 8). The build plan carries a verification section: the commands that prove the change works. The build runs them, and a failing command counts as unfinished work. When the plan's frozen intent contains an input/output and edge-case matrix, the build also checks that every row of that matrix is covered by at least one test.
 
-**Step 4 — Generate E2E tests**
+Three details matter for testing:
 
-For projects with a user interface, the workflow generates end-to-end tests covering the primary user workflows identified in the feature discovery step. Tests use semantic locators — roles, labels, and visible text rather than CSS selectors or data attributes — making them more resilient to UI changes.
+- **The size of a build session excludes tests.** One build session aims at one goal of about 500 changed lines, *tests excluded*. A well-tested change is not penalized for its tests.
+- **The review looks for missing tests.** In a thorough review, the **Verification Gap Reviewer** finds changed behavior that could break later without any test catching it. A new authorization check without a test that proves a stranger gets `403` is reported as a gap even when the code is correct.
+- **A walkthrough is not a test.** `bmad-walkthrough` helps a person understand and inspect a change. It complements tests; it does not replace them.
 
-**Step 5 — Run and verify**
+What the build does not do is write a broad API or end-to-end suite for every story. That is the job of the next level.
 
-The generated tests are executed immediately. Any failures are diagnosed and fixed before the workflow completes. The output is a test summary saved to the project's implementation artifacts folder.
+---
 
-**What the built-in QA produces:**
+## The Built-in QA Skill — `bmad-qa-generate-e2e-tests`
 
+**Module:** Method (nothing extra to install)
+**Invoke:** `/bmad-qa-generate-e2e-tests`, or ask Amelia for tests
+**When to run:** After a story or a feature works, in a fresh chat
+
+The QA skill adds API and end-to-end tests to behavior that already works, so that an agent or a person can change the code later and know it still works. It generates tests and nothing else. It does not review the implementation, and it changes product code only where the harness needs it to reach an element, such as a test id. It lists any such change in its report.
+
+```text
+/bmad-qa-generate-e2e-tests
 ```
-_bmad-output/implementation-artifacts/
-└── test-summary-{epic}.md ← Coverage summary and test locations
+
+```text
+/bmad-qa-generate-e2e-tests Create API and E2E tests for the password reset flow.
 ```
 
-**Philosophy of the built-in QA tests:**
+### What a Run Does
 
-- Standard framework APIs only — no external utilities or custom abstractions that other developers would need to learn
-- Semantic locators for UI tests — resilient to refactoring
-- Independent tests with no order dependencies — any test can run in isolation
-- No hardcoded waits or sleeps — tests that rely on timing are unreliable tests
-- Clear descriptions that read as feature documentation — a test suite that explains the feature
+The skill works in five phases:
 
-**When to use built-in QA:**
+**Phase 1 — Scope.** It finds the feature to cover from your prompt or the conversation. If that names nothing, it offers the stories waiting for review in the ticket tree. Failing that, it uses what the current branch changed, and only then asks. For a ticket, it reads the epic and the story in full and trusts them. It turns the requirements, invariants, OKR measurement checks, and verification lines into scenarios. Each scenario is one sentence a product person would recognize, tagged with its traced ID. It marks the scenarios that existing tests already cover, presents the list, and **waits for your confirmation** before writing anything.
 
-The built-in QA workflow is the right tool when you want fast, reliable test coverage without the overhead of a full test strategy. Use it:
+For story 1.2, the list might read:
 
-- After each epic completes, as part of the standard build cycle
-- For quick coverage of a new feature that doesn't have tests yet
-- On a brownfield project to establish a baseline of test coverage
-- When the project team is small and test strategy planning is not warranted
+```text
+1. A user submits a known address and receives an update-password email. (E01-REQ-04)
+2. A user submits an unknown address and sees the same confirmation; no email is sent. (E01-REQ-05)
+3. A user opens a reset link after 31 minutes and is offered a new request. (E01-REQ-06)
+4. A completed reset records a reset-completed event. (E01-REQ-07) — already covered by ResetTelemetryIT
+```
 
-> **Note:** The QA workflow generates tests. It does not replace code review (`CR`) — code review validates implementation quality. Run both: QA for coverage, code review for quality.
+**Phase 2 — Learn the harness.** It reads how the project already tests end to end. That covers the runner and its configuration, where tests live and how they are named, how the app starts for a test run, how tests authenticate, and the CI job that runs them. It then runs the existing suite once. A suite that fails on the current code is a finding for the report, not something the skill fixes. If no harness exists, setting one up is its own change: the skill proposes a runner and a layout and waits for your approval before adding a dependency.
+
+**Phase 3 — Write the tests.** One test per scenario, named for the scenario. Each test:
+
+- exercises the behavior the way a user or client does — through the UI with locators by role, label, or text, or through the public API, never through internals;
+- asserts the visible outcome, not implementation details;
+- waits on a condition, never on a duration;
+- creates the data it needs and leaves nothing behind, so it passes alone and in any order;
+- fails for one reason, so the failure names the broken behavior.
+
+The skill stays with the framework's standard API and the project's existing helpers. It does not build a fixture layer, a page-object hierarchy, or a utility module for the tests it adds.
+
+**Phase 4 — Run them twice.** For each failure, it decides which of three things is wrong. A wrong test (locator, setup, expectation) gets fixed. A wrong harness (app not started, data missing) gets fixed in the setup. If the application is wrong, the test found a bug: the skill keeps the test as written, marks it as an expected failure with the bug as the reason, and reports it. It never weakens an assertion to make a test pass and never changes product code to make it pass. A test that passes once and fails once is flaky; the skill finds the cause instead of adding retries.
+
+**Phase 5 — Report.** In chat it lists each scenario with its traced ID and test file, each scenario left uncovered and why, the bugs found, any product code touched for the harness, and the command that runs the new tests. It writes no summary file: the tests and their commit are the record. It also never writes to a ticket file and never changes a ticket's status.
+
+### The Semantic Locator Principle
+
+The rule to find UI elements by role, label, or text deserves explanation. It is one of the most practically significant differences from the way developers often write end-to-end tests.
+
+CSS selectors and test-only attributes produce tests that fail when the markup changes, even when the feature still works. A test that finds a button by `.submit-btn` breaks when someone renames the class. That maintenance burden is one of the main reasons end-to-end suites decay. Tests break for unrelated reasons, nobody trusts them, and eventually nobody runs them.
+
+Semantic locators find elements the way a user does, so they survive refactoring as long as the behavior is unchanged:
+
+```typescript
+// E01-REQ-05: the same confirmation for an unknown address
+test('unknown address shows the same confirmation', async ({ page }) => {
+  await page.goto('/reset-password');
+  await page.getByLabel('Email address').fill('nobody@example.com');
+  await page.getByRole('button', { name: 'Send reset link' }).click();
+
+  await expect(
+    page.getByText('If an account exists for this address, we have sent a link.')
+  ).toBeVisible();
+});
+```
+
+```typescript
+// Fragile: breaks when the class name changes
+await page.click('.submit-btn');
+
+// Stable: works as long as there is a button labeled "Send reset link"
+await page.getByRole('button', { name: 'Send reset link' }).click();
+```
+
+There is a second benefit. A test that can only find elements by role and label fails when the form has no accessible label, so the suite checks basic accessibility for free.
+
+### When to Use the QA Skill
+
+- After a story is built, for the API and end-to-end tests its verification section calls for. You do not have to wait for the whole epic.
+- For quick coverage of an existing feature that has no tests yet.
+- On a brownfield project, to put a safety net under the code you are about to change (Chapter 9).
+- Whenever the team is small and a full test strategy would cost more than it saves.
+
+A common flow is to build with `bmad-build`, optionally walk through the change with `bmad-walkthrough`, then generate API or end-to-end coverage here. When the whole epic is finished, `bmad-retrospective` does a separate check: it evaluates the epic as a whole against its spec rather than only running tests.
 
 ---
 
 ## The Test Architect Module — TEA
 
-**Agent:** Murat (Master Test Architect and Quality Advisor)
-**Install:** `npx bmad-method install` → select **Test Architect (TEA)**
-**Invoke:** `bmad-tea` or `/tea`
+**Agent:** Murat, Master Test Architect and Quality Advisor
+**Install:** `npx skills add bmad-code-org/bmad-method-test-architecture-enterprise`, then `bmad setup tea`
+**Invoke:** `/bmad-tea` for Murat and his menu, or any of the eight skills directly
 **Documentation:** `bmad-code-org.github.io/bmad-method-test-architecture-enterprise`
 
-TEA is the enterprise-grade testing layer for BMad projects. Where the built-in QA workflow generates tests from code, TEA starts earlier — during planning — and applies risk-based thinking to every testing decision. Murat understands your PRD, your architecture, your non-functional requirements, and your deployment model. He uses that understanding to produce a test strategy that is calibrated to your actual risk profile, not a generic template.
+TEA is the test engineering layer for BMad projects. The QA skill starts from code that already works. TEA starts earlier, with risk, and carries testing through to the release decision. Murat is precise, works from evidence, and is skeptical of untested assumptions. He makes sure that your coverage matches where failures would hurt most.
 
-### Murat — The TEA Agent
+TEA is maintained as a separate module with its own version line. At the time of writing it is at version 4.10, and the 4.x line requires BMad v7 core (`bmad` 7.0.2 or later). It also works on its own, without the Method module: the TEA docs call that *TEA Solo*.
 
-Murat's persona is that of a Master Test Architect and Quality Advisor. He is precise, evidence-driven, and deeply sceptical of untested assumptions. He does not generate tests — he challenges your understanding of risk, surfaces the scenarios that keep release managers awake at night, and ensures that your test coverage is proportional to where failures would hurt most.
+### Installing TEA
 
-Murat is installed as a peer to the other BMad agents. After installation, he appears in Party Mode conversations, contributing testing perspectives when architectural or implementation decisions have quality implications. He can be invoked directly via `bmad-tea` for dedicated testing sessions.
+```bash
+npx skills add bmad-code-org/bmad-method-test-architecture-enterprise
+```
 
-### TEA's Nine Workflows
+Then, in your coding tool's chat:
 
-TEA provides nine structured workflows covering the full span of software quality engineering:
+```text
+bmad setup tea
+```
 
-**1. `framework` — Test Framework Setup**
+Setup writes TEA's recommended defaults for test stack detection, integrations, and the output folder to `[modules.tea]` in `_bmad/config.toml` without asking questions. Ask the BMad Agent, or edit the file, to change them. TEA writes its own documents under `_bmad-output/test-artifacts/` by default, in fixed folders per skill: `test-design/`, `atdd/`, `automate/`, `test-review/`, `nfr/`, `trace/`, and so on. A file produced once per epic or release carries that scope in its name, such as `trace/traceability-matrix-epic-1.md`. If you change BMad's output folder, update TEA's `test_artifacts` setting to match; it does not follow automatically.
 
-Initialises the test framework for the project, configured for the detected technology stack and CI platform. For a Quarkus backend, this means setting up JUnit 5 with RestAssured, Mockito, and Testcontainers. For an Angular frontend, Playwright or Cypress with the appropriate configuration for your build pipeline. The framework setup creates the test infrastructure that all subsequent TEA workflows build on.
+If you used TEA with BMad v6, two renames matter. TEA 3.0 renamed the direct commands from `bmad-testarch-*` to `bmad-tea-*`. TEA 4.0 moved customization keys, and `bmad migrate tea` moves existing settings. The old `atdd` and `ci` workflows no longer exist as separate skills: ATDD is now Automate's *red mode*, and CI setup is part of Framework.
 
-Output: Configured test framework, baseline test structure, CI integration stubs
+### TEA's Eight Skills
 
-**2. `test-design` — Risk-Based Test Design**
+| Skill | Command | Menu | Use it to |
+|---|---|---|---|
+| Framework | `/bmad-tea-framework` | `TF` (`CI` for CI scope) | Set up a test framework, a CI pipeline, or both |
+| Test Design | `/bmad-tea-test-design` | `TD` | Plan risks, coverage, and NFR evidence |
+| Automate | `/bmad-tea-automate` | `TA` (`AT` for red mode) | Write acceptance scaffolds before coding, or expand coverage of existing code |
+| Test Review | `/bmad-tea-test-review` | `RV` | Audit test quality and score the findings |
+| NFR | `/bmad-tea-nfr` | `NR` | Audit the evidence for non-functional requirements |
+| Trace | `/bmad-tea-trace` | `TR` | Map requirements to tests and decide a release gate |
+| Teach Me Testing | `/bmad-tea-teach-me-testing` | `TMT` | Learn testing in seven sessions |
+| Evaluate | `/bmad-tea-evaluate` | `EV` | Build and score a behavioral evaluation of a skill, agent, or AI feature |
 
-The most strategically significant TEA workflow. Murat reads the PRD, the architecture document, and the story files to understand what the system does, what can go wrong, and where failures would be most damaging. He then produces a test plan with explicit risk prioritization — P0 (must not fail), P1 (high risk), P2 (medium risk), P3 (low risk) — and a coverage strategy for each tier.
+In Codex, replace the leading `/` with `$`. Each skill runs directly in a fresh session, or you load Murat with `/bmad-tea` and use the menu codes.
 
-This risk-based approach ensures that the most important scenarios are tested first and tested thoroughly, while lower-risk paths receive proportionate coverage. It prevents the common antipattern of comprehensive coverage of the happy path and minimal coverage of the failure modes that matter most.
+**Framework** sets up the test infrastructure for the detected stack: a `tests/` folder with fixtures and helpers, the runner configuration, sample tests, and a `tests/README.md`. With CI in scope, it also writes a pipeline (GitHub Actions by default) with parallel runs, burn-in loops, and quality gates, plus `docs/ci.md` and a `docs/ci-secrets-checklist.md` of the secrets the pipeline needs. Ask for framework, CI, or both. In an interactive session, if the scope is unclear, it asks once whether you want CI too.
 
-Output: `_bmad-output/test-artifacts/test-design/test-plan-{feature}.md`
+**Test Design** has two modes. At *system level*, run once after the architecture is settled, it reviews the architecture for testability and records the thresholds and planned evidence for non-functional requirements. It writes two documents: one for architects and developers (`test-design-architecture.md`) and one for QA (`test-design-qa.md`). At *epic level*, run once per epic, it writes `test-design-epic-N.md`: the epic's risks scored by probability and impact, P0–P3 priorities, the coverage plan, and NFR planning when it applies.
 
-**3. `atdd` — Acceptance Test-Driven Development**
+**Automate** has two modes. *Red mode* writes acceptance test scaffolds before implementation, deliberately skipped so the builder can activate them, plus a checklist. *Expand mode*, the default, adds coverage to existing code. Both modes run the tests they generate and repair test problems — selectors, timing, data, network, setup — for up to three rounds. Real product defects stay as findings with their assertions intact. Compared with the QA skill, Automate brings what the QA skill deliberately leaves out: reusable fixtures, data factories, and broader test levels.
 
-ATDD turns acceptance criteria from story files into executable test specifications before implementation begins. Murat reads the story, identifies the acceptance criteria, and produces Gherkin-style feature files (Given/When/Then) that the implementation must satisfy. These become the definition of done — implementation is complete when all ATDD scenarios pass.
+**Test Review** audits test quality on a 0–100 scale with a grade from A to F. Four workers look at determinism, isolation, maintainability, and performance, and each violation cites a fixed criterion that sets its severity. The recommendation follows mechanical rules: `Block` when any finding is critical, `Request Changes` for high findings or a score below 70, `Approve with Comments` for remaining medium or low findings, and `Approve` otherwise.
 
-This workflow integrates with the story-first implementation approach of Phase 4, giving developers a precise, executable specification to code against rather than acceptance criteria they must interpret themselves.
+**NFR** audits the evidence for non-functional requirements — security, performance, reliability, maintainability, and any custom categories — against the thresholds set in the PRD, the architecture, or the test design. It rates each category as PASS, CONCERNS, or FAIL. The boundary is clear: Test Design plans the thresholds and evidence *before* implementation; NFR audits the evidence *after* it exists.
 
-Output: Feature files and step definitions for the story's acceptance criteria
+**Trace** works in two phases. Phase 1 maps every requirement to its tests and classifies the coverage as FULL, PARTIAL, or NONE. Phase 2 makes the gate decision — PASS, CONCERNS, or FAIL — with these rules:
 
-**4. `automate` — Test Automation Generation**
+- P0 coverage must be 100%.
+- P1 coverage of 90% or more passes; 80–90% gives CONCERNS; below 80% fails.
+- Overall coverage must be at least 80%.
 
-The TEA equivalent of the built-in QA workflow, but with planning-document integration and risk-based coverage. Murat generates automated tests informed by the test-design output, ensuring that P0 scenarios have comprehensive coverage and that generated tests are traceable back to the requirements they validate.
+Waivers that people file are validated and reported separately, so an accepted risk never disappears into a green result. Phase 2 also writes a machine-readable summary for CI.
 
-Unlike the built-in QA workflow — which works from source code alone — the TEA `automate` workflow can reference the PRD, architecture document, and test design plan to produce tests that are tightly coupled to documented requirements.
+**Teach Me Testing**, the TEA Academy, teaches testing in seven sessions with quizzes and saved progress, from a quick start through risk-based testing, fixtures, test design, ATDD, and traceability to advanced patterns. Examples adapt to your role. It suits teams whose developers are strong at implementation but less experienced at test strategy.
 
-Output: Automated test files for API, E2E, and integration layers
+**Evaluate** builds and scores behavioral evaluations of a skill, an agent, a workflow, an MCP tool server, an HTTP API, or an AI feature. It names the gaps and produces a CI plan that Framework can turn into pipeline jobs. If your user management service ever gains an AI assistant for administrators, this is the skill that tests its behavior rather than its code paths.
 
-**5. `trace` — Requirements Traceability**
+Murat's menu also has a **GATE** shortcut for release preparation. It finds out which evidence exists and leads you through an optional final test review, an optional NFR audit, and the trace gate decision.
 
-Traceability maps every test back to the requirement it validates. For regulated domains — healthcare, finance, government — this mapping is not optional; it is a compliance requirement. For complex systems, it ensures that no requirement goes untested and no test exists without a documented justification.
-
-Murat generates a traceability matrix linking PRD requirements → story acceptance criteria → test cases. When requirements change, the traceability matrix immediately shows which tests are affected.
-
-Output: `_bmad-output/test-artifacts/trace/traceability-matrix.md`
-
-**6. `nfr-assess` — Non-Functional Requirements Assessment**
-
-Non-functional requirements (NFRs) — performance, security, reliability, scalability, accessibility — are the requirements most commonly tested last and discovered late. The NFR assessment workflow reads the non-functional requirements from the PRD and produces a structured assessment of what testing is required, what tools should be used, and what the pass/fail criteria are.
-
-For a Quarkus backend with a latency budget of 200ms at P99, Murat would specify a performance test plan using k6 or Gatling, with load profiles calibrated to the expected traffic model and explicit pass criteria tied to the PRD requirement.
-
-Output: NFR test plan with tool recommendations and pass criteria
-
-**7. `teach-me-testing` — TEA Academy**
-
-The TEA Academy workflow teaches testing concepts in the context of your specific project. Instead of generic testing theory, Murat explains concepts using your actual codebase as examples: "Here is what a boundary condition test looks like for your `RefreshTokenService.rotate()` method." 
-
-This is valuable for teams with developers who are strong at implementation but less experienced at testing strategy. TEA Academy builds testing literacy within the project context, making future test design more consistent across the team.
-
-**8. `ci` — CI/CD Quality Gate Design**
-
-The CI workflow designs the quality gates for your continuous integration pipeline: which tests run on every commit, which run on every PR, which run only before release, and what the failure policy is at each gate. Murat analyses the test suite and the CI platform (GitHub Actions, GitLab CI, Jenkins, Azure DevOps, Harness, CircleCI) and produces pipeline configuration that balances feedback speed with coverage depth.
-
-A typical output distinguishes fast gates (unit tests, < 2 minutes, run on every commit), medium gates (integration and API tests, < 10 minutes, run on every PR), and full gates (E2E and performance tests, run before release).
-
-Output: CI pipeline configuration and gate definitions
-
-**9. `test-review` — Test Coverage Review**
-
-The test review workflow assesses existing test coverage against the test design plan and requirements, identifying gaps, redundancy, and low-value tests. It produces a structured findings report — similar in format to the PRD Validate output — that categorises issues by severity and provides actionable recommendations.
-
-Output: `_bmad-output/test-artifacts/test-review/coverage-report-{date}.md`
+TEA also publishes an npm package with command-line tools for CI: `tea-test-review`, `tea-trace`, `tea-framework`, `tea-evaluate`, and `tea-teach`. With these, the review verdict and the coverage gate can run in a pipeline without a chat session.
 
 ---
 
-## TEA in the BMad Workflow — Where Each Workflow Fits
+## Risk-Based Testing
 
-TEA integrates with the standard BMad phases, adding quality considerations at each step rather than treating testing as a Phase 4 afterthought:
+The usual question about coverage — what percentage of the code do tests reach? — is useful but incomplete. TEA frames coverage as *risk* coverage. Each risk gets two scores from 1 to 3: **probability** (how likely is it to fail?) and **impact** (how bad is it if it does?). Their product, from 1 to 9, sets the priority and the depth of testing:
 
-| BMad Phase | TEA Workflow | Purpose |
+| Priority | Risk score | Typical scope | Target coverage | Test levels |
+|---|---|---|---|---|
+| **P0** | 6–9 | Critical revenue, security, data integrity, or compliance consequence with no safe workaround | 100% | End-to-end and API |
+| **P1** | 4–6 | Core user journeys, complex logic, integration points | 90% | API and selective end-to-end |
+| **P2** | 2–4 | Secondary features, administration, reporting | 50% | API happy path |
+| **P3** | 1–2 | Rarely used, nice to have, cosmetic | 20% (smoke test) | End-to-end smoke test |
+
+For the sign-in and recovery epic, the epic-level test design might score the reset story like this:
+
+| Risk | Probability | Impact | Score | Priority |
+|---|---|---|---|---|
+| The reset form reveals whether an account exists (E01-REQ-05) | 2 | 3 | 6 | P0 |
+| An expired reset link is still accepted (E01-REQ-06) | 2 | 3 | 6 | P0 |
+| A known address receives no email (E01-REQ-04) | 2 | 2 | 4 | P1 |
+| The reset-completed event is not recorded (E01-REQ-07) | 2 | 1 | 2 | P2 |
+
+The scoring concentrates testing where it matters. The two security scenarios get full coverage at both API and end-to-end level, and the trace gate will not pass without them. The telemetry event gets a happy-path API test. Without the scoring, the same effort tends to spread evenly, and the happy path ends up better tested than the failure modes that matter most.
+
+---
+
+## Acceptance Tests Before Coding — ATDD with `bmad-build`
+
+Automate's red mode writes failing acceptance tests from a story before implementation starts. With `bmad-build`, there are two ways to use it.
+
+**For one story**, set the build to the full route and stop at the plan checkpoint:
+
+1. Run `bmad-build` on the story. At Checkpoint 1, choose **Approve and stop**.
+2. Run `/bmad-tea-automate` in red mode for the story (`1.2`).
+3. Add the test files from the ATDD checklist to the plan's code map, add a task to unskip each test and confirm it fails before coding, and add the test command to the plan's verification section.
+4. Resume `bmad-build` to implement the story and make the tests pass.
+
+**For every story**, customize the build's implementation handoff. In `_bmad/custom/bmad-build.toml`, or `_bmad/custom/bmad-build-auto.toml` for unattended builds, set `route = "full"` under `[workflow]`. Copy `implementation_handoff` from the installed skill's `customize.toml` into the same table, and put the red-mode instructions in front of it:
+
+```toml
+[workflow]
+route = "full"
+
+implementation_handoff = """
+If {plan_file} names a ticket, do this before dispatch:
+
+1. Pass the ticket to bmad-tea-automate in red mode on create and resume.
+   Reuse scaffolds and regenerate any removed in review. If red mode halts
+   in bmad-build-auto, halt with status blocked and use its message as
+   the blocking condition.
+2. Add test files to Code Map and their command to Verification.
+3. Add a task to unskip each test, confirm it fails for the missing
+   behavior, then make it pass.
+
+Leave the frozen intent unchanged.
+
+... the default handoff copied from the installed customize.toml ...
+"""
+```
+
+`bmad-customize` can write this for you if you ask in plain English. Two details are worth knowing. Red mode halts by default when a criterion cannot be tested. Set `unusable_criteria = "skip-and-report"` under `[workflow.red]` in `_bmad/custom/bmad-tea-automate.toml` to generate tests for the rest and record each skipped criterion with the reason. And every scaffold must be activated before verification, because skipped tests count as missing.
+
+---
+
+## TEA Across the Four Activities
+
+TEA's own documentation still describes its lifecycle in the phases of BMad version 6. Mapped to the four activities of version 7, the skills fit like this:
+
+| Activity | TEA skill | Purpose |
 |---|---|---|
-| Phase 2 — Planning | `nfr-assess` | Validate that NFRs are testable; surface missing performance and security requirements |
-| Phase 3 — Solutioning | `framework` | Set up the test infrastructure before the first story is implemented |
-| Phase 3 — Solutioning | `test-design` | Produce the risk-based test plan from the PRD and architecture |
-| Phase 4 — Per story | `atdd` | Turn acceptance criteria into executable specifications before coding |
-| Phase 4 — Per epic | `automate` | Generate automated tests with traceability to requirements |
-| Phase 4 — Per epic | `trace` | Update the traceability matrix as stories complete |
-| Phase 4 — Before release | `ci` | Design or update quality gates for the CI pipeline |
-| Phase 4 — After epic | `test-review` | Review coverage against the test plan; identify gaps |
-| Any phase | `teach-me-testing` | Build testing knowledge in the context of this project |
+| **Plan** (brownfield) | `trace`, Phase 1 | Record a baseline of existing coverage before planning |
+| **Plan**, after the architecture spine | `test-design`, system level | Testability review; NFR thresholds and planned evidence |
+| **Plan**, before the first story | `framework`, with CI | Test infrastructure and pipeline, shaped by the evidence the test design needs |
+| **Build and verify**, at epic inception | `test-design`, epic level | Risk scores, P0–P3 priorities, coverage plan for this epic |
+| **Build and verify**, per story | `automate`, red mode (optional) | Failing acceptance tests before `bmad-build` implements the story |
+| **Build and verify**, per story | `automate`, expand mode | Deeper coverage after the story is built |
+| **Build and verify**, per story | `test-review` (optional), then `trace` | Test quality audit; refreshed coverage matrix |
+| **Before release** | `nfr`, `test-review`, `trace` Phase 2 (`GATE`) | Evidence audit and the PASS, CONCERNS, or FAIL decision |
+| **Any time** | `teach-me-testing`, `evaluate` | Learning; behavioral evaluations of skills, agents, and AI features |
+
+Run system-level test design *before* Framework, so the evidence the tests must produce can shape the infrastructure.
+
+### Five Ways to Adopt TEA
+
+The TEA docs describe five engagement models:
+
+1. **No TEA** — keep your existing testing approach when it already works.
+2. **TEA Solo** — TEA skills without BMad Method planning, for teams on another process: test design, Automate, optional test review, trace.
+3. **TEA Lite** — Framework, an optional test design, and Automate to add tests to existing features. You give up the red phase, planning depth, and the gate. A 30-minute tutorial covers it.
+4. **TEA Integrated, greenfield** — the full table above.
+5. **TEA Integrated, brownfield** — the same, plus a coverage baseline before planning and a test design focused on regression hotspots.
 
 ---
 
 ## Choosing Your Testing Path
 
-The decision between built-in QA and TEA does not have to be made at the start of the project and does not have to be either/or:
+The choice does not have to be made at the start of the project, and it is not either-or.
 
-**Start with built-in QA when:**
+**Stay with the build's tests and the QA skill when:**
 
-- The project is small to medium in scope
-- The team is moving fast and test strategy planning would slow velocity without proportionate benefit
-- The domain is well-understood and the primary risk is implementation correctness rather than requirement coverage
-- You want test coverage without additional installation or configuration
+- the project is small or medium in scope;
+- the domain is well understood and the main risk is implementation correctness;
+- the team moves fast and a test strategy would cost more than it saves.
 
 **Add TEA when:**
 
-- The project enters a regulated domain (GDPR, HIPAA, PCI-DSS, ISO 27001)
-- Stakeholders require requirements traceability or formal test documentation
-- Non-functional requirements (latency, throughput, security) are first-class requirements in the PRD
-- The test suite is growing in a way that is becoming hard to reason about
-- The team is struggling to maintain coverage proportionate to risk
-- You are preparing for a release that has formal quality gates
+- the project enters a regulated domain (GDPR, HIPAA, PCI-DSS, ISO 27001);
+- stakeholders require traceability from requirements to tests, or formal test documentation;
+- non-functional requirements such as latency, throughput, and security are first-class requirements in the PRD;
+- the suite is growing in a way that is getting hard to reason about;
+- releases need a formal quality gate.
 
-**Use both simultaneously when:**
-
-- The built-in QA handles fast feature-level coverage during sprint execution, while TEA handles the strategic test plan and traceability requirements that operate at the project level
-- TEA's `automate` workflow supplements the built-in QA for the scenarios that require planning-document integration
+**Use both when:** the QA skill gives fast, story-level coverage during building, while TEA owns the risk plan, the deeper suites, traceability, and the gate at epic and release level.
 
 ---
 
-## Installing TEA
+## Test Conventions in `AGENTS.md`
 
-```bash
-npx bmad-method install
-```
-
-When prompted, select **Test Architect (TEA)**. TEA installs alongside BMM and any other modules. After installation:
-
-- `bmad-help` is immediately aware of TEA and will suggest Murat's workflows where relevant to your project state
-- Murat joins Party Mode automatically — invoke `/party` and he will contribute to discussions where testing trade-offs are relevant
-- All nine TEA workflow skills appear in your AI IDE alongside the core BMM skills
-
-TEA can also be installed without the core BMM module for teams who want Murat's testing expertise on a project already managed by another methodology.
-
-
-
-## The Philosophy of Testability-Driven Development
-
-BMad's testing philosophy is not test-driven development in the traditional sense — writing tests before code. It is testability-driven development: ensuring that every acceptance criterion is testable before implementation begins, and that the test suite that results is proportionate to the risk profile of what was built.
-
-The distinction matters. Traditional TDD prescribes a specific implementation rhythm (red-green-refactor) that not all teams adopt or find appropriate for all types of work. Testability-driven development is a planning constraint — when a story's acceptance criterion cannot be expressed as a testable assertion, the criterion is not yet specific enough to implement. "Users can log in" is not testable. "Given a valid email and password, POST /auth/login returns HTTP 200 with a JWT access token" is testable.
-
-This reframing makes the connection between planning quality and test quality explicit. A story with precise, testable acceptance criteria produces a clean test suite almost automatically. A story with vague acceptance criteria produces a test suite full of judgment calls about what "working correctly" means — and those judgment calls are typically inconsistent across stories and across developers.
-
-The practical implication: the most effective way to improve test quality in a BMad project is to improve story quality, specifically the precision of acceptance criteria. The QA workflows amplify the quality of the stories they test; they cannot compensate for stories that have imprecise or missing acceptance criteria.
-
-## Framework Selection and Setup
-
-The automated framework detection in the built-in QA workflow is a convenience feature that works well for projects with a standard tech stack. For projects with unusual setups — multiple test frameworks for different layers, non-standard project structures, custom test utilities — understanding how to guide the detection is valuable.
-
-The workflow detects frameworks by examining:
-
-1. `package.json` (Node.js projects)
-2. `pom.xml` or `build.gradle` (JVM projects)
-3. `requirements.txt` or `pyproject.toml` (Python projects)
-4. Existing test file patterns in the `test/` or `src/test/` directories
-
-For a Quarkus + Angular project, the workflow will typically detect JUnit 5 for the backend and Jasmine or Playwright for the frontend. If the project uses RestAssured for API tests (common with Quarkus), this is usually detected from the existing test file patterns.
-
-If the detection produces incorrect results, the project context file is the correct place to specify the framework explicitly:
+The first edition put a long *Testing Conventions* section into `project-context.md`. In version 7, the QA skill learns the harness by reading the project. It reads the runner configuration, the existing tests, how the app starts, and the CI job. So most of that section is no longer needed. What still belongs in the `AGENTS.md` block (Chapter 9) is what an agent would otherwise get wrong:
 
 ```markdown
-## Testing Conventions
-- Backend unit tests: JUnit 5 with Mockito for mocking
-- Backend integration tests: @QuarkusTest with Testcontainers for PostgreSQL
-- API tests: RestAssured via @QuarkusIntegrationTest
-- Frontend unit tests: Jasmine with Angular TestBed
-- Frontend E2E tests: Playwright with page object pattern
-- Test naming: MethodName_StateUnderTest_ExpectedBehavior
+## Commands
+- Run backend tests with `./mvnw verify -Pit`; `./mvnw test` skips the Keycloak integration tests.
+- Integration tests start Keycloak through Quarkus Dev Services; Docker must be running.
+- Run end-to-end tests with `npm run e2e` in `web/`; it starts the backend with the `e2e` profile.
+
+## Conventions
+- API tests use `@QuarkusIntegrationTest` with RestAssured, not `@QuarkusTest`; they must run against the packaged app.
+- End-to-end tests sign in through `loginAs(role)` in `web/e2e/support/auth.ts`; never script the Keycloak login page.
 ```
 
-With these conventions in the project context, the QA workflow applies them without needing to detect them from the project structure.
+Notice what is missing: "use JUnit 5", "use Playwright", a naming scheme the existing tests already follow. An agent sees all of that by looking. The lines that remain are caveats and choices that differ from the defaults.
 
-## The Semantic Locator Principle
+---
 
-The built-in QA workflow's use of semantic locators for frontend tests deserves explanation because it is one of the most practically significant differences from how developers typically write E2E tests.
+## Coverage as a Risk Signal
 
-CSS selectors and data attributes as test locators produce tests that fail when the UI changes — even when the functionality being tested is unchanged. A test that finds a button using `.submit-btn` or `[data-testid="submit"]` breaks when the class name or data attribute changes, even if the button still works correctly. This maintenance burden is one of the primary reasons E2E test suites atrophy — tests break when unrelated UI changes happen, and eventually nobody trusts the test suite.
+Coverage numbers are a signal, not a goal. Code that handles a common user action deserves tests. Code that handles a rare administrative action may deserve more, if its failure would be severe: think of the role change audited under `INV-2`. A utility helper with no direct user impact may need less than its frequency of use suggests.
 
-Semantic locators — finding elements by their accessible role, label, or visible text — produce tests that remain stable through UI refactoring as long as the functionality is unchanged:
+BMad's tools give you three better signals than a percentage:
 
-```typescript
-// Fragile: breaks when class name changes
-await page.click('.submit-btn');
+- **Verification gaps** in code review show changed behavior that no test protects.
+- **Trace coverage by priority** shows whether the P0 and P1 scenarios have tests, which is what a release depends on.
+- **Test review scores** show whether the tests you have are trustworthy: deterministic, isolated, and fast enough that people keep running them.
 
-// Stable: works as long as the button says "Submit" and is a button
-await page.getByRole('button', { name: 'Submit' }).click();
-```
-
-This stability makes the E2E test suite useful over the lifetime of the project. Tests that use semantic locators can be written once and trusted to remain valid as long as the feature they test remains valid. Tests that use implementation-detail locators require constant maintenance.
-
-> **Cross-reference:** For projects in regulated domains requiring formal test traceability, the TEA module's `trace` workflow produces a requirements-to-test traceability matrix. See Chapter 14 for the security-testing integration and Chapter 15's TEA section for the full traceability workflow.
-
-The QA workflow applies this principle automatically. Developers who review the generated tests may initially find the semantic locator syntax unfamiliar, but the maintenance benefit becomes apparent within the first sprint that includes UI refactoring.
-
-## Test Coverage as a Risk Signal
-
-The standard framing of test coverage — "what percentage of code is covered by tests?" — is a useful but incomplete picture. BMad's approach, particularly with TEA installed, frames coverage in terms of risk coverage rather than code coverage.
-
-A line of code that handles a common user-facing action deserves test coverage. A line of code that handles a rare administrative function may deserve the same coverage — or it may deserve more, if the consequences of that function failing are severe. A line of code in a utility helper with no direct user impact may warrant less coverage than its frequency of use suggests.
-
-TEA's risk-based test design (`bmad-tea-test-design`) explicitly produces a coverage strategy that is proportionate to risk, using a P0/P1/P2/P3 prioritization:
-
-- **P0:** Must not fail under any circumstances. Authentication failures, payment processing errors, data corruption paths. 100% path coverage with multiple test scenarios for each path.
-- **P1:** High risk — failure is visible and impactful but recoverable. Core user workflows. Complete happy path and critical error paths covered.
-- **P2:** Medium risk — failure is noticeable but does not compromise core functionality. Secondary workflows, administrative functions. Happy path and common error paths covered.
-- **P3:** Low risk — failure is minor or easily recoverable. Cosmetic behaviour, rarely-used features. Happy path coverage sufficient.
-
-This risk-based coverage strategy ensures that testing effort is concentrated where it matters most, rather than distributed uniformly across all code regardless of its risk profile.
+A suite with 70% line coverage that covers every P0 scenario with reliable tests is in better shape than one with 90% line coverage and a flaky login test. Put testing effort where failure would hurt, and let the risk scores, not the coverage report, decide what "enough" means.

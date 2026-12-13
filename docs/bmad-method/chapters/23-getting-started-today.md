@@ -1,212 +1,253 @@
 # Chapter 23: Getting Started Today
 
-Everything in the previous twenty-two chapters has been preparation. This chapter is action: installation, your first session, the first sprint day by day, the learning path by role, the resources to consult when you are stuck, and honest guidance on what to expect in the first week when the process feels unfamiliar. If you have read enough and are ready to build, start here.
+Everything in the previous twenty-two chapters has been preparation. This chapter is action: installation, your first session, the first week, upgrading from version 6, the learning path by role, the resources to consult when you are stuck, and honest guidance on what to expect while the process still feels unfamiliar. If you have read enough and are ready to build, start here.
 
 ## Before You Begin
 
-Getting started with BMad is simple — the framework is designed to guide you from zero. But there are a few things worth understanding before the first session that will save you time.
+Getting started with BMad is simple — the BMad Agent guides you from an empty folder. But a few things are worth understanding before the first session.
 
-**BMad guides you, it doesn't decide for you.** `bmad-help` will tell you what to do next at every step. But what you build, why you build it, and for whom — those are your decisions. The framework provides structure; you provide the thinking.
+**BMad guides you; it does not decide for you.** Ask `/bmad What's next?` at any point and the BMad Agent reads your project and recommends the next step. But what you build, why, and for whom — those are your decisions. The framework provides structure; you provide the thinking.
 
-**Documents are the continuity, not conversations.** Each workflow runs in a fresh chat session. The documents you produce are what carry information forward. If you write a good PRD, the architect has what they need. If you write a vague PRD, the vagueness propagates into every downstream phase.
+**Documents carry the work forward, not conversations.** Each task runs in a fresh chat. The documents you produce — the PRD, the decision records, the tickets, the build plans — are what the next agent reads. A precise PRD gives the architect what they need. A vague one spreads its vagueness into every ticket built from it.
 
-**Start small to learn the rhythm.** The first time you use BMad, do not pick your most important or most complex project. Pick something small — a side project, a feature you understand well, a problem you have been wanting to solve. Learn the workflow on low-stakes work, then bring it to the projects where it matters most.
+**Start small to learn the rhythm.** Do not pick your most important or most complex project for your first try. Pick something small — a side project, a feature you understand well, a problem you have wanted to solve for a while. Learn the workflow on low-stakes work, then bring it to the projects where it matters.
 
 ## Prerequisites
 
-- Node.js version 20.12 or higher (verify with `node --version`) — must be 20.12 or higher
-- Git (recommended — BMad artefacts belong in version control)
-- An AI-powered IDE: Claude Code (recommended by the BMad maintainers), Cursor, Windsurf, Codex CLI, GitHub Copilot, or any IDE that supports custom system prompts
-- A project idea — even a simple one works for learning
+- **An AI coding tool that supports skills**, such as Claude Code, Codex, Cursor, or GitHub Copilot CLI
+- **uv**, which BMad uses for project setup and its bundled Python helper scripts
+- **Node.js 22 or later, npm, and Git**, used by the installer, the Skills CLI, and the build workflows
+- **A Git repository with at least one commit** — builds expect a clean working tree
+- **A project idea** — even a simple one works for learning
 
 ## Installation
 
+From your project directory, run the official installer:
+
 ```bash
-# Navigate to your project directory (or create one)
-mkdir my-project && cd my-project
+# Create a project, or change into an existing one
+mkdir user-management && cd user-management
 git init
+git commit --allow-empty -m "chore: initial commit"
 
-# Install BMad
-npx bmad-method install
+# Install BMad (interactive)
+npx bmad-method
 ```
 
-The installer is interactive. It asks which modules you want (start with just BMad Method) and which AI IDE you are using. It generates skill files tailored to your IDE and writes them into the correct location for that tool to discover automatically.
-
-**To add modules later**, re-run the installer:
+The installer asks which modules you want and which coding tools you use. Start with the BMad Method module; it always adds `core-tools`, which every installation needs, and resolves dependencies for you. For scripts and CI, the same choice runs headless:
 
 ```bash
-npx bmad-method install
+npx bmad-method install -m method -t claude-code -y
 ```
 
-Select the additional modules you want. Existing skill files are not deleted — new ones are added alongside them.
+If you prefer the Skills CLI, or the plugin marketplace of your coding tool, Chapter 4 lists the commands for each. Whatever route you choose, keep project and global installation scopes consistent across modules.
 
-**Want the latest prerelease features?**
+During install, the Skills CLI shows ratings from three security scanners, and some BMad skills get a medium or high risk rating. The scanners flag behaviour the skills use on purpose: running Python helper scripts with `uv run`, reading customization files that can add steps, and reading text written by other people, such as tickets and pull request diffs. Skills run with your coding tool's permissions, so add only customizations you trust (Chapter 14).
 
-```bash
-npx bmad-method@next install
-```
+**To add modules later**, run `npx bmad-method` again, or ask the BMad Agent to show the module catalog and add one. Optional modules are covered in Chapter 4: Toolsmith (Chapter 13), Test Architect (Chapter 15), Creative (Chapter 16), Founder (Chapter 20), BMad Loop (Chapter 11), and Game Dev Studio, which still runs on version 6.12 (Chapter 21).
 
-Expect higher churn than the stable channel.
+**To update**, run `/bmad setup` in chat, or `npx bmad-method update` in a terminal followed by `/bmad setup`. Setup asks any new configuration questions, moves your `_bmad/custom/` files when a skill was renamed, offers to remove retired skills, and checks whether a project migration applies.
 
 ## Your First Session
 
-**Step 1: Open your project in your AI IDE**
+**Step 1: Open your coding tool in the project folder.** For Claude Code, run `claude` from the project root.
 
-Open the project folder in Claude Code, Cursor, Windsurf, or whichever IDE you chose.
+**Step 2: Run setup.** In chat — not in your shell — type:
 
-> **First session habit:** In your very first session, run `bmad-help` before anything else. Do not type `bmad-prd` or `bmad-brainstorming` directly. Let `bmad-help` assess your project state and recommend the right starting point. This habit — starting every session with `bmad-help` if you are unsure what to do next — is one of the highest-value habits in the framework.
+```text
+/bmad setup
+```
 
-**Step 2: Invoke `bmad-help`**
+Setup installs BMad's runtime configuration and helper scripts under `_bmad/`. It shows one summary of each module's settings with proposed defaults; reply with changes or accept them. With the Method installed, the summary includes whether this workspace is a single repository or one of several. After a first setup, BMad offers a short tour. Take it.
 
-Type `bmad-help` in your IDE. Tell it what you are working on. It will inspect your project, detect which documents exist, and recommend exactly where to start — no guessing required.
+Depending on your coding tool, you invoke the BMad Agent as `/bmad`, `$bmad`, or just by name ("Hey BMad, ..."). Run `/bmad status` at any time to check installed modules and versions.
 
-**Step 3: Follow the recommendations**
+**Step 3: Record what agents need to know about your code.** In an existing repository, run `bmad-project-context` next. It writes a short block of conventions, build commands, and known pitfalls into `AGENTS.md`, between markers it maintains (Chapter 9). In an empty project, skip this for now and run it once there is code worth describing.
 
-`bmad-help` will suggest the most appropriate starting workflow based on what you have told it and what documents exist. Common starting points:
+**Step 4: Ask what is next.** Tell the BMad Agent what you are working on:
 
-- Fresh project with a clear concept → `bmad-prd` (Create intent)
-- Fresh project needing exploration → `bmad-brainstorming`
-- Small isolated change → `bmad-quick-dev`
-- Existing project being adopted into BMad → `bmad-document-project`
+```text
+/bmad I want to add self-service password reset to our user management service. What's next?
+```
 
-**Step 4: Use fresh chats for each workflow**
+It reads your installed modules, your active initiative, and the planning documents that exist, and recommends a starting point. Common ones:
 
-When you finish one workflow and move to the next, open a new chat session. The documents produce the continuity; the chat session is for execution.
+- A single clear change → `bmad-build`, straight away
+- A small feature with a few connected stories → Sofia (`bmad-agent-po`), who writes the epic and its stories
+- A product or a large feature with several epics → John (`bmad-agent-pm`) for a PRD
+- An idea that still needs shaping → Mary (`bmad-agent-analyst`), brainstorming, or `bmad-forge-idea`
 
-**Step 5: Let `bmad-help` guide transitions**
+**Step 5: Use a fresh chat for each task.** When BMad says "Start a fresh chat (or compact) before continuing," take the advice. The documents carry the continuity; the chat is only for doing the work.
 
-`bmad-help` runs automatically at the end of every workflow. After it runs, it will tell you what comes next and whether it is required or optional for your situation.
+> **First session habit:** Start with `/bmad What's next?` rather than guessing which skill to run. The BMad Agent sees what exists in your project and you do not have to remember the map. Asking it whenever you are unsure is one of the most valuable habits in the framework.
+
+## Three Ways to Learn the Rhythm
+
+The official documentation has a walkthrough that builds three small new projects of different sizes, so you can see how BMad matches the planning to the work. It is the fastest way to calibrate your instincts before a real project:
+
+| Part | The work | Route | Time |
+|---|---|---|---|
+| Quick build | A single-page meeting cost timer | Straight to `bmad-build` | About 15 minutes |
+| Product Owner route | A small web app with a few stories | Sofia, then build | About an hour |
+| Full route | A company tool with several epics | Brief, PRD, UX, epics, shared architecture, stories, one epic built, retrospective | About 2 hours |
+
+Give each part its own Git repository. If all three share one, the later parts build on top of the earlier code.
 
 ## The First Week
 
-The first week with BMad on a new project typically looks like this:
+On a new project that deserves the full route, the first week with BMad typically looks like this. The days are a rhythm, not a schedule; BMad does not estimate, and neither should this plan.
 
-**Day 1:** Install BMad. If the concept needs exploration, run brainstorming. If the concept is clear, run `bmad-prd` (Create). Aim to finish the PRD in a single session or two.
+**Day 1: Install and clarify.** Install BMad and run `/bmad setup`. If the idea needs exploring, work with Mary: brainstorm, forge the idea, or write a product brief (Chapter 5). If the idea is already clear, go straight to John.
 
-**Day 2:** Validate the PRD (`bmad-prd` → Validate intent). Review the findings report. Fix HIGH and MEDIUM severity gaps. If the project has a user interface, run `bmad-ux`.
+**Day 2: Write the PRD.** Work through the PRD with John, then ask him to validate it, and fix the gaps the validation finds (Chapter 6). If the product has a user interface, work with Sally on `DESIGN.md` and `EXPERIENCE.md` (Chapter 7).
 
-**Day 3:** Run `bmad-create-architecture`. Work through the session with Winston, being explicit about your technology choices, NFR requirements, and integration constraints. Review the resulting `architecture.md`.
+**Day 3: Make the shared decisions.** Work with Winston on the architecture spine, explicit about your technology choices, quality requirements, and integration constraints. Review each decision record: does it have a rule a reviewer can check? Then ask Sofia to slice the initiative into epics (Chapters 6 and 7).
 
-**Day 4:** Run `bmad-create-epics-and-stories`. Review the epic and story breakdown. Do the epics map to business capabilities you recognize? Are the acceptance criteria testable? Run `bmad-check-implementation-readiness`.
+**Day 4: Prepare the first epic.** Ask Sofia to run epic inception on the first epic: she expands its outline, checks whether it needs an epic PRD, UX, or technical design, and writes its refined stories. Review them. Is each story one capability you can verify end to end? Is every requirement testable?
 
-**Day 5:** Run `bmad-sprint-planning`. Start the first story with `bmad-agent-dev` → `CS`, then `DS`, then `CR`. Run the first code review. Mark the first story done.
+**Day 5: Build the first story.** Start a fresh chat with a clean working tree and run `bmad-build` on the first story. Read the plan at Checkpoint 1 before approving it. When the story reaches `built`, check it yourself — `bmad-walkthrough` helps — and ask Sofia to mark it done (Chapter 8).
 
-By the end of the first week, you will have a complete planning foundation and your first implemented, reviewed story. The rhythm will be clear.
+By the end of the first week, you have a planning foundation and your first built, reviewed, and accepted story. The rhythm will be clear.
+
+## Upgrading from Version 6
+
+Version 7 is a ground-up rebuild, not an update. Most version 6 workflows were renamed, merged, or replaced, and the planning files moved into a new layout. The upgrade path is careful about this: nothing changes before you approve a plan.
+
+**Before you start:**
+
+1. **Back up `_bmad/` and your output folder** (usually `_bmad-output/`), or commit both to Git.
+2. **Decide whether to upgrade at all.** If you use Game Dev Studio, stay on version 6.12 until it supports version 7 (Chapter 21). To stay on or update a version 6.12 installation, run `npx bmad-method@6 install`. The version 6 documentation remains on the repository's V6.12 branch.
+
+**The upgrade:**
+
+1. **Install the version 7 skills** as described above. The installer guards legacy version 6 projects rather than overwriting them.
+2. **Run `/bmad setup`.** The BMad Agent detects version 6 leftovers, stale configuration, retired skills, and module migrations. It shows you the full plan and asks for approval before removing anything or moving your planning files.
+3. **Run `bmad migrate method`** (setup offers it) to move your planning into the ticket tree.
+
+The migration is cautious by design. It first copies `_bmad/` and the source folders to `.v6-v7-migration-backup-<datetime>/` at the project root, with a `.gitignore` so the backup is never committed. It inventories what you have, asks two questions — whether it found all your planning and implementation content, and whether the planning files should live in their own repository or workspace — then writes its plan to `migration-v6-v7/migration-v6-v7.md` and waits for your approval. Only then does it move anything, using `git mv` when the files are under Git so their history follows them.
+
+What changes in the output folder:
+
+| Version 6 | After migration |
+|---|---|
+| The planning folder | `initiative-<slug>/`, with an `initiative-<slug>.md` envelope |
+| Dated document folders (PRD, brief, UX, architecture) | Moved whole into the initiative, names kept |
+| `epics.md` and `sprint-status.yaml` | A ticket tree: `tickets/tickets.toml` and one `epic-<slug>/` folder per epic |
+| Story files with their status | `story-<slug>-plan.md` build plans, which own the status |
+| The original tracking files | `archive-v6/`, unchanged |
+| Loose stories and bugs with no epic | `backlog/` |
+| `deferred-work.md` | The initiative folder, unchanged |
+
+Some things stay where they are on purpose. `party-mode/` stays, because version 7 Party Mode reads its memory there. `project-context.md` stays, and `bmad-project-context` offers to absorb it into `AGENTS.md` — run it after the migration. TEA's `test-artifacts/` stays, because TEA has its own migration, `bmad migrate tea` (Chapter 15). When the migration finishes, it reports the new ticket tree, the archived sources, and the files it left alone. The backup folder is yours to delete once you are satisfied.
+
+**After the upgrade:**
+
+- **Relearn the names.** Appendix B maps every retired version 6 skill to its version 7 replacement. The short version: `bmad-help` is now `bmad`, `bmad-quick-dev` is `bmad-build`, and story creation, sprint planning, and course correction all belong to Sofia.
+- **Check your customizations.** `/bmad setup` moves `_bmad/custom/` files for renamed skills. Overrides for removed skills no longer apply; recreate what you still need with `bmad-customize` (Chapter 13).
+- **Stop estimating.** Version 7 removed estimation. Size work by the ticket tree instead: one goal per build session, one verifiable capability per story (Chapter 8).
 
 ## Recommended Learning Path
 
 **For developers and architects new to BMad:**
 
-1. Read this book in full, focusing on Chapters 1–8 first
-2. Install BMad in a small side project
-3. Use Quick Flow for your first session to understand the rhythm without the full phase overhead
-4. Run the full BMad Method on a real project — pick one small enough to complete Phase 1–3 in a week
+1. Read Chapters 1–4, then 8 and 10. Architects add Chapters 7 and 19; developers add Chapter 18.
+2. Install BMad on a small side project and run the three-route walkthrough.
+3. Use `bmad-build` for your first real changes to learn the rhythm without planning overhead (Chapter 10).
+4. Take one small real project through all four activities — small enough to plan and build its first epic in a week.
 
 **For product managers and stakeholders:**
 
-1. Focus on Chapters 1, 2, 3, 5, 6, and 20 first
-2. Participate in a Phase 2 (PRD creation) session alongside a developer — you do not need to drive it the first time
-3. Try the product brief workflow or PRFAQ on your next product idea — even if it never gets built, the structured thinking process is immediately valuable
+1. Focus on Chapters 1, 2, 3, 5, 6, and 20 first.
+2. Join a PRD session with John alongside a developer — you do not need to drive it the first time.
+3. Try a product brief or a PRFAQ with Mary on your next product idea. Even if it never gets built, the structured thinking pays off immediately.
 
 **For teams adopting BMad together:**
 
-1. Designate one person to lead the first project through all phases and document what worked
-2. Run a retrospective after the first project specifically focused on the BMad workflow, not just the software
-3. Update the project context file and any TOML overrides based on what you learned
-4. Apply those lessons to the second project — the learning curve is steepest at first and flattens quickly
+1. Designate one person to lead the first project through all four activities and record what worked.
+2. After the first project, run a retrospective focused on the BMad workflow, not just the software.
+3. Update `AGENTS.md` and your team's customizations based on what you learned, and commit `_bmad/custom/` so everyone shares them (Chapter 13).
+4. Apply those lessons to the second project. The learning curve is steepest at first and flattens quickly.
 
-## Community and Resources
+## The First Epic in Detail
 
-- **GitHub:** `github.com/bmad-code-org/BMAD-METHOD` — source code, issues, discussions, changelog
-- **Documentation:** `docs.bmad-method.org` — tutorials, reference, how-to guides
-- **Discord:** `discord.gg/gk8jAdXWmj` — community, help, sharing what you're building
-- **YouTube:** `youtube.com/@BMadCode` — video tutorials and walkthroughs
-- **Roadmap:** `docs.bmad-method.org/roadmap/` — what's coming next
+The first epic is more efficient than the first sprint of a project run without BMad. The requirements are clear, the shared decisions are made, and the stories are refined before anyone builds them. But the first epic still has a few steps that later epics do not.
 
+**Before the first build: read `AGENTS.md` yourself.** Every agent reads it in every session, so spend five minutes reading it consciously and confirm that it describes the project you are about to build. Delete anything that is not true.
 
+**The first build: read the plan closely.** The first plan at Checkpoint 1 shows you how `bmad-build` interprets your stories, your architecture, and your conventions. Where it misreads them, the fix is usually in the documents, not in the plan.
 
-## The First Sprint in Detail
+**The first review: ask for a thorough one.** The findings of the first thorough review calibrate your expectations for what BMad's review catches — and it will almost certainly find something useful. Later, quick reviews are enough for most changes.
 
-The "first sprint" concept in BMad is more nuanced than in traditional sprint planning. Because Phases 1–3 precede implementation, the first sprint of Phase 4 is typically much more efficient than the first sprint of a project managed without BMad. The requirements are clear. The architecture is designed. The stories are prepared. The developer agent can implement at full speed from day one.
-
-But the first sprint still has specific setup steps that subsequent sprints do not. Understanding them prevents confusion.
-
-**Session 0: Sprint planning.** Before any story is implemented, run `bmad-sprint-planning` in a fresh chat. This initialises the sprint status file from the epic files created in Phase 3. It is not a long session — 15 minutes to generate the YAML, 15 minutes to review and adjust the story sequencing. But it must happen before any implementation session.
-
-**Session 1: First story.** The first story of the first sprint has an additional sub-step: read the project context file explicitly before reading the story file. For subsequent sessions, this becomes automatic — but the first time, spending 5 minutes reading the project context consciously helps you verify that it accurately describes the project you are about to implement.
-
-**Session 2: First code review.** The first code review of the first sprint is the most instructive one. Run it with the same care you would apply to a critical review. The findings from this first review will calibrate your expectations for what BMad's code review catches — and it will almost certainly identify something useful.
-
-**After the first epic.** The first epic retrospective is longer and more productive than subsequent ones, because the first epic reveals the gaps in the project context that were not anticipated during Phase 3. Budget an hour for the first retrospective (subsequent ones are typically 30–45 minutes) and update the project context file thoroughly.
+**After the first epic: run the retrospective with care.** The first retrospective reveals the gaps in `AGENTS.md` and the planning documents that nobody anticipated. Give it more time than later ones, decide what to do with each action item, and record the recurring lessons with `bmad-project-context`. Then ask Sofia to close the epic, and review `deferred-work.md` with her before the second epic starts.
 
 ## Introducing BMad to a Sceptical Team
 
-Not every team will embrace BMad immediately. Some developers have had negative experiences with heavyweight process frameworks and are understandably sceptical. Some architects feel that structured workflow tools constrain their creativity. Some product managers worry that the PRD process is too rigid.
+Not every team embraces BMad immediately. Some developers have bad memories of heavyweight process frameworks. Some architects feel that structured workflows constrain their creativity. Some product managers worry that the PRD process is too rigid.
 
-Addressing these concerns directly is more effective than overcoming them through authority:
+Addressing these concerns directly works better than overriding them with authority:
 
-**For sceptical developers:** The fresh chat rule and document-centric workflow were designed specifically to address the inconsistency problem that developers find most frustrating about AI coding assistants. Demo the code review on a real story from a real project — the findings will speak for themselves. Ask the developer to estimate how long they would have needed to find those issues in a manual review.
+**For sceptical developers:** Fresh chats and document-centred work exist to solve the inconsistency that developers find most frustrating about AI coding assistants. And the process scales down: a small change goes straight to `bmad-build` with no planning documents at all. Demo a thorough code review on a real change from a real project and let the findings speak. Ask the developer how long they would have needed to find those issues by hand.
 
-**For sceptical architects:** The architecture document's decision-section structure is not a constraint on architectural thinking — it is a documentation framework for architectural thinking that was already happening in conversations and in people's heads. The architecture session with Winston is a structured conversation, not a form to fill in. The output is more complete than what most teams produce without the structure.
+**For sceptical architects:** Decision records do not constrain architectural thinking; they capture thinking that was already happening in conversations and in people's heads. A session with Winston is a structured conversation, not a form to fill in, and his filter keeps the architecture to the decisions that actually cross boundaries. The result is more complete than what most teams write without the structure.
 
-**For sceptical product managers:** The PRD creation session is shorter than most PRD processes because the coaching approach surfaces the important questions efficiently. The validation report gives the PM an objective view of their requirements quality — not as a criticism, but as evidence that the requirements are ready for architecture. Most PMs who go through their first PRD creation session with John describe it as the most useful requirements clarification process they have experienced.
+**For sceptical product managers:** John's PRD sessions are coaching conversations that surface the important questions quickly, and his validation gives the PM an objective view of the requirements' quality — not as criticism, but as evidence that the requirements are ready for architecture. Requirements stay editable: a change goes to Sofia, who keeps the IDs stable and tells you what it affects.
 
-**For leadership:** The sprint status file gives leadership a real-time, accurate view of project progress without requiring status meetings. The retrospective documents provide an honest account of what was learned and what is being improved. The architecture document provides a complete record of every significant technical decision, which is the primary ask of most technical leadership in audits and reviews.
+**For leadership:** The ticket tree gives an accurate view of progress without status meetings — every story's status is recorded, from planned through in progress and built to done or dropped, and Sofia can summarize it in plain language. Retrospectives give an honest, evidence-based account of each epic. The decision records give a complete history of every significant technical decision, which is what audits and reviews ask for first.
 
 ## Measuring BMad's Impact
 
-Teams that adopt BMad can measure its impact through several leading and lagging indicators. Establishing baselines before adoption and tracking these metrics over time provides objective evidence of the framework's value.
+Teams that adopt BMad can measure its impact through leading and lagging indicators. Establish baselines before adoption and track the indicators over time; that gives you evidence rather than impressions.
 
 **Leading indicators (visible within weeks):**
 
-- Code review finding rate per story (should decrease as project context matures)
-- Mid-sprint course correction frequency (should decrease as PRD quality improves)
-- Story implementation time variance (should decrease as specification quality improves)
-- Documentation coverage of architectural decisions (should increase rapidly)
+- **Review findings per story** — should fall as `AGENTS.md` matures
+- **Mid-flight changes per epic** — should fall as PRD quality improves
+- **Questions at Checkpoint 1** — product questions in particular should fall as stories improve
+- **Recorded decisions** — the share of significant technical decisions with a decision record should rise quickly
 
 **Lagging indicators (visible over months):**
 
-- Onboarding time for new team members (should decrease as documentation matures)
-- Defect escape rate to production (should decrease as test coverage and review quality improve)
-- Sprint closure rate (percentage of planned stories done at sprint end — should increase)
-- Developer-reported time spent on ambiguity resolution (should decrease significantly)
+- **Onboarding time** for new team members — should fall as the documents mature
+- **Defects escaping to production** — should fall as tests and reviews improve
+- **Retrospective verdicts** — the share of epics `accepted` without open items should rise
+- **Time spent resolving ambiguity**, as reported by developers — should fall significantly
 
-The most reliable indicator, and the hardest to measure, is the reduction in the "this isn't what I meant" moment — the discovery that what was built does not match what was envisioned. Teams that have been using BMad for six months consistently report that this discovery moment becomes rare, rather than a regular feature of every sprint review.
+The most valuable indicator, and the hardest to measure, is how often the "this isn't what I meant" moment happens: the discovery that what was built does not match what was envisioned. The goal is for that moment to become rare, instead of a regular feature of every demo.
 
 ## Resources for Continued Learning
 
-Beyond this book, the BMad ecosystem provides several paths for deepening your knowledge and connecting with the community:
+Beyond this book, these are the places to go deeper:
 
-**The official documentation** at `docs.bmad-method.org` is the most authoritative reference for specific workflows, commands, and module configurations. It is continuously updated as the framework evolves and is the first place to check when behaviour does not match what this book describes.
+**The official documentation** at `docs.bmad-method.org` is the authoritative reference for skills, agents, configuration, and modules. It changes with every release, so check it first when behaviour does not match what this book describes.
 
-**The GitHub repository** at `github.com/bmad-code-org/BMAD-METHOD` is where the framework is developed. The Issues tracker documents known problems and feature requests. The Discussions section is active with community questions and usage patterns. The CHANGELOG.md is the authoritative record of what changed between versions.
+**The GitHub repository** at `github.com/bmad-code-org/BMAD-METHOD` is where the framework is developed. The issue tracker holds reproducible bugs and enhancement proposals, Discussions holds longer community conversations, and `CHANGELOG.md` is the authoritative record of what changed between versions. If your coding tool can read repositories, point it at the source and ask a concrete question.
 
-**The Discord community** at `discord.gg/gk8jAdXWmj` is where practitioners discuss real-world usage patterns, share custom modules and TOML overrides, and help each other with specific problems. This is the fastest way to get help on a specific problem and to learn how other teams have solved challenges similar to yours.
+**The Discord community** at `discord.gg/gk8jAdXWmj` is where practitioners discuss real-world usage, share custom modules and customizations, and help each other. The help-requests forum is the fastest way to get help with a specific problem.
 
-**The YouTube channel** at `youtube.com/@BMadCode` provides video walkthroughs of workflows, tutorials for specific scenarios, and demos of new features. Video format is particularly effective for understanding the workflow rhythm — seeing a full implementation cycle from story creation through code review in real time.
+**The YouTube channel** at `youtube.com/@BMadCode` has tutorials and master classes. Video is particularly good for seeing the rhythm of the work — a whole build, from request to reviewed commit, in real time.
 
-**The roadmap** at `docs.bmad-method.org/roadmap/` shows what is coming next. Following the roadmap helps you anticipate capabilities that will affect your workflow and participate in discussions about feature priorities.
-
-BMad is an open-source project. The community that built it welcomes contributions — whether bug reports, documentation improvements, custom module sharing, or workflow feedback. The framework improves fastest when practitioners share what they have learned.
+BMad is free and open source, with no paywalled workflows. The community welcomes contributions — bug reports, documentation fixes, shared modules, and workflow feedback. The framework improves fastest when practitioners share what they learn.
 
 ## Troubleshooting Your First Week
 
-Even with good preparation, the first week with BMad typically produces a few stumbling points. Here are the most common and their solutions.
+Even with good preparation, the first week usually brings a few stumbling points. Here are the most common, with their fixes.
 
-**"The skill isn't being recognised."** Your IDE needs to discover the skill files. For Claude Code, run `claude` from your project root — it scans the `.claude/skills/` directory on startup. For Cursor and Windsurf, reload the window after installation. If the skill still isn't recognised, verify that the skills directory exists (`ls.claude/skills/` or equivalent) and that the files inside have `.md` extensions.
+**"The skills are not recognised."** Confirm that skills are enabled in your coding tool's settings, then restart it or reload the window. For Claude Code, start `claude` from the project root; skills live in `.claude/skills/`, and most other tools use `.agents/skills/`. If skills are missing, install the module again with `--skill '*'` and run `/bmad setup`.
 
-**"bmad-help isn't giving me useful recommendations."** `bmad-help` determines its recommendations by inspecting which artefact files exist in `_bmad-output/`. If no artefacts exist yet, it recommends starting from scratch. If artefacts exist from a previous session, it reads them and recommends the next step. Make sure you are running `bmad-help` from the project root so it can find `_bmad-output/`.
+**"`/bmad` is not giving useful recommendations."** The BMad Agent reads your installed modules, your active initiative, and your planning documents. If it seems unaware of your work, check that you ran `/bmad setup` in this project — or at the shared workspace root, for several repositories — and that the right initiative is active. You can ask the agent to switch it.
 
-**"The PRD creation session is taking too long."** The PRD creation session has no fixed length — it ends when John (the PM agent) is satisfied that all dimensions of the product have been addressed. If a session is running very long, check whether you are answering questions with sufficient specificity. Vague answers ("the system should handle user data securely") produce follow-up questions. Precise answers ("all endpoints require JWT authentication; personally identifiable data is encrypted at rest using AES-256") resolve the requirement and move the session forward.
+**"The build refuses to start."** Builds expect a clean Git working tree, so the new commit holds only this change. Commit or stash leftover edits first; after setup, commit the generated files or let `bmad-build` commit them when it asks.
 
-**"The architecture session is producing generic recommendations."** Winston's architecture recommendations are only as specific as the context he has. If the session produces generic advice ("use a relational database"), it typically means the PRD's NFR requirements are not specific enough to constrain the decision. Go back to the PRD, add measurable NFRs, and start a fresh architecture session.
+**"The PRD session is taking too long."** A PRD session ends when the requirements are clear, so vague answers produce follow-up questions. "The system should handle user data securely" opens a discussion; "Credentials never leave Keycloak, and every role change is audited" closes one. If you would rather react than answer, ask John to work fast: he drafts everything for you to correct.
 
-**"The code review is too harsh / too lenient."** Code review quality depends on the project context file. A review that is too harsh (flagging conventions the project doesn't follow) indicates the project context is missing important exclusions. A review that is too lenient (not catching obvious convention violations) indicates the project context is missing the conventions. Update the project context and run the review again in a fresh session.
+**"The architecture is generic."** Winston's decisions are only as specific as their constraints. Advice like "use a relational database" usually means the PRD has no measurable quality requirements to decide against. Add them with John, then start a fresh session with Winston.
+
+**"The code review is too harsh, or too lenient."** Review follows the intent and the conventions it can read. A review that flags conventions your project does not use means `AGENTS.md` is missing an exception or is out of date. A review that misses obvious violations means the convention is not written down, or the review was quick where a thorough one was needed. Fix the document, then review again in a fresh chat. For checks your team always wants, add a custom lens with `bmad-customize` (Chapter 13).
 
 ## A Commitment to the Process
 
-The most honest thing to say about BMad adoption is this: the framework requires a commitment to process that many teams find uncomfortable at first. The fresh chat rule feels inconvenient. The PRD validation report feels bureaucratic. The retrospective update feels like admin work that could be skipped.
+The most honest thing to say about adopting BMad is this: it asks for a commitment to process that many teams find uncomfortable at first. The fresh chat feels inconvenient. Reading the plan at Checkpoint 1 feels slow. The retrospective feels like admin work that could be skipped.
 
-These feelings are accurate — in isolation, each step has a cost. The investment is real. What is also real, and what becomes clear after the first complete project cycle, is that the aggregate cost of the process is far lower than the aggregate cost of the problems it prevents. The fresh chat that takes fifteen seconds prevents the review that takes two hours because the context was polluted. The PRD validation hour prevents the architecture revision sprint. The retrospective thirty minutes prevents the repeated mistake in the next epic.
+These feelings are accurate — in isolation, each step has a cost. What also becomes clear after the first complete epic is that the total cost of the process is far lower than the total cost of the problems it prevents. The fifteen-second fresh chat prevents the two-hour review of a change built on polluted context. The hour spent validating the PRD prevents rewriting the architecture. Thirty minutes of retrospective prevents the same mistake in the next epic.
 
-Trust the process long enough to see its returns. The returns are real, but they are not always immediate. A team that uses BMad for one project will see some benefit. A team that uses it for three projects, with honest retrospectives after each, will see compounding benefit. The process teaches you as you follow it — and what it teaches is visible in the quality of the artefacts you produce, the reliability of the estimates you make, and the consistency of the code you ship.
+Trust the process long enough to see its returns. They are real, but not always immediate. A team that uses BMad for one project sees some benefit. A team that uses it for three, with honest retrospectives after each epic, sees compounding benefit. The process teaches you as you follow it, and what it teaches shows in the quality of your documents, the predictability of your delivery, and the consistency of the code you ship.

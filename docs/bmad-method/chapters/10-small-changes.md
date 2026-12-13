@@ -90,14 +90,12 @@ That is why Checkpoint 1 matters on the full route. It is the moment you verify 
 
 The decision is not about story counts; it is about scope and risk. Ask four questions:
 
-| Question | Yes → build directly | No → plan first |
-|---|---|---|
-| Is the intent clear before you start? | ✓ | |
-| Does the change fit existing patterns, without new architecture? | ✓ | |
-| Is it one goal — roughly 500 changed lines or less, not counting tests? | ✓ | |
-| Can one person verify it end to end in one sitting? | ✓ | |
+1. Is the intent clear before you start?
+2. Does the change fit existing patterns, without new architecture?
+3. Is it one goal — roughly 500 changed lines or less, not counting tests?
+4. Can one person verify it end to end in one sitting?
 
-If any answer is no, plan first — at minimum, ask Sofia for a standalone epic or a single backlog ticket with proper acceptance criteria.
+If every answer is yes, build directly. If any answer is no, plan first — at minimum, ask Sofia for a standalone epic or a single backlog ticket with proper acceptance criteria.
 
 **Build directly for:**
 

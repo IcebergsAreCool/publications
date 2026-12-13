@@ -1,150 +1,223 @@
 # Chapter 22: Common Questions and Pitfalls
 
-This chapter collects the questions that come up most frequently when teams first adopt BMad, and the anti-patterns most likely to undermine the framework's value. The Q&A section is designed for reference — jump to the question that applies to your situation. The pitfalls section at the end covers the ten mistakes observed most often across BMad projects, with concrete guidance on how to avoid each one.
+This chapter collects the questions that come up most often when teams adopt BMad, and the habits most likely to undermine its value. The Q&A section is for reference: jump to the question that matches your situation. The second half covers the ten mistakes seen most often in BMad projects, a way to diagnose what went wrong, and the problems BMad is the wrong tool for.
 
-## "Do I always need to follow all four phases?"
+When your question is not here, ask the BMad Agent first. It reads your installed modules and your active initiative, so its answer fits your project rather than a generic one:
 
-No. BMad is explicitly designed to be scale-adaptive. For small, well-understood work, use Quick Flow. For larger work, use the phases that fit your situation. The key question is not "which phases am I required to complete?" but "what planning does this project need?"
+```text
+/bmad The build keeps asking me product questions. What am I doing wrong?
+```
 
-A useful heuristic: if you cannot write a complete intent in two or three sentences without hedging, the work is complex enough to benefit from at least a story file. If the work involves new architectural patterns, it needs Phase 3. If the requirements are not yet clear, it needs Phase 2. Phase 1 is always optional.
+If the agent cannot answer, point an agent-capable coding tool at the BMAD-METHOD repository and ask a concrete question, or bring what you found to the community's help forum on Discord.
+
+---
+
+## "Do I always need to go through all four activities?"
+
+No. The four activities — Clarify, Plan, Build and verify, Learn and adjust — are kinds of work, not a sequence of phases you must complete. BMad sizes the process to the work. A typo fix goes straight to `bmad-build`, which takes the one-shot route for small, simple changes. A new product goes through all four activities, with several epics and a retrospective after each.
+
+The useful question is not "which activities am I required to do?" but "what is still unclear, and what would it cost to get wrong?" A practical heuristic:
+
+- If you cannot state the change in two or three sentences without hedging, it needs at least a ticket.
+- If the change makes a decision that other stories will depend on — a data format, an API convention, a security boundary — it needs Winston and a decision record before the stories are sliced.
+- If nobody can say what problem the work solves, it needs Clarify.
+- Clarify is optional when the problem is already well understood.
+
+Chapter 10 covers small changes, and Chapter 6 covers how size and stakes decide how much planning a piece of work deserves.
 
 ## "Can I change my plan mid-project?"
 
-Yes, with structure. Mid-project changes are handled by the `bmad-correct-course` workflow. The key is to surface changes explicitly — update the PRD, identify which stories are affected, adjust the architecture if needed — rather than just changing code and hoping things stay coherent.
+Yes, and BMad expects you to. Requirements change when people see working software. What matters is that the change flows through the documents that created the plan.
 
-Informal scope changes are the most common source of documentation debt in BMad projects. A verbal agreement in a meeting, a Slack message that modifies a requirement, a PR comment that introduces new behaviour — if these are not run through `correct-course`, the documents diverge from reality. Future stories are written against stale assumptions. Developers six months later read an `architecture.md` that describes a system that doesn't exist. The `correct-course` workflow is the valve that keeps documents and reality synchronized.
+Tell Sofia "this changed, what now", and say what shifted and where the decision came from. She reads the affected specification, its history, its stories, the linked PRD, UX, and architecture files, and the work already done. She tells you whether the requirement itself changed or only how it is delivered, names the builds to pause and the documents that no longer hold, and proposes options: adjust the remaining stories, add a follow-up story, roll back built code, or cut scope. You decide.
+
+Three rules make this safe:
+
+- Requirement IDs stay stable. Sofia updates a changed requirement in place and tells you which stories are now stale.
+- Finished stories are never silently rewritten. They remain the historical record, and a new story carries the change.
+- When the change breaks a PRD, a UX design, or shared architecture, Sofia stops and lists the fresh chats you need — John, then Sally, then Winston — with a brief for each. She never edits their files herself.
+
+Informal scope changes remain the most common source of documentation debt. A verbal agreement in a meeting, a chat message that changes a requirement, a pull request comment that introduces new behaviour: if none of these reach Sofia, the documents drift away from the code. Future stories are written against stale assumptions, and a developer six months from now reads an architecture that no longer describes the system.
 
 ## "I have an existing project. Can I use BMad?"
 
-Yes. BMad has an "Established Projects" path specifically for this situation. The approach is to generate a project context file from the existing codebase, use the Analyst and PM agents to document what exists, and then extend it with the full workflow for new work. Chapter 9 covers brownfield projects in full detail.
+Yes. Version 7 reverses the old advice to document the whole codebase before starting. Agents read source code more accurately than prose descriptions of it, so the first step is small: run `bmad-project-context`, which writes a short block of conventions, build commands, and known pitfalls into `AGENTS.md`. Then learn the code you are about to touch with `bmad-walkthrough` or `bmad-deep-recon`, and make a first small change with `bmad-build`.
 
-The key insight for existing projects: you do not need to retroactively document everything before you can start using BMad for new work. Start with the modules most relevant to the work you are about to do, generate the project context, reconstruct the architecture document for the areas you are modifying, and then apply the full workflow to new features. Coverage expands incrementally.
+You do not need to document everything before you start. Bring in architecture where you are about to change it, and let coverage grow with the work. Chapter 9 covers existing codebases in full.
 
 ## "The AI keeps making decisions I didn't ask for."
 
-This usually indicates that the project context file is missing or incomplete. The project context file is where you encode your conventions — architecture patterns, naming conventions, technology choices. Without it, the AI uses generic defaults. Create a strong project context file and this problem largely disappears.
+Usually the agent is filling a gap with a generic default. There are three places to close it, depending on what kind of gap it is:
 
-If the project context is present and the problem persists, review it for gaps. Common missing entries include:
+- **A repository convention** belongs in the `AGENTS.md` block that `bmad-project-context` maintains. Every coding and review session reads it.
+- **A decision that binds several stories** belongs in Winston's architecture, as a decision record with a rule a reviewer can check.
+- **A requirement of this story** belongs in the story file, as an EARS requirement with a verification check.
 
-- **Injection style** — the AI may default to constructor injection when your project uses field injection
-- **Error response format** — the AI may generate custom error objects when your project uses RFC 7807
-- **Test framework assumptions** — the AI may generate Mockito-style tests when your project uses a different mock library
+For our Quarkus service, typical gaps look like this:
+
+- **Injection style.** The agent uses field injection with `@Inject` where the codebase uses constructor injection.
+- **Error response format.** The agent invents custom error objects where the API returns RFC 7807 problem details.
+- **Test conventions.** The agent writes tests with a mocking library the project does not use.
+
+Do not try to predict every such mistake in advance. The `AGENTS.md` block keeps only facts that are expensive to rediscover or that an agent learns only after a mistake. Record a pitfall as soon as an agent actually makes it: run `bmad-project-context` and describe what went wrong.
+
+The plan is the other guard. On the full route, `bmad-build` stops at Checkpoint 1 with a plan that shows how it intends to make the change. Read it. A wrong decision found in the plan costs a sentence; the same decision found in review costs a rebuild.
 
 ## "The agent is not following my preferences."
 
-Always start a fresh chat for each workflow. This is perhaps the most common operational mistake: continuing a long conversation into a new workflow. Long conversations dilute focus and introduce subtle errors from accumulated context. Fresh chat, then invoke the agent.
+Start with a fresh chat. Continuing a long conversation into a new task is still the most common operational mistake: old context dilutes focus and carries assumptions from the previous task into the next one. BMad's skills are built around this. A build can stop after the plan so you continue in a fresh chat, and its reviews run in independent subagents that did not write the code.
 
-If the problem persists with fresh chats, the preference may not be encoded anywhere the agent reads. Agent-level preferences belong in the project context file or in a TOML agent override (see Chapter 13). A preference stated once in a chat session is not remembered in the next session — documents are the memory, not conversation history.
+If the problem persists in fresh chats, the preference is probably not written anywhere the agent reads. A preference stated in one chat is gone in the next; documents are the memory, not conversation history. Where it belongs depends on what it is:
+
+| Preference | Where it goes |
+|---|---|
+| A repository convention, for every agent and every coding tool | `AGENTS.md`, through `bmad-project-context` |
+| How one BMad agent should behave — a persistent fact, a working style | An agent override created with `bmad-customize` (Chapter 13) |
+| How one skill should run — default review depth, an extra review lens | A skill override in `_bmad/custom/<skill>.toml`, created with `bmad-customize` |
+| A personal setting you do not want to impose on the team | The `.user.toml` variant of the same file |
+
+When an override seems to have no effect, ask `bmad-customize` to inspect your overrides. The most common cause is a file name that does not match the skill's directory name exactly: `bmad-agent-dev.toml` works, `bmad-dev.toml` does not.
 
 ## "My documents are getting too large."
 
-BMad has two tools for large documents. The `bmad-distillator` performs lossless compression — converting prose to dense bullet format at typical ratios of 3:1 to 4:1. This is the preferred first approach. Document sharding (`bmad-shard-doc`) splits a document into section files, but is officially deprecated — use it only as a legacy escape hatch when distillation alone is not sufficient.
+Large documents cost tokens and dilute attention. Version 7 has one tool for this: `bmad-shard-pro`. Give it a document of more than about 50 KB, and it recommends one of three outcomes — leave the document alone, split it into section files, or add a table of contents that lets agents read only the sections they need. The version 6 tools for this job (`bmad-distillator`, `bmad-index-docs`, and `bmad-shard-doc`) are gone. Chapter 17 covers `bmad-shard-pro` and how to keep documentation small in the first place.
 
-See the token management section of Chapter 22 for the full guide.
+Often the better fix is structural. A PRD that keeps growing may be several epics' worth of detail that belongs in epic PRDs, written just in time during epic inception. An architecture that keeps growing may be recording decisions that do not cross any boundary and so do not need recording at all (Chapter 7).
 
 ## "Do I need to be a developer to use BMad?"
 
-You don't need to write code yourself to participate in Phases 1–3. The Analysis and Planning phases are fully accessible to non-technical stakeholders. Phase 3 (Solutioning) will be more useful with technical background, but a product manager can review and approve the architecture document and story breakdown without authoring them. Phase 4 (Implementation) is where technical hands-on work happens.
+No. You do not need to write code to work with Mary in Clarify or with John and Sofia in Plan. A product manager can review an architecture decision and a story breakdown without having written them, and Sofia can tell you in plain language what is blocked, in progress, and ready. Building is where hands-on technical work happens, and even there a non-developer can read the walkthrough of a change.
 
-Non-technical stakeholders can contribute meaningfully at every phase by engaging with the content of the artefacts: are the requirements complete, are the epics capturing the right business capabilities, does the sprint status reflect the expected progress?
+Non-technical stakeholders contribute most by questioning the artefacts: are the requirements complete, does each epic deliver a capability someone wants, does the retrospective's verdict match what users see? Chapter 20 covers this role, and the Founder module covers the business side for founders.
 
-## "How is this different from just asking ChatGPT to build my app?"
+## "How is this different from asking a chat AI to build my app?"
 
-The difference is structure and context. Asking an AI to "build my app" produces something generic. BMad builds context progressively across phases, so by the time the Developer agent writes a story, it has: the PRD, the architecture document, the project context file, and the story definition. It knows exactly what to build, why, and how — in the specific conventions of your project. The results are categorically different.
+Structure and context. Asked to "build my app," an AI produces something generic. BMad builds context in stages, so when `bmad-build` starts a story it has the ticket with its requirements and verification checks, the epic and its decisions, the shared architecture, and the conventions in `AGENTS.md`. It knows what to build, why, and in the conventions of your codebase.
 
-The other difference is accountability. In a raw AI session, there is no document that captures what was decided and why. In a BMad project, the PRD, the architecture decisions, and the story files are persistent records. When something goes wrong — and something always eventually goes wrong — you can trace the decision back to its source and understand what was known at the time.
+The other difference is accountability. A raw AI session leaves no record of what was decided and why. A BMad project leaves the PRD, the decision records, the tickets with their dated decisions, and a build plan for every change. When something goes wrong — and eventually something does — you can trace it back to the decision that caused it and see what was known at the time.
 
-## "How do I minimise token usage?"
+## "How do I keep token use down?"
 
-Token usage matters for both cost and context window health. Token usage is governed by a small set of high-impact practices, ranked by savings:
+Token use matters for cost and for the health of the context window. The practices that save the most, roughly in order:
 
-- **Fresh chats for every workflow** — the single biggest saving. Accumulated conversation history is the primary source of unnecessary token cost.
-- **Lean project context** — every word in `project-context.md` is re-sent in every session for the entire project lifetime. Precision beats completeness.
-- **Distillate large documents** — run `bmad-distillator` before loading large artefacts into sessions. Typical compression is 3:1 to 4:1 with no information loss.
-- **Index large document folders** — use `bmad-index-docs` when the output folder has grown large, so agents load only the files relevant to the current task.
-- **Right-size the track** — use Quick Flow for small work. Full-phase planning overhead on a two-line bug fix wastes tokens proportional to the overhead.
-- **Shard only as a legacy escape hatch** — `bmad-shard-doc` splits documents when distillation alone is insufficient, but it is officially deprecated and will become unnecessary as context handling improves.
+- **A fresh chat for every task.** Accumulated conversation is the largest source of wasted tokens.
+- **A lean `AGENTS.md`.** Every line is read in every session for the life of the project. Ask `bmad-project-context` to audit the block when it feels bloated; the audit re-checks every claim and prunes lines that no longer change behaviour, so the block ends the same size or smaller.
+- **Right-sized builds.** A build session has one goal of roughly 500 changed lines, excluding tests. When a request mixes two goals, `bmad-build` offers to split the second one out.
+- **Right-sized review.** The default quick review suits most changes. Save thorough reviews, with their parallel lenses, for changes where the stakes justify them.
+- **Split large documents.** Run `bmad-shard-pro` on planning documents of more than about 50 KB so agents load only what they need.
 
-A 500-word project context loaded in 50 sessions costs far less than a 5,000-word context loaded in the same sessions. Lean and precise always beats comprehensive.
+A short `AGENTS.md` read in fifty sessions costs far less than a long one read in the same fifty. Lean and precise beats comprehensive.
 
-## "I ran a workflow but nothing happened."
+## "Skills do not show up, or a skill does nothing."
 
-Two likely causes. First, the skill files may not have been discovered by your IDE. Check that the skills directory exists (`.claude/skills/` for Claude Code, etc.), and that the IDE has been restarted or reloaded after installation. Second, the skill may need to be invoked with the exact skill name. In some IDEs, typing a partial name does not activate the skill — the full name must match.
+Work through these in order:
 
-If `bmad-help` works but other skills don't, the core installation is fine and the issue is with a specific skill file. Re-run the installer to regenerate skill files.
+1. Confirm that skills are enabled in your coding tool's settings, then restart it or reload the window.
+2. Confirm the skill folders exist in your tool's skills directory — `.claude/skills/` for Claude Code, `.agents/skills/` for most other tools.
+3. If expected skills are missing, install the module again with `--skill '*'`, for example `npx skills add bmad-code-org/BMAD-METHOD/skills/method --skill '*'`, then run `/bmad setup`.
+4. Run `/bmad status` in chat to check installed modules and versions, or `npx bmad-method status` in a terminal to check for missing dependencies.
+
+If a module you removed still shows up, ask the BMad Agent to remove it; it previews what it will delete first. If `/bmad` works but one skill does not, the installation is fine and the problem is that skill's files: update the module and run `/bmad setup` again.
 
 ## "The code review found nothing. Is that good?"
 
-Sometimes yes, sometimes a warning sign. A code review that finds nothing on a complex story after a long implementation session may indicate that the reviewer did not have a adversarial perspective. Check that the review ran in a fresh chat with no prior context from the implementation session. A reviewer anchored to the implementation will find fewer issues than an independent reviewer. Fresh chat, every time.
+Sometimes. On a small change, a clean review is normal. On a complex story after a long implementation session, it is a warning sign. Check three things:
 
-## "A team member skipped the planning phases and pushed code directly. What now?"
+- **Did the review know the intent?** Review quality depends on knowing what the change is supposed to do. Without the ticket or the plan, reviewers can only check the diff against itself.
+- **Was it a quick review?** A thorough review runs several lenses in parallel, each looking for a different kind of problem. Ask for one when the stakes justify it.
+- **Did it run in a fresh context?** A reviewer that shares the implementer's context inherits its blind spots. `bmad-code-review` in a fresh chat sees only what the code actually says.
 
-Run `bmad-correct-course` to bring the documents into alignment with what was built. Do not retroactively write a story file that pretends the story was planned correctly — document what happened honestly, including the divergence, and update the architecture document if new patterns were introduced. Then use the retrospective to discuss why the planning was skipped and what process change will prevent it from recurring.
+## "A team member skipped planning and pushed code directly. What now?"
 
-Skipped planning phases are recoverable. Undocumented divergences that accumulate over many stories are much harder to recover from.
+Treat it like any other mid-flight change. Tell Sofia what happened and what was built. She names the documents that no longer hold and proposes options; if the code introduced a new pattern or crossed an architectural boundary, update the architecture with Winston first. Do not write a story after the fact that pretends the work was planned. Record what happened honestly, including the divergence, as a dated decision.
+
+`bmad-walkthrough` helps you understand what was actually changed before you decide. Then use the retrospective to discuss why planning was skipped and what would prevent it next time. One unplanned change is easy to recover from. Undocumented divergences that accumulate over many stories are not.
 
 ## "How do I onboard a new developer to a BMad project?"
 
-Point them to three documents in this order: `architecture.md` (what the system is and why it was built this way), `project-context.md` (how this codebase does things), `sprint-status.yaml` (where the project currently stands). These three documents, read in sequence, give a new developer the context that would take weeks of conversations to acquire informally. That continuity is one of BMad's most concrete long-term benefits.
+Point them to four things, in this order:
 
+1. The **architecture spine** — what the system is, and the decisions that bind it.
+2. **`AGENTS.md`** — how this codebase does things, and the pitfalls agents have already hit.
+3. The **initiative file and the ticket tree** — what is being built and where each epic stands. Asking Sofia "what's next?" gives the same in a short summary.
+4. **`bmad-walkthrough`** on a recent pull request — how a real change looked in this codebase.
 
+Then let them ask `/bmad What's next?`. These documents give a new developer, in a day, context that would take weeks of conversation to gather informally.
+
+## "We are on version 6. Should we upgrade? Where did my workflows go?"
+
+Version 7 is a ground-up rebuild, and most version 6 workflows have a different name or a different owner. Appendix B maps every retired version 6 skill to its version 7 replacement, and Chapter 23 walks through the upgrade, including `bmad migrate method`, which moves your planning documents, `epics.md`, and `sprint-status.yaml` into the ticket tree. If you use Game Dev Studio, stay on version 6.12 for now (Chapter 21).
+
+---
 
 ## The Ten Most Common BMad Mistakes
 
-> **How to use this section:** If something feels wrong with your BMad project, scan this list first — the root cause is almost always one of these ten patterns. Each entry names the anti-pattern, explains why it causes problems, and points to the fix.
+> **How to use this section:** If something feels wrong with your BMad project, scan this list first. The cause is usually one of these ten patterns. Each entry names the mistake, explains why it hurts, and points to the fix.
 
-Understanding the most common mistakes before making them is the most efficient form of learning. These are the patterns observed most frequently in teams adopting BMad.
+### Mistake 1: Skipping fresh chats
 
-### Mistake 1: Skipping the fresh chat rule
-The single most common and most damaging operational mistake. A review run in the same chat as implementation misses 20-40% of what an independent review would find. There are no exceptions to this rule. Open a new chat. It takes fifteen seconds.
+The most common and most damaging operational mistake. A review in the same context as the implementation shares its assumptions and misses what an independent reviewer would find. A build continued in a chat full of an earlier task carries that task's assumptions with it. Open a new chat. It takes fifteen seconds.
 
-### Mistake 2: Treating the project context as a one-time setup
-The project context file is a living document. It should be updated at the end of every epic retrospective, every time a new pattern is introduced, and every time the code review finds a convention violation that wasn't covered by existing rules. A project context that was set up in week 1 and never updated is increasingly misleading by week 20.
+### Mistake 2: Treating `AGENTS.md` as a one-time setup — or as a dumping ground
 
-### Mistake 3: Writing stories before architecture
-Stories written before the architecture is complete are written in an architectural vacuum. They use abstract terms ("implement the authentication service") rather than concrete references ("implement `POST /auth/login` in `AuthResource.java` calling `AuthService.authenticate()`"). The stories need to be revised after architecture anyway, so the work is wasted.
+The `AGENTS.md` block is a living document. Record a pitfall as soon as an agent makes a real mistake, and when the same mistake shows up in two stories or reviews, it belongs there for certain. The opposite mistake is just as costly: a block stuffed with repository tours and technology summaries that agents could read from the code. Every line is read in every session. Audit it when it feels bloated.
 
-### Mistake 4: Using Quick Flow for architectural changes
-Quick dev is for changes that fit within existing patterns. The moment a change introduces a new pattern — a new service, a new integration, a new architectural approach — it needs a story file, an architecture update, and potentially a project context update. Using Quick Flow for architectural changes produces inconsistent patterns and undocumented decisions.
+### Mistake 3: Slicing stories before the shared decisions are made
 
-### Mistake 5: Not reviewing story files before implementation
-Amelia generates story files from the epic and the architecture document. These files are good, but they are not infallible. A five-minute review of the story file before starting implementation — checking that the acceptance criteria are testable, that the scope is appropriately bounded, that the out-of-scope section covers obvious alternatives — is worth the time.
+Stories sliced before the architecture exists are written in a vacuum. They say "implement the authentication service" rather than naming the boundary, the endpoint, and the decision they must follow. They need rewriting once the architecture arrives, so the work is wasted. This is why Sofia, before slicing an epic, checks whether it needs technical alignment and offers a fresh chat with Winston for contracts, schemas, migrations, or state flows: settle the decisions that several stories depend on, then slice (Chapter 7).
 
-### Mistake 6: Treating code review findings as optional
-Code review findings are categorised as BLOCKER, REQUIRED, and MINOR for a reason. BLOCKER findings mean the story fails its acceptance criteria or introduces a security vulnerability. They are not suggestions. A story with unaddressed BLOCKER findings is not done, regardless of whether the code runs.
+### Mistake 4: Pushing an architectural change through the small-change route
+
+The one-shot route is for small changes that fit existing patterns — roughly 100 lines in up to five simple files. A change that introduces a new pattern — a new service, a new integration, a new way of handling errors — needs a decision record from Winston, a ticket, and possibly a line in `AGENTS.md`. Squeezing it into a small change produces inconsistent patterns and undocumented decisions.
+
+### Mistake 5: Approving the plan without reading it
+
+On the full route, Checkpoint 1 shows you the plan, its risk score, and any open questions before a line of code is written. Approving it unread throws away the cheapest point at which to correct a build. Five minutes reading the plan — does it match the ticket, does it follow the architecture, is anything missing? — is worth more than an hour of review later.
+
+### Mistake 6: Treating `built` as `done`
+
+A build stops at `built`: the code is written, verified, and reviewed. Only a person, or automation a person has set up for the purpose, marks a story `done`. The difference is where human judgment enters. A team that marks stories done automatically has removed the one check that no build can perform on itself.
 
 ### Mistake 7: Skipping retrospectives
-Retrospectives are not ceremony — they are the mechanism that makes the project context file accurate over time. Teams that skip retrospectives consistently report that the agent makes the same category of mistake across multiple epics, because the lesson from the first occurrence was never encoded.
 
-### Mistake 8: Informal scope changes
-A scope change that is agreed in a meeting but not run through `bmad-correct-course` is a scope change that the planning documents do not reflect. Future developers who read the PRD will find requirements that were superseded. Future stories will be written against a plan that no longer describes what was built. Run every scope change through the workflow, no matter how minor it seems.
+Every story passed its own review, but no single review sees the epic as a whole. The retrospective does: it inspects the commits, diffs, and plans against the epic's criteria and records a verdict. It is also the mechanism that keeps `AGENTS.md` accurate over time. Teams that skip retrospectives watch the agent make the same kind of mistake across several epics, because the lesson from the first time was never recorded.
 
-### Mistake 9: Ignoring the implementation readiness check
-The implementation readiness check (`bmad-check-implementation-readiness`) is optional in the sense that nothing forces you to run it. But skipping it reliably produces mid-sprint surprises. Run it. It takes an hour. The time it saves is measured in days.
+### Mistake 8: Making scope changes informally
 
-### Mistake 10: Expecting the agent to know what you didn't write down
-The agent knows what is in the documents. It does not know what is in your head, in your Slack messages, in the conversation you had with the architect last Tuesday. If something is important for the implementation, it needs to be in the story file, the project context, or the architecture document. "But surely the agent should know that we always..." is a sign that the convention in question is not in the project context.
+A scope change agreed in a meeting but never brought to Sofia is a change the planning documents do not reflect. Future readers of the PRD find requirements that no longer hold; future stories are written against a plan that no longer describes the product. Bring every change to Sofia, however small it seems — it takes one sentence.
+
+### Mistake 9: Letting deferred work pile up
+
+Builds stay focused on one goal, so real issues outside the current story go to `deferred-work.md` instead of derailing the session. Nothing turns those items into tickets automatically. A team that never reviews the file accumulates known bugs nobody owns. Before planning the next epic, review it with Sofia, so every item becomes a story or a backlog bug, or is dropped with a reason.
+
+### Mistake 10: Expecting the agent to know what you did not write down
+
+The agent knows what is in the documents. It does not know what is in your head, in your chat messages, or in last Tuesday's conversation with the architect. If something matters to the implementation, it belongs in the ticket, the architecture, or `AGENTS.md`. "But surely the agent should know that we always…" is a sign that the convention is missing from `AGENTS.md`.
+
+---
 
 ## Diagnosing Common Failure Patterns
 
-When BMad is not producing the expected results, the problem usually falls into one of three categories:
+When BMad is not producing the results you expect, the problem usually falls into one of three categories:
 
-**Context problem:** The agent is producing output that is technically correct but wrong for this project. Symptoms: the code uses naming conventions different from the rest of the codebase, the tests use a different assertion style, the error handling format is inconsistent. Root cause: the project context file is incomplete or outdated. Fix: update the project context file and regenerate the affected artefact in a fresh session.
+**Context problem.** The output is technically correct but wrong for this project. Symptoms: naming that differs from the rest of the codebase, tests in a different style, inconsistent error handling. Cause: `AGENTS.md` or the architecture is missing a convention or a decision. Fix: record it with `bmad-project-context` or Winston, then rebuild the affected change in a fresh chat.
 
-**Specification problem:** The agent is producing output that is correct given the specification but wrong given what you wanted. Symptoms: the code review passes but the implementation is not what you intended, the acceptance criteria are technically met but the feature doesn't work the way users need. Root cause: the story file or PRD requirement was underspecified. Fix: update the story file or PRD with the missing specification and re-implement.
+**Specification problem.** The output is correct for the specification but not what you wanted. Symptoms: the review passes but the behaviour is wrong; the acceptance criteria are met but users cannot do what they need. Cause: the ticket or the PRD was underspecified. A build that keeps stopping at Checkpoint 1 with product questions is reporting the same gap. Fix: take the gap to Sofia (or John, if the PRD is wrong) and rebuild against the corrected story.
 
-**Process problem:** The workflow is producing inconsistent or degraded output across multiple sessions. Symptoms: code quality varies unpredictably between stories, the same type of review finding appears repeatedly, course corrections are frequent. Root cause: fresh chat discipline is not being maintained, or the retrospective feedback loop is not being used. Fix: enforce fresh chat for every session, run retrospectives after every epic, update the project context file with every retrospective.
+**Process problem.** Results vary unpredictably across sessions. Symptoms: quality differs from story to story, the same kind of review finding keeps returning, mid-flight changes are constant. Cause: fresh chats are not used, retrospectives are skipped, or lessons are not recorded. Fix: a fresh chat for every task, a retrospective after every epic, and recurring lessons recorded in `AGENTS.md`.
 
-Most BMad problems are context or specification problems, not process problems. The most valuable diagnostic question is: "did the agent have the information it needed to produce the correct output?" If the answer is no, the fix is to provide that information — in the right document, in the right place.
+Most BMad problems are context or specification problems, not process problems. The most useful diagnostic question is: "Did the agent have the information it needed to produce the right output?" If not, the fix is to supply that information — in the right document, in the right place.
+
+---
 
 ## When to Escalate Beyond BMad
 
-BMad is a powerful framework, but it is not appropriate for all types of problems. Knowing when to step outside the framework prevents wasted effort.
+BMad is a strong framework, but not the right tool for every problem. Knowing when to step outside it prevents wasted effort.
 
-**Legal and regulatory decisions:** BMad agents can identify that regulatory requirements exist and flag them for human attention. They cannot make legal interpretations. When a PRD requirement involves GDPR compliance, HIPAA data handling, financial regulation, or other legal domains, a qualified lawyer or compliance specialist must review the interpretation — not an AI agent.
+**Legal and regulatory decisions.** Agents can flag that a regulatory requirement exists and route it to a person. They cannot make legal interpretations. When a requirement touches GDPR, HIPAA, financial regulation, or another legal domain, a qualified lawyer or compliance specialist must review the interpretation — not an AI agent.
 
-**Production incident response:** The forensic investigation workflow is designed for non-urgent debugging and analysis. During an active production incident, the overhead of structured investigation is often counterproductive. Triage the incident with whatever tools are fastest. Use the investigation workflow for the post-incident root cause analysis.
+**Production incident response.** During an active incident, structured process is usually too slow. Triage with whatever tools are fastest. Afterwards, use BMad for the analysis: Winston's postmortem template for a blameless review, `bmad-deep-recon` and `bmad-walkthrough` to understand the code involved, and a bug ticket for the fix (Chapter 14).
 
-**Novel technology evaluation:** BMad's technical research workflow can help evaluate technologies based on publicly available documentation and community experience. For a critical technology decision involving a technology that is too new, too specialised, or too organisation-specific for the agents to have reliable knowledge about — build a prototype and test it. Trust primary evidence over agent analysis.
+**Evaluating new technology.** `bmad-deep-recon` gathers cited evidence from public sources, and Winston's technology evaluation template structures the comparison. But for a critical decision about a technology that is too new, too specialised, or too specific to your organisation for public evidence to be reliable, build a prototype and test it. Trust primary evidence over agent analysis.
 
-**Human performance issues:** BMad cannot diagnose or address problems caused by team dynamics, organisational culture, unclear leadership, or individual performance issues. When a BMad project is not working well and the root cause is human rather than technical, BMad cannot fix it.
+**People problems.** BMad cannot diagnose or fix problems caused by team dynamics, organisational culture, unclear leadership, or individual performance. When a BMad project struggles and the cause is human rather than technical, the framework cannot solve it.
