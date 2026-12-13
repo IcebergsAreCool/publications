@@ -73,7 +73,7 @@ without cross-site settings. Vite's proxy forwards the backend's paths:
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
-const backend = "http://localhost:8080";
+const backend = { target: "http://localhost:8080", changeOrigin: false };
 
 export default defineConfig({
   plugins: [react()],
@@ -94,8 +94,10 @@ export default defineConfig({
 });
 ```
 
-The proxy keeps the browser's host name in the requests it forwards. Quarkus
-therefore builds the login's redirect address for `localhost:5173`, and the
+With `changeOrigin: false`, the proxy keeps the browser's host name in the
+requests it forwards; given only a URL, Vite would replace it with the
+backend's, and the login would end on port 8080. Quarkus therefore builds
+the login's redirect address for `localhost:5173`, and the
 development realm of Keycloak allows that address; `strictPort` makes sure
 the server never moves to another port that the realm does not know. In
 production, the API gateway plays the role of the proxy
