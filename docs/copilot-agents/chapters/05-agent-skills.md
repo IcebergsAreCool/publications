@@ -10,7 +10,7 @@ This is the distinction teams get wrong most often, so state it plainly, and the
 
 A `quarkus-architect` agent might, in the course of one conversation, load a `flyway-migration` skill, then a `panache-repository-scaffold` skill, without you ever mentioning either by name — Copilot matches your request against each skill's `description` and pulls in the relevant one.
 
-The drift to watch for: once a team has a working skill, the path of least resistance for the *next* piece of knowledge is often "just add it to the same skill" or "just add it to `copilot-instructions.md`," rather than asking whether it's actually a new, separate skill. Resist this. A skill that's grown to cover five unrelated procedures is exactly as hard to route correctly as an agent that's grown five unrelated responsibilities (Chapter 4.4) — its description can no longer be specific, because it's no longer about one thing, and a vague description breaks the progressive-disclosure matching that makes skills useful in the first place (Section 5.3). If a procedure doesn't fit the existing skill's description without stretching it, it's a new skill, not an addition to the old one.
+The drift to watch for: once a team has a working skill, the path of least resistance for the *next* piece of knowledge is often "just add it to the same skill" or "just add it to `copilot-instructions.md`," rather than asking whether it's actually a new, separate skill. Resist this. A skill that's grown to cover five unrelated procedures is exactly as hard to route correctly as an agent that's grown five unrelated responsibilities (Chapter 4.6) — its description can no longer be specific, because it's no longer about one thing, and a vague description breaks the progressive-disclosure matching that makes skills useful in the first place (Section 5.3). If a procedure doesn't fit the existing skill's description without stretching it, it's a new skill, not an addition to the old one.
 
 ## 5.2 Anatomy of a `SKILL.md`
 
@@ -36,7 +36,7 @@ description: >-
   repository, plus an integration test. Use when asked to "add an
   endpoint", "expose X via REST", or "create a new resource" in the
   backend.
-allowed-tools: [read, edit]
+license: Internal use only, claims-platform team
 ---
 
 # When this skill is used
@@ -52,8 +52,9 @@ Follow this procedure exactly:
 3. Every new endpoint must have Bean Validation annotations on its request
    DTO and a corresponding `@QuarkusTest` using `RestAssured`, based on
    `templates/ResourceTest.java.tmpl`.
-4. After scaffolding, run `scripts/verify-openapi.sh` to confirm the
-   generated OpenAPI schema is valid.
+4. After scaffolding, run
+   `.github/skills/quarkus-rest-resource/scripts/verify-openapi.sh` from the
+   repository root to confirm the generated OpenAPI schema is valid.
 5. Never put `@Transactional` on the resource class — it belongs on the
    application service.
 
@@ -147,6 +148,7 @@ class {{Entity}}ResourceTest {
 # caught before the pull request is opened rather than in code review.
 set -euo pipefail
 
+cd "$(git rev-parse --show-toplevel)/backend"
 QUARKUS_PORT="${QUARKUS_PORT:-8081}"
 
 ./mvnw -q quarkus:dev -Dquarkus.http.port="${QUARKUS_PORT}" &
@@ -169,7 +171,7 @@ python3 -c "import json,sys; json.load(open('/tmp/openapi.json'))" \
   && echo "verify-openapi.sh: OpenAPI schema is valid JSON"
 ```
 
-The templates use a simple `{{Placeholder}}` convention rather than a templating engine — the skill's own instructions (step 2 above) tell the agent to substitute the real entity name and path itself, which a capable model does reliably for a substitution this mechanical, without needing an actual template-rendering tool call. Note the `allowed-tools: [read, edit]` line, deliberately *not* including `shell` here even though the skill references a verification script — the script is invoked through the platform's own script-execution mechanism, not an open-ended shell, and this particular skill doesn't need anything beyond reading and writing files plus running that one, specific, auditable script. We expand on why this distinction matters in Section 5.5 below and again in Chapter 13.
+The templates use a simple `{{Placeholder}}` convention rather than a templating engine — the skill's own instructions (step 2 above) tell the agent to substitute the real entity name and path itself, which a capable model does reliably for a substitution this mechanical, without needing an actual template-rendering tool call. The frontmatter has only the two required fields, `name` and `description`, plus the optional `license`. It deliberately has no `allowed-tools` line, and that needs explaining, because the first edition got this field wrong. **`allowed-tools` doesn't restrict what a skill can do; it pre-approves tools so Copilot uses them without asking for confirmation.** A tool that isn't listed still works — Copilot asks for permission first (in Copilot CLI, existing permission settings can allow it without a prompt). There is also no separate "platform script-execution mechanism": when a skill tells the agent to run `verify-openapi.sh`, the agent runs it with its shell tool, so the agent using this skill needs `execute`. What bounds a skill is the active agent's `tools` list (Chapter 4) and any hooks (Chapter 7), not the skill's own frontmatter. Section 5.6 explains why that distinction matters for security.
 
 ## 5.3 Progressive disclosure — why this scales, in more mechanical detail
 
@@ -183,21 +185,45 @@ A practical technique: when writing a skill's `description`, brainstorm three or
 
 | Location | Scope |
 |---|---|
-| `.github/skills/` | Project-specific; committed to the repo, shared with the whole team, goes through normal PR review |
-| `.claude/skills/` or `.agents/skills/` | Same open format, read by other agent tools working in the same repo |
-| `~/.copilot/skills/` (or IDE-specific user config dir) | Personal, cross-repo, not shared with the team |
+| `.github/skills/`, `.claude/skills/`, or `.agents/skills/` | Project skills: committed to the repository, shared with the whole team, reviewed through pull requests. Copilot reads all three, so a skill written for another agent tool works without moving it |
+| `~/.copilot/skills/` or `~/.agents/skills/` | Personal skills: across repositories, not shared with the team |
+| `.copilot/skills/` in your dotfiles repository | Personal skills in cloud sandbox sessions (Chapter 9.3); not in Actions sessions |
+
+Each skill is a directory with a lowercase, hyphenated name, and its `name` field typically matches it. Skills work in the cloud agent, Copilot code review, Copilot CLI, the Copilot app, and agent mode in VS Code, Visual Studio, and JetBrains IDEs — but not every location is read everywhere. A personal skill in `~/.copilot/skills/` is invisible to a cloud session, for example. Anything the team relies on belongs in the repository.
 
 Because `SKILL.md` is now an open, cross-vendor format, a skill written for this book's Quarkus case study will also work, unmodified, if the same repository is opened in Claude Code or another compliant agent — a genuine advantage over the earlier generation of vendor-locked "Copilot Extensions." It's worth planning for this portability deliberately rather than as an accident: write skill procedures in terms a reasonable engineer would understand regardless of which specific agent tool executes them (avoid referencing Copilot-only concepts inside the procedure text itself where a more neutral phrasing works just as well), and you get a skill library that survives a future tooling change, which — given how quickly this ecosystem has moved in the last two years — is not a hypothetical concern.
 
-## 5.5 Security: skills can run code, and this deserves its own discipline
+## 5.5 Installing and updating shared skills with `gh skill`
 
-A skill's `scripts/` folder can execute arbitrary code the moment an agent decides it's relevant, and its `allowed-tools` field can pre-approve `shell`/`bash` so the agent never even asks for confirmation before running it. This combination — automatic relevance-triggering plus pre-approved execution — is the single riskiest capability described anywhere in Part II, because it removes both of the safeguards that would normally apply: a human isn't choosing to invoke this specific code, the description-matching logic is; and a human isn't confirming the specific command before it runs, the pre-approval already covered it.
+Skills are easy to share, and GitHub CLI (2.90 or later) has a `gh skill` command, in public preview, for finding and installing them from GitHub repositories:
+
+```shell
+gh skill search openapi                                  # find skills by topic
+gh skill preview github/awesome-copilot documentation-writer   # read before installing
+gh skill install github/awesome-copilot documentation-writer --pin v1.2.0
+gh skill update                                          # check installed skills for changes
+gh skill publish --dry-run                               # validate a skill you maintain
+```
+
+Three properties make it worth using instead of copying folders by hand:
+
+- **`preview` renders the skill and its file tree without installing anything.** It's the cheapest point at which to read what you're about to adopt.
+- **`--pin` locks a skill to a tag or commit SHA**, so `gh skill update` skips it. Install an external skill pinned, and move the pin deliberately after reading the diff. (`@VERSION` installs a version without pinning it; the two forms are mutually exclusive.)
+- **Installing records provenance** — source repository, ref, and tree SHA — in the skill's frontmatter. That's what `update` uses, and it's what a reviewer needs to answer "where did this come from?" months later.
+
+GitHub's own documentation is blunt about the limits: skills "are not verified by GitHub and may contain prompt injections, hidden instructions, or malicious scripts." `gh skill` makes skills easier to fetch, update, and trace. It doesn't make them safe; Section 5.6 is about that.
+
+## 5.6 Security: skills can run code, and this deserves its own discipline
+
+A skill's `scripts/` folder can execute arbitrary code the moment an agent decides it's relevant, and its `allowed-tools` field can pre-approve `shell` or `bash` so the agent never asks for confirmation before running it. This combination — automatic relevance-triggering plus pre-approved execution — is the single riskiest capability described anywhere in Part II, because it removes both of the safeguards that would normally apply: a human isn't choosing to invoke this specific code, the description-matching logic is; and a human isn't confirming the specific command before it runs, the pre-approval already covered it.
 
 Treat every skill — especially one pulled from a public repository — like an unreviewed dependency: **read the full `SKILL.md` body and every script before merging it into `.github/skills/`.** Specifically:
 
-- Read the `SKILL.md` prose completely, not just skim the headers — a skill's instructions are themselves capable of directing an agent to take actions using whatever tools *are* available in the session, even tools not obviously related to the skill's stated purpose, if the agent has broader tool access granted at the agent level (Chapter 4) rather than restricted by the skill's own `allowed-tools`.
+- Read the `SKILL.md` prose completely, not just skim the headers — a skill's instructions can direct an agent to use **any tool the active agent has**, including tools unrelated to the skill's stated purpose. `allowed-tools` doesn't narrow that; only the agent's `tools` list and hooks do.
 - Open every file under `scripts/` and read it the way you'd read a new dependency's install script — because that's functionally what it is: code that will execute with whatever privileges the session has, triggered automatically.
-- Check what `allowed-tools` actually grants against what the stated purpose of the skill needs. A skill described as "converts SVG images to PNG" needing `shell` access to run an image conversion binary is plausible; the same skill also requesting network access or the ability to read arbitrary environment variables is a mismatch worth asking about before merging.
-- Only set `allowed-tools: [shell]` on skills your team wrote or has fully audited line by line. This is worth treating as close to an absolute rule for anything sourced externally — the cost of auditing a script once, at merge time, is small compared to the cost of a compromised skill running with pre-approved shell access inside every future session that happens to match its description.
+- Check what `allowed-tools` pre-approves against what the skill's purpose needs. A skill described as "converts SVG images to PNG" pre-approving `shell` to run an image conversion binary is plausible; the same skill's script also reaching the network or reading environment variables is a mismatch worth asking about before merging.
+- Only pre-approve `shell` or `bash` on skills your team wrote or has fully audited line by line — GitHub gives the same advice. This is worth treating as close to an absolute rule for anything sourced externally — the cost of auditing a script once, at merge time, is small compared to the cost of a compromised skill running with pre-approved shell access inside every future session that happens to match its description.
 
-We return to this as part of a fuller threat model in Chapter 13, but the mental model worth carrying forward from this chapter is: **a skill is not just documentation your agent reads — it is, potentially, executable code your agent runs, automatically, based on a relevance match it computed itself.** Every review practice that would apply to accepting a new library dependency into your build applies here, and for the same underlying reason.
+Two environment details sharpen this. In the **cloud agent**, every tool the agent has is already pre-granted, so `allowed-tools` changes nothing there: a skill that fires in a cloud session runs its scripts without any confirmation, whatever its frontmatter says. And **Copilot code review reads skills from the pull request's branch**, so a pull request can add or change the skill that reviews it (Chapter 12.7). Both are reasons to put `.github/skills/` under CODEOWNERS.
+
+We return to this as part of a fuller threat model in Chapter 18, but the mental model worth carrying forward from this chapter is: **a skill is not just documentation your agent reads — it is, potentially, executable code your agent runs, automatically, based on a relevance match it computed itself.** Every review practice that would apply to accepting a new library dependency into your build applies here, and for the same underlying reason.

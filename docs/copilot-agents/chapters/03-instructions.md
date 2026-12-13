@@ -2,19 +2,27 @@
 
 Instructions are the lowest-effort, highest-leverage customization in the entire Copilot ecosystem, and the one every team should configure before touching anything else in this book. This chapter goes further than "here's the file format" — it covers how instruction resolution actually works when sources disagree, common failure patterns, and how to keep an instructions file from decaying into noise.
 
-## 3.1 The three instruction layers, and how conflicts actually resolve
+## 3.1 The instruction types, and how conflicts resolve
+
+Copilot distinguishes three kinds of custom instructions:
+
+- **Personal instructions** apply to your own conversations: on GitHub.com they're a setting; in Copilot CLI they're `~/.copilot/copilot-instructions.md` and `~/.copilot/instructions/**/*.instructions.md`; in a cloud sandbox they can come from your dotfiles (Chapter 9.3).
+- **Repository instructions** come in three forms: **repository-wide** (`.github/copilot-instructions.md`), **path-specific** (`.github/instructions/**/*.instructions.md` with an `applyTo` glob), and **agent instructions** (`AGENTS.md`, or a `CLAUDE.md` or `GEMINI.md` at the repository root).
+- **Organization instructions** are set by organization owners on Copilot Business and Enterprise. They apply to sessions on the GitHub website — in a cloud sandbox or on Actions — and to Copilot code review, not to local sessions in IDEs or the CLI.
 
 ```mermaid
 flowchart TD
-    A["Suggestion-level<br/>inline chat comments<br/>(this conversation only)"] --> P1["Highest priority,<br/>narrowest scope"]
-    B["Session-level<br/>Copilot Chat directives<br/>(this session only)"]
-    C["Path-specific instructions<br/>.github/instructions/*.instructions.md<br/>(applyTo: glob)"]
-    D["Repo-wide instructions<br/>.github/copilot-instructions.md<br/>AGENTS.md"] --> P2["Lowest priority,<br/>widest scope"]
-
-    A -.overrides.-> B -.overrides.-> C -.overrides.-> D
+    P["Personal instructions"] --> PS["Path-specific instructions<br/>.github/instructions/**/*.instructions.md"]
+    PS --> RW["Repository-wide instructions<br/>.github/copilot-instructions.md"]
+    RW --> AG["Agent instructions<br/>AGENTS.md, CLAUDE.md, GEMINI.md"]
+    AG --> O["Organization instructions"]
+    P -.- H["Highest priority"]
+    O -.- L["Lowest priority"]
 ```
 
-When sources conflict, the more specific, more recent instruction wins — an inline "actually, use records here" beats a repo-wide "use classes for DTOs." It's worth understanding *why* this ordering makes sense rather than treating it as an arbitrary rule: each layer down the list represents more people implicitly agreeing to it. A repo-wide instruction was presumably reviewed and merged by the team; an inline chat comment is one person, in one moment, making a deliberate exception. It would be strange for the narrowest, most recent, most deliberate override to lose to the broadest, oldest, most general rule — so it doesn't.
+The diagram shows the one precedence order GitHub documents — and it applies only to **Copilot Chat on GitHub.com**: personal over path-specific over repository-wide over agent instructions over organization. Everywhere else, including Copilot CLI, VS Code, and Visual Studio, Copilot **combines the applicable instruction files without a general precedence order.** All of them go into the context, and the model reconciles them as best it can.
+
+The first edition presented a tidy override hierarchy that held across surfaces. It doesn't, and the practical consequence is simple: **don't rely on precedence to resolve a conflict; don't write conflicting instructions.** Where an order exists, it follows a sensible logic — the narrower and more personal the instruction, the more deliberate the exception it represents — and the same logic explains why what you type in the prompt itself usually wins over a standing rule: it's the most specific instruction of all. But a rule in `AGENTS.md` that contradicts one in `copilot-instructions.md` is a coin toss on most surfaces, not an override.
 
 But conflicting instructions are a smell even when the resolution mechanics work correctly. If 40% of your codebase already uses a pattern your instructions forbid, Copilot will interpolate between the two and produce inconsistent output — sometimes following the instruction, sometimes following the majority pattern it sees in nearby files, without any obvious logic to which one wins in a given suggestion. This is not a bug to route around with a stronger override; it's a signal that the instruction is aspirational rather than descriptive. Two honest fixes exist: migrate the codebase to match the stated standard (ideal, but not always immediately feasible), or explicitly name the exception in the instructions file itself — "legacy code under `com.claims.legacy` uses field injection; new code under `com.claims.core` does not" is a true statement the model can actually follow, where a blanket "never use field injection" against a codebase that's 40% field injection is not.
 
@@ -60,11 +68,13 @@ This file must be **committed to the repository** — a local-only copy only hel
   fix the test's authentication setup instead.
 ```
 
-Notice the last section, added here and absent from a minimal version of this file: instructions are also a security control, not just a style guide. A model that has been told explicitly which classes handle sensitive data, and what the safe pattern for touching them looks like, is measurably less likely to reproduce an unsafe pattern (full account number in a log line, for instance) that it might otherwise infer from a nearby, older piece of code that predates your current standards. We revisit this technique — using instructions as a first line of defense, not just a style tool — in Chapter 13.
+Notice the last section, added here and absent from a minimal version of this file: instructions are also a security control, not just a style guide. A model that has been told explicitly which classes handle sensitive data, and what the safe pattern for touching them looks like, is measurably less likely to reproduce an unsafe pattern (full account number in a log line, for instance) that it might otherwise infer from a nearby, older piece of code that predates your current standards. We revisit this technique — using instructions as a first line of defense, not just a style tool — in Chapter 18.
 
 ## 3.3 `AGENTS.md` — instructions for agentic, not conversational, use
 
-`AGENTS.md` is a sibling file with a different purpose: it's read specifically when you delegate to an *agentic* workflow — the coding agent, or a Copilot CLI session — rather than a conversational one. Where `copilot-instructions.md` answers "what does good code look like here," `AGENTS.md` answers "how do you, an autonomous process, operate in this repository without a human watching each step." That distinction is worth dwelling on: a conversational session gets corrected turn by turn if it starts down the wrong path, so its instructions can afford to be somewhat aspirational. An agentic run has no such correction loop mid-task, so `AGENTS.md` needs to be closer to an operating procedure — concrete, testable, and explicit about stopping conditions — than a style guide needs to be.
+`AGENTS.md` is a cross-tool convention (agents.md) that Copilot's agents read — the cloud agent, Copilot CLI, agent mode in VS Code — and so do code review and many other vendors' agents. Copilot also accepts a single `CLAUDE.md` or `GEMINI.md` at the repository root instead. You can place **several `AGENTS.md` files** in the tree, and the nearest one to the files being worked on takes precedence, which suits a monorepo where `backend/` and `frontend/` need different operating procedures.
+
+This book uses `AGENTS.md` for a different purpose than `copilot-instructions.md`: for what an agent needs when you delegate work to it, rather than for conversation. Where `copilot-instructions.md` answers "what does good code look like here," `AGENTS.md` answers "how do you, an autonomous process, operate in this repository without a human watching each step." That distinction is worth dwelling on: a conversational session gets corrected turn by turn if it starts down the wrong path, so its instructions can afford to be somewhat aspirational. An agentic run has no such correction loop mid-task, so `AGENTS.md` needs to be closer to an operating procedure — concrete, testable, and explicit about stopping conditions — than a style guide needs to be.
 
 ```markdown
 # AGENTS.md
@@ -102,7 +112,7 @@ security-sensitive logic autonomously without a human designing the
 approach first.
 ```
 
-The "Stop conditions" and "Escalation" sections are additions worth calling out specifically: an unattended agent with no notion of "when to give up" will keep trying, consuming Actions minutes and potentially making the diff progressively worse with each attempted fix. Giving it an explicit, low iteration count before it's instructed to surface the failure rather than keep guessing is one of the cheapest, highest-value lines you can add to this file — it converts an open-ended cost (compute, and eventually your review time on a messy diff) into a bounded one.
+The "Stop conditions" and "Escalation" sections are additions worth calling out specifically: an unattended agent with no notion of "when to give up" will keep trying, consuming AI credits and compute and potentially making the diff progressively worse with each attempted fix. Giving it an explicit, low iteration count before it's instructed to surface the failure rather than keep guessing is one of the cheapest, highest-value lines you can add to this file — it converts an open-ended cost (compute, and eventually your review time on a messy diff) into a bounded one.
 
 ## 3.4 Path-specific instructions
 
@@ -139,6 +149,29 @@ applyTo: "backend/**/db/migration/*.sql"
 
 This second example is worth studying: it's a rule that would be actively wrong if applied globally (most of the codebase has nothing to do with backfills or maintenance windows) but is exactly right, narrowly scoped to files matching `db/migration/*.sql`. This is the pattern to reach for whenever you notice yourself writing "...but only when..." inside `copilot-instructions.md` — that's the signal a rule belongs in a path-specific file instead.
 
-## 3.5 Keeping instructions from decaying
+Path-specific files take one more frontmatter key: `excludeAgent`. Set it to `"code-review"` or `"cloud-agent"` to keep a file away from one of the two. That's useful when a rule is written for one audience — a review checklist the cloud agent shouldn't treat as implementation instructions, for example:
+
+```markdown
+---
+applyTo: "backend/**/*.java"
+excludeAgent: "cloud-agent"
+---
+# Review checklist for backend changes
+
+- Flag any new REST endpoint that lacks `@RolesAllowed` or an explicit
+  ownership check in the application service.
+- Flag any state transition on `Claim` that doesn't go through
+  `ClaimStateMachine.transition()`.
+```
+
+## 3.5 Organization and personal instructions
+
+**Organization instructions** are the place for guidance that's true in every repository: the language responses should use, an organization-wide security or compliance rule, where to find the internal knowledge base. They're configured in the organization's Copilot settings by its owners, apply to all members working in the organization's context, and — like every other setting outside Git — aren't reviewed through pull requests. Keep them short and general; anything about a particular codebase belongs in that codebase. Remember that they apply only on the GitHub website and in code review, so a rule that must hold in IDEs and the CLI too has to live in the repository.
+
+**Personal instructions** are for preferences that belong to one developer: response language, level of detail, "explain before you change." They should never carry a team rule. A standard that only exists in one person's personal instructions produces the inconsistency Section 3.2 warns about — clean output on one machine, drift everywhere else.
+
+## 3.6 Keeping instructions from decaying
 
 An instructions file that nobody maintains drifts out of sync with the codebase it describes, and a stale instruction is worse than no instruction — it actively steers the model toward a pattern the team has since abandoned. Two practical habits keep this from happening: treat changes to `copilot-instructions.md` and `AGENTS.md` as normal pull requests requiring the same review as any other code change (not a wiki edit anyone can push directly), and revisit both files whenever a significant architectural decision is made — a new layering rule, a new required test pattern, a newly-designated security-sensitive area — rather than only when someone notices Copilot suggesting something wrong.
+
+One more reason to treat instruction files as reviewed code: **Copilot code review reads instructions and `AGENTS.md` from the pull request's own branch.** A pull request that changes the instructions also changes how its own review is conducted. Put instruction files under CODEOWNERS (Chapter 18.8) so that a change to them always reaches a person who owns the standard.

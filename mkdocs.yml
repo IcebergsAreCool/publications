@@ -214,15 +214,21 @@ nav:
         - "04 Custom Agents": copilot-agents/chapters/04-custom-agents.md
         - "05 Agent Skills": copilot-agents/chapters/05-agent-skills.md
         - "06 Extending Agents with MCP Servers": copilot-agents/chapters/06-mcp-servers.md
-        - "07 The Coding Agent": copilot-agents/chapters/07-the-coding-agent.md
-      - "Part III: Hands-on — building a feature end to end":
-        - "08 Case Study Setup": copilot-agents/chapters/08-case-study-setup.md
-        - "09 Building the Agent Team": copilot-agents/chapters/09-building-the-agent-team.md
-        - "10 Building the Skills": copilot-agents/chapters/10-building-the-skills.md
-        - "11 Wiring the Backend to the Coding Agent": copilot-agents/chapters/11-wiring-the-backend.md
-        - "12 The Full Run — Issue to Merged PR": copilot-agents/chapters/12-the-full-run.md
-      - "Part IV: Operating agents at scale":
-        - "13 Governance and Security": copilot-agents/chapters/13-governance-and-security.md
-        - "14 Rolling This Out to a Team": copilot-agents/chapters/14-rolling-out-to-a-team.md
+        - "07 Hooks": copilot-agents/chapters/07-hooks.md
+      - "Part III: Cloud agents":
+        - "08 How Cloud Agent Sessions Work": copilot-agents/chapters/08-how-cloud-agent-sessions-work.md
+        - "09 Preparing the Cloud Environment": copilot-agents/chapters/09-preparing-the-cloud-environment.md
+        - "10 Delegating Work to the Cloud Agent": copilot-agents/chapters/10-delegating-work.md
+        - "11 Automations and Agentic Workflows": copilot-agents/chapters/11-automations-and-agentic-workflows.md
+        - "12 The Cloud Agent's Built-in Protections": copilot-agents/chapters/12-built-in-protections.md
+      - "Part IV: Hands-on — building a feature end to end":
+        - "13 Case Study Setup": copilot-agents/chapters/13-case-study-setup.md
+        - "14 Building the Agent Team": copilot-agents/chapters/14-building-the-agent-team.md
+        - "15 Building the Skills": copilot-agents/chapters/15-building-the-skills.md
+        - "16 Wiring the Backend to the Cloud Agent": copilot-agents/chapters/16-wiring-the-backend.md
+        - "17 The Full Run — Issue to Merged PR": copilot-agents/chapters/17-the-full-run.md
+      - "Part V: Operating agents at scale":
+        - "18 Governance and Security": copilot-agents/chapters/18-governance-and-security.md
+        - "19 Rolling This Out to a Team": copilot-agents/chapters/19-rolling-out-to-a-team.md
       - Reference:
         - "Appendix: Quick Reference": copilot-agents/chapters/appendix-quick-reference.md

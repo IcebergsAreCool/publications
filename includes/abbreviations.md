@@ -49,6 +49,7 @@
 *[ISO]: International Organization for Standardization
 *[ITSM]: IT service management: how a company's IT departments handle incidents, requests, and changes
 *[JDBC]: Java Database Connectivity: the standard Java API for relational databases
+*[JDK]: Java Development Kit: the compiler and tools for building Java applications
 *[JIT]: Just-in-time compiler: the part of the JVM that compiles frequently used code while the application runs
 *[JPA]: Jakarta Persistence: the standard Java API for object-relational mapping
 *[JSON]: JavaScript Object Notation
@@ -73,6 +74,7 @@
 *[PDF]: Portable Document Format
 *[PII]: Personally identifiable information
 *[PKCE]: Proof Key for Code Exchange: protects the OAuth login flow against stolen codes
+*[PNG]: Portable Network Graphics: an image file format
 *[PR]: Pull request
 *[RBAC]: Role-based access control
 *[ReBAC]: Relationship-based access control
@@ -86,6 +88,7 @@
 *[SDK]: Software development kit
 *[SEP]: Specification Enhancement Proposal (MCP)
 *[SHA-256]: Secure Hash Algorithm with 256 bits: computes a fingerprint that changes whenever a file changes
+*[SIEM]: Security information and event management: a system that collects and analyzes security logs
 *[SLA]: Service-level agreement
 *[SOP]: Standard operating procedure
 *[SPA]: Single-page application
@@ -93,12 +96,14 @@
 *[SSE]: Server-sent events: a way for a server to stream messages over one HTTP response
 *[SSH]: Secure Shell: an encrypted login to a remote computer
 *[SSRF]: Server-side request forgery: making a server fetch a URL the attacker chose
+*[SVG]: Scalable Vector Graphics: an image format made of shapes rather than pixels
 *[TLS]: Transport Layer Security
 *[TTL]: Time to live
 *[UI]: User interface
 *[URI]: Uniform Resource Identifier
 *[URL]: Uniform Resource Locator
 *[UTC]: Coordinated Universal Time
+*[UX]: User experience
 *[W3C]: World Wide Web Consortium: the body that sets web standards
 *[WAF]: Web application firewall
 *[XSS]: Cross-site scripting: getting a browser to run an attacker's script
