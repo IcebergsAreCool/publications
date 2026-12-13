@@ -51,3 +51,20 @@
 
 % Tables: a little more room between rows
 \renewcommand{\arraystretch}{1.25}
+
+% Emoji that Lato and DejaVu Sans Mono lack: a similar symbol from DejaVu
+% Sans (installed with the mono font), or nothing where there is none.
+% \char avoids recursion when a character maps to itself.
+\usepackage{newunicodechar}
+\newfontfamily\symbolfont{DejaVu Sans}
+\newunicodechar{✅}{{\symbolfont\char"2713}}% check mark
+\newunicodechar{❌}{{\symbolfont\char"2717}}% ballot x
+\newunicodechar{⚠}{{\symbolfont\char"26A0}}% warning sign
+\newunicodechar{⏳}{{\symbolfont\char"25F7}}% clock face for "waiting"
+\newunicodechar{🔄}{{\symbolfont\char"21BB}}% circle arrow for "in progress"
+\newunicodechar{^^^^fe0f}{}% emoji variation selector
+\newunicodechar{🔥}{}
+\newunicodechar{🎯}{}
+\newunicodechar{🌍}{}
+\newunicodechar{🚀}{}
+\newunicodechar{🎲}{}
