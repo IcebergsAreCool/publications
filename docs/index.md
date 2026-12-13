@@ -53,4 +53,15 @@ as a reference.
 
     [:lucide-arrow-right: Start reading](bmad-method/index.md)
 
+-   :lucide-git-pull-request:{ .lg .middle } __Building Agents for GitHub Copilot__
+
+    ---
+
+    Custom agents, skills, MCP servers, and the cloud coding agent for
+    GitHub Copilot, with tools scoped to each role, then a team of agents
+    that takes one Quarkus and Angular feature from issue to merged pull
+    request.
+
+    [:lucide-arrow-right: Start reading](copilot-agents/index.md)
+
 </div>

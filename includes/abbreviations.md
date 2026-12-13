@@ -21,10 +21,13 @@
 *[CSRF]: Cross-site request forgery: a foreign website making the browser send a request as the user
 *[CSS]: Cascading Style Sheets
 *[CSV]: Comma-separated values: a plain-text format for tables
+*[CVE]: Common Vulnerabilities and Exposures: the public catalog of known security flaws
+*[CVSS]: Common Vulnerability Scoring System: rates how severe a security flaw is
 *[DAST]: Dynamic application security testing: probing a running application for vulnerabilities
 *[DDD]: Domain-driven design
 *[DNS]: Domain Name System
 *[DPoP]: Demonstrating Proof of Possession: binds a token to a key held by the client
+*[DTO]: Data transfer object: a class that carries data across an API boundary
 *[ECB]: Entity-Control-Boundary
 *[EKS]: Amazon Elastic Kubernetes Service
 *[GCM]: Galois/Counter Mode: a way of using AES that encrypts data and detects any change to it
@@ -37,6 +40,7 @@
 *[HTTP]: Hypertext Transfer Protocol
 *[HTTPS]: HTTP over an encrypted (TLS) connection
 *[IaC]: Infrastructure as code
+*[IAM]: Identity and access management
 *[ID-JAG]: Identity Assertion JWT Authorization Grant: a signed statement from a company's identity provider that a client exchanges for an access token
 *[IDE]: Integrated development environment
 *[IdP]: Identity provider: the service where users log in
@@ -67,7 +71,9 @@
 *[OTLP]: OpenTelemetry Protocol: the format for sending logs, metrics, and traces
 *[OWASP]: Open Worldwide Application Security Project
 *[PDF]: Portable Document Format
+*[PII]: Personally identifiable information
 *[PKCE]: Proof Key for Code Exchange: protects the OAuth login flow against stolen codes
+*[PR]: Pull request
 *[RBAC]: Role-based access control
 *[ReBAC]: Relationship-based access control
 *[REST]: Representational State Transfer: the common style for HTTP APIs
@@ -81,9 +87,11 @@
 *[SEP]: Specification Enhancement Proposal (MCP)
 *[SHA-256]: Secure Hash Algorithm with 256 bits: computes a fingerprint that changes whenever a file changes
 *[SLA]: Service-level agreement
+*[SOP]: Standard operating procedure
 *[SPA]: Single-page application
 *[SQL]: Structured Query Language
 *[SSE]: Server-sent events: a way for a server to stream messages over one HTTP response
+*[SSH]: Secure Shell: an encrypted login to a remote computer
 *[SSRF]: Server-side request forgery: making a server fetch a URL the attacker chose
 *[TLS]: Transport Layer Security
 *[TTL]: Time to live
@@ -92,5 +100,6 @@
 *[URL]: Uniform Resource Locator
 *[UTC]: Coordinated Universal Time
 *[W3C]: World Wide Web Consortium: the body that sets web standards
+*[WAF]: Web application firewall
 *[XSS]: Cross-site scripting: getting a browser to run an attacker's script
 *[YAML]: YAML Ain't Markup Language: a plain-text format for structured data

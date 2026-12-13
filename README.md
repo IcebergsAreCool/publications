@@ -10,6 +10,7 @@ and a top-level tab on the site.
 | Modern Business Applications in Java | [`docs/modern-business-applications-java/`](docs/modern-business-applications-java/) |
 | Designing MCP Servers | [`docs/designing-mcp-servers/`](docs/designing-mcp-servers/) |
 | Build More, Architect Dreams (the BMad Method) | [`docs/bmad-method/`](docs/bmad-method/) |
+| Building Agents for GitHub Copilot | [`docs/copilot-agents/`](docs/copilot-agents/) |
 
 ## Run locally
 
