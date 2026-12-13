@@ -1,324 +1,243 @@
 # Chapter 9: Brownfield Projects — Bringing BMad to Existing Codebases
 
-The majority of real development happens on codebases that already exist. Bringing BMad to a project that was started without it means recovering the context that lives in the code, making implicit decisions explicit, and establishing the planning foundation that lets the full workflow apply to new work.
+Most real development happens on codebases that already exist. This chapter covers how to bring BMad to one: giving agents a small, verified set of project instructions, learning the code you are about to change, making a first small change, and then taking whichever route the next piece of work needs. It also covers what version 7 deliberately stopped doing — the large upfront documentation pass that the first edition of this book recommended.
 
 ## What Is a Brownfield Project?
 
-In software development, a *greenfield* project starts from scratch — a blank repository, a fresh schema, no legacy to contend with. A *brownfield* project is everything else: an existing codebase with history, decisions, conventions, and technical debt already baked in. This includes enterprise systems built years ago, applications migrated from one team to another, monoliths being incrementally modernized, and any project where code exists before BMad arrives.
+In software development, a *greenfield* project starts from scratch — a blank repository, a fresh schema, nothing to contend with. A *brownfield* project is everything else: an existing codebase with history, decisions, conventions, and technical debt already baked in. That includes enterprise systems built years ago, applications handed from one team to another, monoliths being modernized piece by piece, and any project where code exists before BMad arrives.
 
-The vast majority of real-world development happens in brownfield territory. A method that only works for new projects is a method that works for a small minority of the work that gets done. BMad is explicitly designed for both — and this chapter is about how to use it on the projects that already exist.
+The vast majority of real work happens in brownfield territory. A method that only works for new projects works for a small minority of what gets built. BMad is designed for both.
 
-## The Core Challenge: Context That Was Never Written Down
+## The Core Challenge — and What Changed
 
-On a greenfield project, BMad builds context from scratch — the PRD, the architecture document, the project context file are all created in sequence, each one informing the next. The AI agents always have complete, structured context to work from.
+On a brownfield project, much of the context already exists — in the code, in people's heads, in old wiki pages that may or may not still be true, in the memory of developers who have left. The first edition's answer was to *recover* that context into prose before doing anything else: run a documentation workflow that described the whole codebase, generate a project context file, reconstruct an architecture document, sometimes write a retroactive PRD. The advice was blunt: don't skip the documentation step.
 
-On a brownfield project, the context exists — but it lives in the code, in people's heads, in old Confluence pages that may be outdated, in the memory of developers who may no longer be on the team. The challenge is not creating context from nothing; it is *recovering* context from what already exists and encoding it into the format BMad agents can use.
+Version 7 reverses most of that, for a reason that has become more true every year: **modern coding agents read source code accurately.** A prose description of code the agent can inspect itself is not context; it is a second, staler copy. It begins drifting on the next commit, it contradicts the code in places nobody notices, and it consumes part of the context window on every session. The first edition already held that *the code is the truth; documentation is the interpretation*. Version 7 takes that principle to its conclusion: if the code is the truth, do not paraphrase it.
 
-This recovery process is the heart of the brownfield approach.
+What the code cannot tell an agent is different: why something is the way it is, what the team's policy is, which approaches were tried and rejected, which command has a catch, which file must never be touched. Those facts are expensive to rediscover, and an agent typically learns them only by making a mistake. That small set is what gets written down.
 
-## Step 1: Install BMad into the Existing Project
+Two kinds of context follow from this, and they live in different places:
 
-Installation works the same way regardless of whether the project is new or established:
+- **Implementation context** — commands, conventions, frozen paths, observed pitfalls — belongs in the code repository, in `AGENTS.md`. It can be verified against the code, changes with any commit, and is loaded in every coding session, so it must stay small.
+- **Planning context** — product rationale, rejected options, domain definitions, long-term goals — belongs in an initiative or epic in `_bmad-output/`. It traces to requirements, changes over weeks rather than commits, and is read during planning, not by every coding session.
+
+Original planning documents from when the application was first built fall into neither category for everyday work. Keep them archived for the few sessions that need them, and out of the default path for ordinary changes.
+
+## Step 1: Install BMad
+
+Install BMad into the repository exactly as for a new project (Chapter 4):
 
 ```bash
-npx bmad-method install
+npx bmad-method
 ```
 
-Run this from your project root. The installer creates `_bmad/` and `_bmad-output/` alongside your existing code. Nothing in your existing codebase is modified. BMad coexists cleanly with whatever is already there.
+Then open your coding tool in the repository and run `/bmad setup`. Setup asks whether this is a single repository or part of a multi-repository workspace, which decides where the planning store lives (Chapter 6). If the repository already contains a BMad version 6 installation, the installer detects it and guides the upgrade; Chapter 23 covers that path.
 
-When selecting modules during installation, choose **BMad Method** at a minimum. If you're working on a Java/Quarkus + Angular stack, the Test Architect (TEA) module is also worth adding.
+When you are unsure where to start, ask the BMad Agent. It inspects the project and answers questions like "I have an existing Quarkus service with an Angular front end — where should I start?"
 
-## Step 2: Document the Project — Recovering What Exists
+## Step 2: Give Agents a Project Context
 
-The single most important step for a brownfield project is running the Document Project workflow. This is what tells BMad's agents what they are working with.
+`bmad-project-context` writes a small, verified block of agent instructions into your repository's `AGENTS.md`. It replaces two version 6 skills, `bmad-document-project` and `bmad-generate-project-context`, and works for a new project or an existing one.
 
-**How to invoke:** Load the Analyst agent (`bmad-agent-analyst`) and use the `DP` trigger, or invoke the workflow directly:
+Run it when agent instructions are missing, stale, or untested; when agents keep repeating the same mistake; or when you have governance, security, or style rules agents must respect. Skip it when the repository already has an `AGENTS.md`, `CLAUDE.md`, or editor rule file that your team maintains and that works. Skipping it does not break a build; agents may simply repeat a repository-specific mistake until someone records the rule. You can run it at any time, including partway through a project.
 
-```
-bmad-document-project
-```
+### Running It
 
-This workflow — run by the Analyst agent (Mary) — scans your codebase and produces documentation that captures the actual current state of the system:
+Type the skill name in your coding tool's chat and say what you want in plain language — "set up AGENTS.md," "adopt the AGENTS.md we already have," "refresh the context," "audit our context," or "the agent keeps using the wrong test runner." The skill routes to one of five intents:
 
-- The technology stack and versions in use
-- The module and package structure
-- The main entities, services, and their relationships
-- The existing API surface (endpoints, contracts)
-- The test approach and coverage patterns
-- Business rules embedded in the code
-- Known technical debt or outstanding issues
-
-The output is stored in your `docs/` folder and becomes the foundation that all subsequent BMad work builds on. Think of it as the archaeology phase: before you can extend a building, you need to know what the foundations look like and where the load-bearing walls are.
-
-> **Important:** The Document Project workflow is not a one-time operation. It should be re-run whenever the codebase undergoes significant structural changes — after a major refactor, after a dependency upgrade, or when onboarding to a part of the system that hasn't been documented yet.
-
-## Step 3: Generate the Project Context File
-
-With the project documented, the next step is generating the project context file — the "constitution" that tells all BMad agents how to write code that fits this specific codebase.
-
-**Command:** `bmad-generate-project-context`
-
-This command analyzes your codebase and the documentation produced in Step 2 to identify and encode:
-
-| Category | What Gets Captured |
+| Intent | Use it when |
 |---|---|
-| **Technology stack** | Languages, frameworks, versions, build tools |
-| **Code organization** | Package structure, module boundaries, layer conventions |
-| **Naming conventions** | Class names, method names, file names, database column names |
-| **Framework patterns** | How your stack's idioms are used (e.g., Quarkus injection style, Angular component structure) |
-| **Testing conventions** | Test framework, naming patterns, what gets tested where |
-| **API patterns** | Error handling, response structure, versioning approach |
-| **Security patterns** | Authentication mechanisms, authorization approach |
+| **Setup** | The repository has no meaningful instructions yet |
+| **Adopt** | You already wrote instructions and want them preserved and improved |
+| **Refresh** | The code changed since the block was last verified |
+| **Record** | An agent just made a mistake worth writing down |
+| **Audit** | The block feels stale or bloated |
 
-The output is `_bmad-output/project-context.md`. Review it carefully after generation — the tool is good at pattern recognition, but it cannot know things that are only in people's heads. Fill in the gaps manually. Common additions include:
+On an existing repository it works in four steps:
 
-- Business rules that are enforced by convention rather than by code
-- Constraints from the infrastructure environment (cloud provider, deployment model)
-- Things that should *not* be changed (stable APIs, contractual commitments, regulatory boundaries)
-- Technology decisions that look inconsistent but are intentional
+1. **It reads what is already there** — `AGENTS.md`, `CLAUDE.md`, editor rule files, docs — and reports what is solid, what looks stale, and what it proposes to change. Instructions you wrote by hand are a baseline to improve, not replace: you see where every rule lands, and nothing is deleted without your sign-off. If a `project-context.md` from version 6 exists, it offers to absorb the useful rules.
+2. **It asks for the rules you bring** — the ones that apply regardless of what the code currently does: governance, security and compliance rules, coding standards, frozen paths. You can point it at an org handbook, a wiki export, or a knowledge base.
+3. **It verifies against the repository.** It checks every file path a rule mentions and reads your build and CI configuration, so it records only what those files do not already say — the right command when several look plausible, and the caveats. Then it asks only what a scan cannot answer: what agents keep getting wrong, what is off limits, what domain terms mean here.
+4. **You approve the block.** Only then does it write the block between `<!-- bmad:context -->` and `<!-- /bmad:context -->` markers in the root `AGENTS.md`. Everything outside the markers stays untouched, now and in future runs. If your tool reads a different file, such as `CLAUDE.md`, the skill proposes a one-line `@AGENTS.md` import so rules are not duplicated. It never commits; the change waits in your working tree.
 
-Once created, every BMad agent — in every subsequent chat session — automatically loads this file and applies its rules. You will not need to re-explain your conventions.
+### What Earns a Line
 
-**For a Quarkus + Angular stack, your project context should explicitly cover:**
+Every candidate line faces one test: *would removing it change what an agent does?* Six kinds of fact pass it:
 
-```
-## Technology Stack
-- Java 21, Quarkus 3.x (RESTEasy Reactive, Hibernate ORM with Panache)
-- Angular 17+, TypeScript strict mode, NgRx for state management
-- PostgreSQL, Flyway for migrations
-- Keycloak / OIDC for authentication
+- **Policy the code cannot express** — frozen paths, generated files, branch and commit rules, security or compliance requirements.
+- **Command caveats** — which script is the real entry point, whether integration tests need a running service, whether the full suite is slow.
+- **Conventions that differ from the defaults** — an agent follows common language and framework defaults unless told otherwise.
+- **Observed pitfalls** — backed by a real mistake, a maintainer's experience, recurring fixes in Git history, or an error caught in the session. A surprising scan finding becomes a question, never an unconfirmed rule.
+- **Cross-component rules and required versions** — what an agent cannot see from the one file it is editing.
+- **Pointers with a trigger** — where specific work belongs, and which nested file to read before editing a given area, stated as an observable trigger such as a directory path, never as "when the task is complex."
 
-## Critical Implementation Rules
-- All REST endpoints use @Path on class, HTTP method annotations on methods
-- Use @Inject (not constructor injection) for CDI beans
-- Panache active record pattern for entities — do NOT use repository pattern
-- Angular components follow feature-module structure with lazy loading
-- All API calls go through the HttpClient wrapper in core/services/api.service.ts
-- Error responses follow RFC 7807 Problem Details format
-- Database migrations are additive only — no DROP or ALTER COLUMN without review
-```
+Prohibitions work best paired with the permitted alternative: "do not X; use Y instead" is easier to apply consistently than general advice. Just as important is what stays out:
 
-## Step 4: Create or Reconstruct the Architecture Document
-
-On a greenfield project, the architecture document is created prospectively — Winston the Architect produces it before any code is written. On a brownfield project, you may need to reconstruct it retrospectively — describing the architecture that already exists, making implicit decisions explicit, and identifying where the current architecture deviates from what might be ideal.
-
-**Command:** `bmad-create-architecture` (use the "document existing" intent)
-
-When invoking the Architect agent (Winston) for a brownfield project, be explicit about the context:
-
-```
-bmad-create-architecture
-> Intent: Document the existing architecture of this Quarkus/Angular application.
-> Reference the project documentation in docs/ and the project context file.
-> Identify and document as decision sections all significant architectural decisions
-> that are already in place — even if they were never formally documented.
-> Treat architecture.md as a living document that captures current reality.
-```
-
-Winston will produce an architecture document covering:
-
-- The overall system structure (modular monolith, layered architecture, etc.)
-- Service and component boundaries
-- Data model overview and key entities
-- API design patterns in use
-- Security architecture (authentication, authorization flow)
-- Integration points with external systems
-- Observability approach
-
-Crucially, he will also document **retrospective decision sections** in `architecture.md` — capturing decisions that were made in the past and are reflected in the code, even if no formal decision was ever recorded at the time. These sections answer the question "why is it done this way?" for the next developer who reads the code and wonders.
-
-A brownfield architecture document might include retrospective decision sections like:
-
-- *Quarkus chosen over Spring Boot for native compilation support* — even if this decision was made three years ago
-- *Monolithic deployment retained to reduce operational complexity* — explaining why services were not split out
-- *Flyway used for schema migration over Liquibase* — capturing the reasoning even if nobody remembers making it
-
-These decision sections are now the institutional memory of the architecture. They stop being "why did we do this?" conversations and become documented decisions embedded in the living `architecture.md` that future work can reference.
-
-## Step 5: Create a Retroactive PRD (When Needed)
-
-Not every brownfield engagement needs a full PRD. If you are adding a discrete new feature to an existing system, a new PRD for that feature is appropriate and proceeds exactly as described in Chapter 6.
-
-However, if the goal is to bring the full BMad workflow to bear on an existing product — to have a coherent requirements document that reflects what the system does today — a retroactive PRD is worth creating.
-
-**Command:** `bmad-prd` (Create intent, referencing existing documentation)
-
-Instruct the PM agent (John) to use the project documentation produced in Step 2 as source material:
-
-```
-bmad-prd
-> Intent: Create a PRD for the existing system.
-> Source material: docs/ folder, architecture.md
-> Goal: Document what the system currently does and what its known gaps are,
-> so future development has a requirements baseline to work from.
-```
-
-The retroactive PRD serves two purposes. First, it creates the baseline from which future development can be planned with the full BMad workflow. Second, it often surfaces implicit requirements — things the system does that nobody ever formally specified, and things the system should do that nobody has written down yet.
-
-## Step 6: Choose Your Planning Track for New Work
-
-Once the foundation documents are in place, new development on the brownfield project follows the same BMad tracks as any other project:
-
-| Scope of New Work | Recommended Track |
+| Not captured | Why |
 |---|---|
-| Bug fix or small isolated change | Quick Flow (`bmad-quick-dev`) |
-| New feature with clear scope, no architectural impact | Quick Flow or BMad Method depending on size |
-| New feature requiring architectural decisions | Full BMad Method (PRD update → Architecture update → Epics and Stories) |
-| Major refactor or modernization initiative | Full BMad Method with Enterprise rigor |
+| What the code already says | Agents read source more accurately than paraphrases, and summaries drift |
+| Repository structure and file maps | Layouts change with every commit; agents inspect directories fresh in seconds |
+| Overviews and tours | The block exists to change behavior, not to introduce the repository |
+| Language and framework defaults | Models already know them |
+| Mechanical style rules | Those belong in a formatter, linter, or CI check; once a check exists, the prose line goes |
+| History | Git records why old code was removed; the block states present truth |
+| Aspirational state | Planned changes belong in tickets; an agent that mistakes intent for reality writes broken code |
 
-The key difference from greenfield is that the PRD Update and Architecture Update intents become your primary entry points, rather than Create. You are extending existing documents, not starting fresh.
+For a user management service that has grown over a few years, the block might look like this:
 
-For updating an existing PRD:
-```
-bmad-prd
-> Intent: Update — add requirements for the new payment integration feature.
-```
+```markdown
+<!-- bmad:context -->
+## Commands
+- Run backend tests with `./mvnw verify -Pit`; `./mvnw test` skips the Keycloak integration tests.
+- Integration tests start Keycloak through Quarkus Dev Services; Docker must be running.
+- In `web/`, run `npm run lint:strict` before committing; CI uses the strict configuration.
 
-For updating an existing architecture:
-```
-bmad-create-architecture
-> Intent: Extend the existing architecture to include the payment integration.
-> Update architecture.md to add decision sections for payment-specific decisions.
-> Preserve all existing decision sections and keep architecture.md as the single source of truth.
-```
+## Conventions
+- New Java code uses constructor injection. Older services use field injection; do not copy it.
+- New endpoints return RFC 7807 problem details. Modules under `legacy/` use a custom error body; do not extend it.
+- New Angular features use NgRx ComponentStore for local state and NgRx Store for shared state.
 
-## Handling Technical Debt in the Brownfield Context
+## Policy
+- Do not change the transitions in `AccountStatus`; they were agreed with the legal team. Raise a ticket instead.
+- Never edit an applied migration under `src/main/resources/db/migration/`; add a new one.
+- Files under `generated/` come from `openapi.yaml`; edit the specification, not the output.
 
-BMad does not ignore technical debt — it makes it visible. During the documentation and architecture reconstruction phases, technical debt will surface: inconsistent patterns, outdated dependencies, features that were implemented as workarounds and never properly designed.
-
-The right approach is to document it without immediately committing to fix it. Add a section to the architecture document or project context noting known debt items. Then, when new work touches those areas, the developer agent (Amelia) has the information she needs to decide: is this story an opportunity to pay down the debt, or is consistency with the existing pattern more important right now?
-
-Never let BMad agents silently work around debt by re-implementing it. Make the debt explicit — in the project context, in story notes, in retrospective learnings — so that every decision is a conscious one.
-
-## Working with Incomplete or Outdated Documentation
-
-Many brownfield projects have existing documentation that is partially correct, outdated, or inconsistent with the code. BMad handles this through a simple principle: **the code is the truth; documentation is the interpretation**.
-
-When the Document Project workflow runs, it reads the code directly. It does not trust existing documentation unless it can verify it against the codebase. This means the documentation it produces is grounded in reality — it describes what the code does, not what someone once intended it to do.
-
-When you have existing documentation (Confluence, Notion, README files, old architecture diagrams), treat it as input to the process rather than the output. Feed it to the Analyst agent with explicit instructions:
-
-```
-bmad-analyst
-> I have existing Confluence documentation for this project (attached).
-> Cross-reference it against the codebase and identify:
-> 1. What is still accurate
-> 2. What is outdated or incorrect
-> 3. What exists in the code but is not documented
+## Pitfalls
+- Call the Keycloak admin API only through `KeycloakAdminGateway`; a second admin client caused token-refresh failures.
+<!-- /bmad:context -->
 ```
 
-The result is a documentation set you can trust — and that BMad agents can rely on for consistent, accurate decisions.
+Notice what it does not say: nothing about the project's purpose, its module layout, or the fact that it uses Quarkus. An agent can see all of that. It says what an agent would otherwise get wrong. When the evidence supports fifteen lines, fifteen lines is the right deliverable.
 
-## The Brownfield Onboarding Checklist
+### Keeping It Healthy
 
-Use this checklist when onboarding any existing project to BMad:
+- **Refresh** after meaningful changes. The skill re-checks the caveats, finds files deleted or renamed since the last verified commit, and updates moved paths without re-asking settled questions.
+- **Record** a pitfall as soon as an agent makes a real mistake — or when the retrospective finds the same mistake twice (Chapter 8).
+- **Audit** when the block feels stale or bloated. The skill re-checks every claim and prunes lines that no longer change behavior; an audit ends with a block the same size or smaller.
 
-| Step | Command | Output | Required? |
+A rule stays until the thing it guards is gone, a tool enforces it mechanically, or a maintainer explicitly retires it. An absence of recent failures is never a reason to delete a rule, because a working rule erases the evidence that it is needed.
+
+Commit `AGENTS.md`, so the whole team shares the same instructions, versioned with the code. Packages in a monorepo can have their own `AGENTS.md`, listed as pointers in the root file — but only after you have checked that every coding tool your team uses actually loads nested files. Personal preferences that apply across all your projects belong in your coding tool's global configuration instead.
+
+## Step 3: Learn the Code You Will Change
+
+You do not need to understand the whole codebase before you start. You need to understand the part you are about to change — and if nobody on the team knows it, that is where to begin.
+
+`bmad-walkthrough` (Chapter 8) works on any file or directory, not only on fresh changes. It walks you through unfamiliar code block by block, at your pace, and can draw diagrams of what the code actually does or run it so you can see:
+
+```text
+/bmad-walkthrough src/main/java/com/acme/users/account/
+```
+
+When you need a written, factual reference before planning, run `bmad-deep-recon` against the repository. It produces a cited account of how the code works — every claim tied to a line and a commit — without making recommendations, so design decisions stay with you:
+
+```text
+/bmad-deep-recon before we add self-service profile editing: how are user records created and updated today, and what depends on them?
+```
+
+Pass the resulting `research-<topic>.md` to Sofia when she writes the initiative or epic, so the tickets cite verified facts about the code. `bmad-build` reads it as evidence as well.
+
+The same approach handles existing documentation that may or may not still be true. Treat Confluence pages, old architecture diagrams, and README files as claims to check, not as truth. Ask `bmad-deep-recon` what the code actually does in the areas they describe, and keep whichever is right — usually the code.
+
+## Step 4: Make One Small Change First
+
+Before any larger feature, make one small, self-contained change and watch how `bmad-build` adapts to the repository. A characterization test — one that pins down what the code does today — is an ideal first run before a larger feature modifies the same path:
+
+```text
+/bmad-build add a test that pins how an account becomes locked after repeated failed sign-ins today
+```
+
+You do not need to inventory your conventions in advance. On every run, `bmad-build` inspects the repository, notes which existing helpers to reuse and which areas not to touch, and follows the patterns it finds without asking whether to match them. If you *want* a change to break an existing pattern, say so in the request and record why in the ticket, so later sessions follow the new rule. If you dislike a pattern but have no plan to migrate it, leave it unmentioned, and the build will stay consistent with the surrounding code.
+
+## Step 5: Take the Route the Next Change Needs
+
+After that, the existing codebase changes nothing about how you choose a route; the sizes from Chapter 6 apply unchanged:
+
+- **A small change** goes straight to `bmad-build` (Chapter 10).
+- **One capability that needs several stories** becomes an epic. If product questions are open, John writes an epic PRD first; if they are settled, go straight to Sofia, who writes the requirements and breaks them into ordered stories. Build each with `bmad-build`, and run `bmad-retrospective` when the epic is finished.
+- **Several related capabilities** become an initiative, planned as in Chapters 6 and 7.
+
+Three things are different on existing code.
+
+**Plan around what exists.** When a change needs a PRD, have John read the existing documentation and code before writing requirements; a PRD that ignores what the system already does guarantees rework once the build meets the real code. The first edition's *retroactive PRD* for the whole existing product is rarely worth writing now. Write requirements for the new work; the existing behavior is in the code.
+
+**Architecture comes before slicing.** On a codebase you plan to keep, ask Winston for the shared architecture *before* Sofia cuts the work into epics. He reads the code first and ratifies the conventions already working in production, recording them as `[ADOPTED]` decisions, and decides only what the new work adds or changes. Proposed decisions that ignore what the code already does are how teams end up with duplicate components and conflicting patterns.
+
+**Sofia checks the code too.** When she slices an epic in an existing repository, she checks the live code to see where boundaries and shared files sit. Where the code contradicts a written requirement, she flags a **source conflict** and proposes a correction for you to approve before coding starts.
+
+UX design with Sally stays optional: run it when the change introduces or alters screens, flows, or interaction patterns, and skip it for small tweaks to screens you already like.
+
+---
+
+## When Agents Keep Getting Confused: Agent Readiness
+
+Some repositories are simply hard for agents to work in. Comments contradict the code, three patterns coexist for the same job, the test suite takes forty minutes, a single file holds four thousand lines. A coding agent in such a repository is not less capable; it is misled.
+
+Winston can run an **agent-readiness assessment**: a structured audit of what slows or misleads coding agents in a codebase. It produces an executive scorecard and examines the repository baseline, pattern consistency, documentation and comment hygiene, modularity and how well code fits in a context window, and the feedback loops and guardrails — test speed, linters, CI checks. It settles which pattern is canonical where several compete, and ends with a remediation backlog sequenced test-first, so every cleanup is protected by a test before it starts. Like a few other templates, it builds a self-contained HTML report automatically.
+
+```text
+/bmad-agent-architect run an agent-readiness check on this repository and tell us what slows coding agents down
+```
+
+The backlog it produces is ordinary work: hand the items to Sofia as stories or bugs, and build them like anything else.
+
+## Multiple Code Styles and Patterns
+
+A common brownfield reality is a codebase that has accumulated several conventions. It started with field injection, moved to constructor injection, and never migrated the old services. Early modules use a custom error format, later ones RFC 7807. One Angular feature uses NgRx, another plain services.
+
+The question for every new piece of code is which convention to follow. The answer is usually the most recent, most deliberate one — the one the current team would choose today — but not always; sometimes the team reverted to an older convention for a reason. Either way, write the answer down in `AGENTS.md`, as in the example above. Without it, an agent that sees both patterns may follow the more common one, which is often the older, deprecated one.
+
+And resist the urge to fix one file's pattern on the side. Changing one file while leaving the rest untouched creates two competing patterns with no record of which one wins. Either record the new rule and migrate deliberately — as stories, with a decision record — or stay consistent with the surrounding code.
+
+## Technical Debt
+
+BMad does not ignore technical debt; it makes it visible. The agent-readiness backlog, deferred findings in `deferred-work.md`, and retrospective action items all surface debt as it is found.
+
+The right approach is to record debt without immediately committing to fix it, and then decide consciously each time new work touches it: is this story the moment to pay it down, or is consistency with the existing pattern more important right now? Never let an agent silently work around debt by re-implementing it somewhere new. Make it explicit — in `AGENTS.md` for rules, in the backlog for fixes, in the retrospective for patterns — so every decision about it is a deliberate one.
+
+## Undocumented Business Logic
+
+The biggest brownfield risk is business logic that exists only in code: rules the business depends on, that nobody fully understands, and that changing by accident would cause real damage. Account state transitions negotiated with a legal team. A pricing calculation with a decade of special cases.
+
+Version 7 handles this with four tools, none of which is a large document:
+
+- **Characterization tests** pin down what the code does today, so any change to it fails loudly. They are the first thing to build before touching such an area.
+- **`bmad-deep-recon`** produces a cited, factual account of what the logic does, for the sessions that need to understand it.
+- **A policy line in `AGENTS.md`** — "do not change the transitions in `AccountStatus`; raise a ticket instead" — is loaded in every session for the life of the project.
+- **Story boundaries** carry a "Must not change" line for adjacent behavior, so a story working near the logic knows exactly where its edge is.
+
+## Adopting BMad Incrementally
+
+You do not need an upfront documentation pass before engineers start shipping, and you do not need to adopt everything at once. A typical incremental path:
+
+**First weeks.** Install BMad, create a small verified `AGENTS.md` block, and run bounded changes through `bmad-build`. The team learns the operating model — fresh chats, plans, Checkpoint 1, review and triage — on real work, without any planning overhead.
+
+**First epic.** Take the next multi-story change through Sofia: refined story files, one build per story, a retrospective at the end, and lessons recorded in `AGENTS.md`.
+
+**First initiative.** When work spans several capabilities, add a PRD with John and a shared architecture with Winston, run before slicing so it ratifies what the code already does. Connect your tracker if the team plans there.
+
+A big-bang adoption — the whole workflow at once — works best when there is a clean break anyway: a new major feature area, a new team taking over, a relaunch. Even then, start with project context and one small change.
+
+## The Brownfield Checklist
+
+| Step | Skill | Output | When |
 |---|---|---|---|
-| Install BMad | `npx bmad-method install` | `_bmad/`, `_bmad-output/` | ✅ Always |
-| Document the project | `bmad-agent-analyst` → `DP` trigger (or `bmad-document-project`) | `docs/` folder | ✅ Strongly recommended |
-| Generate project context | `bmad-generate-project-context` | `project-context.md` | ✅ Always |
-| Reconstruct architecture | `bmad-create-architecture` | `architecture.md` with decision sections | ✅ For medium/large projects |
-| Create retroactive PRD | `bmad-prd` (Create intent) | `PRD.md` | ⚠️ For full-product engagement |
-| Clean up stale artifacts | Manual / `bmad-help` | — | ⚠️ If old planning files exist |
-| Start new work | `bmad-prd` (Update) or `bmad-quick-dev` | Stories or spec | ✅ For every new feature |
+| Install BMad | `npx bmad-method`, then `/bmad setup` | `_bmad/` | Always |
+| Project context | `bmad-project-context` | Verified block in `AGENTS.md` | Recommended; skip if working instructions exist |
+| Learn the area you will change | `bmad-walkthrough`, `bmad-deep-recon` | Understanding; a cited research report | When nobody knows the code |
+| First small change | `bmad-build` | A characterization test or small fix | Before the first larger feature |
+| Agent readiness | Winston | Scorecard and remediation backlog | When agents keep getting confused |
+| Shared architecture | Winston, before slicing | Spine with adopted conventions | For multi-epic work |
+| New work | `bmad-build`, Sofia, or John | A change, an epic, or an initiative | For every new feature, sized as in Chapter 6 |
 
 ## What Not to Do
 
-A few common mistakes when onboarding brownfield projects to BMad:
+**Don't start with a documentation pass.** The first edition called skipping it the most common brownfield mistake. With current agents, the opposite is true: a large generated description of the codebase is stale on arrival and competes with the code for the agent's attention. Start with a small verified block and the code itself.
 
-> **Warning:** The most common brownfield mistake is skipping the Document Project workflow to save time. Without it, agents have no grounded understanding of the existing system and will fill gaps with plausible but incorrect assumptions. The documentation step is not overhead — it is the foundation.
+**Don't paste an overview into `AGENTS.md`.** Every line is read in every session. A tour of the repository makes the rules that matter less likely to be followed.
 
-**Don't skip Step 2.** The temptation is to go straight to generating the project context or writing stories. But without the Document Project workflow (`bmad-document-project`), agents have no grounded understanding of what the system does. They will make up plausible-sounding context, which is worse than having no context at all.
+**Don't force greenfield conventions onto a brownfield codebase.** Consistency within the codebase is worth more than alignment with general best practice. Change a convention deliberately, with a recorded decision and a migration — or not at all.
 
-**Don't force greenfield conventions onto a brownfield codebase.** If the project uses a specific naming convention, a specific error-handling pattern, or a specific module structure — even if it's not what you would choose from scratch — encode that in the project context. Consistency within the codebase is more important than alignment with general best practices, especially in the early phases of BMad adoption.
+**Don't let agents guess at legacy patterns.** When an agent meets an undocumented pattern and gets it wrong, record the rule with `bmad-project-context` right away. That is how the block earns its lines.
 
-**Don't try to document everything at once.** On a large legacy system, the Document Project workflow will produce a lot of output. It is not necessary to make it perfect before starting work. Start with the modules most relevant to the work you are about to do, and expand the documentation coverage over time.
-
-**Don't assume the AI knows your legacy patterns.** Even with a strong project context file, the agent may encounter patterns in old code that were not documented. When this happens, don't let the agent guess — stop, document the pattern explicitly in the project context, and then proceed. This is how the project context grows into a comprehensive guide over time.
-
-
-
-## The Archaeology of Understanding
-
-Bringing BMad to an existing codebase is fundamentally an archaeological exercise before it is a development exercise. You are excavating the decisions, patterns, and knowledge that are embedded in the code but were never written down.
-
-Like any archaeological excavation, it requires patience and a commitment to accuracy over speed. The temptation — particularly on a team under time pressure — is to skip the documentation phase, generate a quick project context, and start writing stories. Teams that do this consistently report that the agents make poor decisions, that stories require constant clarification, and that the implementation is inconsistent. The time saved in the documentation phase is lost many times over in the implementation phase.
-
-The documentation phase is not overhead. It is the foundation. Without it, BMad's agents are operating with a distorted or incomplete picture of the codebase they are working in. With it, they operate with the same understanding that a senior developer who has been on the project for a year would have.
-
-## Upgrading from BMad v4
-
-A special brownfield case: projects that used BMad v4 or earlier. The installer detects the legacy `.bmad-method` folder and offers a documented migration path — existing planning artefacts are migrated into the v6 structure under `_bmad-output/planning-artifacts/`, and the legacy folder is retired. If you are picking up an older BMad project, run the installer first and let the upgrade flow handle the restructuring before applying any of the brownfield workflows below.
-
-## Incremental Adoption vs. Big Bang Adoption
-
-There are two strategies for introducing BMad to an existing team and codebase: incremental adoption, which phases in the BMad workflow component by component, and big bang adoption, which introduces the full workflow simultaneously.
-
-**Incremental adoption** is safer and more resilient for most teams. A typical incremental sequence:
-
-*Month 1:* Install BMad, generate the project context file, use Quick Flow for new work. This gives the team experience with BMad's operational model (fresh chats, context documents, spec files) without requiring the full phase structure.
-
-*Month 2:* Introduce story files and the dev-story/code-review cycle for all new epics. The stories replace vague tickets with precise specifications. The code review cycle begins accumulating quality feedback.
-
-*Month 3:* Introduce retrospectives and project context updates. The feedback loop begins improving the project context file based on implementation experience.
-
-*Month 4+:* Introduce PRD updates and architecture updates for significant new features. The full planning cycle is now in use for features that warrant it.
-
-**Big bang adoption** works best when there is a clean break — a new major feature starting from scratch, a new team taking over a project, or a relaunch with updated requirements. In these cases, the cost of the full Phase 1–3 process is justified by the clean start it provides.
-
-## Handling Multiple Code Styles and Patterns
-
-A common brownfield challenge is a codebase that has accumulated multiple conventions over time. The project started with constructor injection, then moved to field injection, then moved back to constructor injection when the team changed. The early services use one error handling approach; the later ones use a different approach. The Angular components in one feature use NgRx; the components in another use a simple service-based state approach.
-
-These inconsistencies are a fact of brownfield life. The question for the project context file is: which convention should new code follow? The answer is usually the most recent, most deliberate convention — the one the current team would choose if starting fresh. But not always: sometimes the earlier convention is better and the team reverted to it for a reason.
-
-The project context should be explicit about this:
-
-```markdown
-## Known Inconsistencies and Conventions to Follow
-
-The codebase contains both constructor injection and field injection patterns.
-New code should use CONSTRUCTOR INJECTION only. The field injection in older
-services will be migrated incrementally.
-
-The codebase contains both a custom error response format (in modules v1-v3)
-and RFC 7807 Problem Details (in modules v4+). New code should use RFC 7807.
-Do not add to the custom format.
-
-The Angular state management is inconsistent: older features use component-local
-state, newer features use NgRx. New features should use NgRx ComponentStore for
-local state and NgRx Store for shared state.
-```
-
-This explicit documentation of inconsistencies prevents the agent from normalising the wrong convention. Without it, the agent may see both patterns in the code and choose the more common one — which may be the older, deprecated one.
-
-## Dealing with Undocumented Business Logic
-
-One of the most significant risks in brownfield development is undocumented business logic — code that implements business rules that are not written down anywhere but that the business absolutely depends on. These rules have typically been in the code for years, nobody fully understands all of them, and changing them inadvertently would cause serious business problems.
-
-BMad addresses this risk through a combination of documentation and explicit acknowledgement:
-
-**Documentation:** The Document Project workflow (`bmad-document-project`) does its best to identify and document business rules embedded in the code. For complex conditional logic, it generates structured descriptions of what the logic does. For calculations, it extracts the formulas. For validation rules, it lists the constraints.
-
-**Explicit acknowledgement:** The project context file should include a section explicitly flagging areas of the code that contain undocumented business logic:
-
-```markdown
-## High-Risk Areas — Handle with Extreme Care
-
-### Pricing Calculation (PricingService.calculateOrderTotal)
-This method contains complex pricing logic including volume discounts,
-regional tax rules, promotional code interactions, and legacy customer
-special pricing. The logic has never been fully documented. DO NOT
-MODIFY without explicit sign-off from the business owner and a complete
-regression test pass. Any story touching PricingService must include
-the project lead in the code review.
-
-### Account State Machine (AccountEntity.transition)
-The account status transitions contain business rules that were negotiated
-with the legal team in 2023. The allowed transitions are hard-coded and
-must not change without legal review. See docs/account-state-machine.md
-for the allowed transitions.
-```
-
-These warnings appear in every implementation session for the life of the project. They prevent accidental modification of logic that should only be changed with explicit business approval.
+**Don't plan as if the code did not exist.** PRDs, architecture, and stories that ignore what the system already does produce rework the moment a build reads the real code.

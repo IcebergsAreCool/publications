@@ -1,151 +1,240 @@
 # Chapter 12: Party Mode — Your Whole Team in One Room
 
-Some decisions benefit from multiple expert perspectives simultaneously — the architect's structural view, the developer's implementation reality, the product manager's user focus all in the same conversation. Party Mode assembles the most relevant agents for each question, produces real disagreement when perspectives differ, and synthesises decisions that are better than any single agent would produce alone.
+Some decisions benefit from several expert perspectives at once: the architect's structural view, the developer's implementation reality, the product manager's focus on users, all in the same conversation. Party mode puts your agents — or any cast of personas you describe — into one room, lets them disagree in character, and leaves the decision with you. This chapter covers how to start and steer a party, how independently the personas think, the two panels BMad ships, how to build your own, and where party mode helps most across a project.
 
 ## What Is Party Mode?
 
-Party Mode brings multiple agent personas into a single conversation. Consulting agents one at a time is slow: a session with Winston for the architecture question, a separate session with John to check the PRD implications, a third with Amelia for the implementation impact. Party Mode assembles all the relevant agents into one ongoing conversation instead.
+`bmad-party-mode` puts your installed BMad agents into one shared conversation, in character, with you steering. Consulting agents one at a time is slow — a session with Winston for the architecture question, another with John for the product implications, a third with Amelia for the implementation impact. In a party, they answer in the same room: they agree, push back on each other, and build on earlier points.
 
-The workflow loads all installed agent personalities and selects 2–3 most relevant per message based on your topic. Agents take turns contributing, with natural cross-talk and disagreements. The conversation continues as long as you want — exit with `goodbye`, `end party`, or `quit`.
-
-**Command:** `bmad-party-mode`
+The room is not limited to the six Method agents. Agents from every installed module join — Murat when the Test Architect module is installed, Clio with Creative, Nadia with Founder — and you can bring in personas that exist only for one conversation.
 
 ## Why Party Mode Exists
 
-The most valuable decisions in software development are rarely simple enough to have a single correct answer. They involve genuine trade-offs between competing concerns — speed vs. correctness, simplicity vs. flexibility, user experience vs. implementation cost. These trade-offs are best explored through the tension between multiple expert perspectives, not through the certainty of a single one.
+The most valuable decisions in software development rarely have a single correct answer. They involve real trade-offs between competing concerns: speed against correctness, simplicity against flexibility, user experience against implementation cost. Those trade-offs are best explored through the tension between perspectives, not through the confidence of one.
 
-In a human team, this happens naturally: the architect argues for one approach, the developer pushes back on implementation complexity, the product manager asks what the user experiences, and the UX designer points out that the proposed solution requires users to understand something they won't understand. The decision that emerges from that conversation is better than any individual would have made alone.
+In a human team this happens naturally. The architect argues for one approach, the developer pushes back on its complexity, the product manager asks what the user experiences, the designer points out that the solution expects users to understand something they will not. The decision that emerges is better than any one of them would have made alone.
 
-Party Mode creates this dynamic artificially but effectively. When you bring a decision to Party Mode, you get responses from the perspectives most relevant to your question — and those perspectives may disagree. The disagreement is the point. It forces the consideration of angles you might not have thought of, and it surfaces the assumptions embedded in your question.
+Party mode recreates that dynamic. Because each agent prioritizes a different angle, tensions surface early instead of halfway through an epic. The disagreement is the point: it forces you to consider angles you had not, and it exposes the assumptions built into your question.
 
 ## When to Use Party Mode
 
-Party Mode is valuable for decisions that involve genuine trade-offs — situations where you want multiple expert perspectives before committing to a direction.
+Party mode is for decisions with real trade-offs, and for moments when you want to know what you are missing:
 
-**Big architectural decisions:** "Should we build this as a monolith or microservices? What are the trade-offs for our specific situation?"
+- **Architectural decisions:** "Monolith or separate services for the user management MVP? What are the trade-offs in our situation?"
+- **Technology choices:** "Three state management approaches for the Angular admin screens — which fits our architecture and the team?"
+- **Stress-testing a plan:** "Here is the epic breakdown for user administration. What could go wrong?"
+- **Brainstorming:** "How do we make the first sign-in feel welcoming instead of bureaucratic?"
+- **Postmortems and retrospectives:** "Password reset emails were delayed for two hours yesterday. What went wrong, and what should change?"
+- **Risk assessment:** "We are about to let administrators impersonate users for support. What are the risks, and how do we mitigate them?"
 
-**Brainstorming sessions:** "How do we make onboarding feel engaging instead of tedious? What approaches have worked in similar products?"
-
-**Post-mortems:** "Our authentication service had three outages last sprint. What went wrong and what should we change?"
-
-**Sprint retrospectives:** "What worked well, what didn't, and what should we do differently next time?"
-
-**Technology choices:** "We're evaluating three different state management approaches for our Angular frontend. Which fits our architecture and team skill level best?"
-
-**Risk assessment:** "We're about to implement a payment integration. What could go wrong, and how should we mitigate the top risks?"
-
-**Design reviews:** "Here's the current UX spec for the checkout flow. What are the concerns from a developer, architect, and user perspective?"
+You can also open a party from inside another workflow whenever you want a second opinion — the retrospective offers one directly (Chapter 8).
 
 ## What Party Mode Is Not
 
-Party Mode is a collaborative discussion tool, not an implementation tool. The agents in Party Mode contribute perspectives and challenge reasoning. They do not write code, produce architecture documents, or create story files. After a Party Mode session surfaces the right decision, you exit Party Mode and invoke the relevant workflow in a dedicated fresh session.
+Party mode is a discussion tool, not an implementation tool. The agents contribute perspectives and challenge reasoning; they do not write code, produce the architecture spine, or create story files. When a party has surfaced the right decision, leave it and run the relevant workflow in a fresh chat: Winston to record the decision, John to update the PRD, Sofia to replan.
 
-Party Mode also does not replace individual agents for structured workflows. If you need a PRD created, use `bmad-agent-pm`. If you need architecture documented, use `bmad-agent-architect`. Party Mode is for the conversations that precede those structured workflows — the discussions where you are still figuring out what direction to take.
+It also does not replace a verified review. The Code Review Crew described below debates a change from five angles, but it does not verify claims against the code or produce triaged findings. For that, use `bmad-code-review`.
+
+---
+
+## Starting a Party
+
+Open your coding tool's chat and describe the room you want, in plain language. `bmad-party-mode` works out whether you want to start a discussion, switch casts, or build a new party:
+
+| What you want | Example prompt |
+|---|---|
+| Your installed agents | "Start party mode: should the user management service keep its own user table or rely entirely on Keycloak?" |
+| A cast made up on the spot | "Party mode with a hospital IT department, a GDPR auditor, and a night-shift nurse, on our sign-in flow." |
+| A built-in panel | "Run party mode with the Anti-Consensus Club on our role model." |
+| Your saved rooms | "Party mode, list my saved parties." |
+| A new or edited reusable cast | "Party mode, create a new party for release readiness reviews." |
+
+If you prefer compact flags, the skill accepts those too:
+
+| Goal | Shortcut |
+|---|---|
+| Start your default party | `/bmad-party-mode` |
+| Pick an execution mode | `/bmad-party-mode --mode subagent` (also `session`, `agent-team`) |
+| Address one prompt, summarize, and close | `/bmad-party-mode --non-interactive "review this PR"` |
+| Open a saved party | `/bmad-party-mode --party code-review-crew` |
+| List saved parties | `/bmad-party-mode --list-groups` |
+
+Parties are interactive by default: the room stays open until you wrap up.
 
 ## A Party Mode Example
 
-Here is a sample Party Mode exchange around a technical decision:
+Here is a party around an early technical decision for the user management service:
 
-*You:* "Monolith or microservices for our MVP?"
+> **You:** Monolith or separate services for the MVP?
+>
+> **Winston (Architect):** Start with a monolith. Separate services add operational overhead — service discovery, network latency, distributed tracing, independent deployments — you do not need at a few thousand users. You can extract later.
+>
+> **John (PM):** Agreed from the product side. Time to market matters more than scaling bottlenecks we have not proven. We should optimize for learning speed.
+>
+> **Amelia (Dev):** Monolith, but with clean module boundaries from day one. If the modules are well separated inside, extracting one later is straightforward. If they are not, we will have a distributed monolith either way.
+>
+> **You:** What if one part needs to scale on its own — say, the notification service that sends reset emails?
+>
+> **Winston:** That is exactly the kind of specific need that justifies extracting one service. You do not have to go all the way. Start with a monolith, extract the one that needs it, keep the rest together.
+>
+> **You:** Amelia, does that work in practice? Can we pull a Quarkus module out into its own service without a rewrite?
+>
+> **Amelia:** Yes, if the boundary is clean — if the notification module has no hidden dependencies on shared state and talks to the rest only through a defined interface, such as an event or a REST contract. Then extraction is a deployment change, not a rewrite. That boundary should be in the architecture so nobody erodes it.
 
-*Architect (Winston):* "Start with a monolith. Microservices add operational complexity — service discovery, network latency, distributed tracing, independent deployments — that you don't need at this scale. You can always extract services later."
+The value is visible: different perspectives, real disagreement where it is warranted, and a synthesis better than any single agent's answer. The conversation also produced an action — record the notification boundary as a decision in the architecture spine — which you take to Winston in a fresh chat.
 
-*PM (John):* "Agree from a product perspective. Time to market matters more than theoretical scalability at this stage. We should be optimizing for learning speed, not infrastructure elegance."
+## How Independently the Personas Think
 
-*Developer (Amelia):* "Monolith, but with clean module boundaries from the start. If we architect the modules well internally, extracting services later is straightforward. If we don't, we'll have a distributed monolith problem either way."
+Every party runs in one of three modes:
 
-*You:* "What about if we suddenly need to scale one specific component — say, the notification service?"
+| Mode | What it does | Use it when |
+|---|---|---|
+| `session` (default) | One model voices every persona inline | Almost always: lively discussion, brainstorming, focus groups, panels |
+| `subagent` | A separate subagent answers for each persona on every substantive round | Each persona needs its own long research or deep file inspection |
+| `agent-team` | Personas run as a persistent team, addressing each other directly (Claude Code only) | You want a live, hands-off roundtable |
 
-*Architect (Winston):* "That's exactly the kind of specific scaling need that justifies extracting a single service. You don't have to go all-microservices. Start monolith, extract the one service that needs it, and keep the rest together. This is the strangler fig pattern."
+It may seem that separate subagents would give more honest disagreement. In practice, one model voicing every persona produces the liveliest discussion: short turns, interruptions, callbacks, and characters who actually change their minds. Separate subagents are slower, cost roughly three times as many tokens, and tend to deliver long prepared statements instead of dialogue. Save `subagent` mode for sessions where each persona really must investigate different files or sources.
 
-*You:* "Amelia, does that work in practice? Can you extract a Quarkus module to a separate service without a full rewrite?"
+If your coding tool does not support the mode you asked for, the skill falls back gracefully — `agent-team` to `subagent`, then to `session`. Set a default mode with `/bmad-customize bmad-party-mode` and override it for any single run.
 
-*Developer (Amelia):* "Yes, if the module boundary is clean. The key is making sure the notification module doesn't have hidden dependencies on shared state. If it communicates only through well-defined interfaces — a service layer, an event bus, or a REST API contract — extraction is a deployment change, not a code rewrite. The architecture document should capture this boundary explicitly so future developers know it's designed to be extractable."
+## Steering the Room
 
-The value of Party Mode is clear here: diverse perspectives, real disagreement when it's warranted, and synthesis that leads to better decisions than any single agent would produce alone. Notice also how the conversation naturally surfaced an action item — document the notification module boundary in `architecture.md` as an explicit extractable boundary.
+During any party, guide the conversation naturally:
 
-## Party Mode and the TEA Module
+- **Bring someone in:** "Bring in Sally to react to this flow."
+- **Press one voice further:** "Winston, take that caching assumption apart."
+- **Switch rooms mid-session:** "Switch to the release readiness room" swaps the cast and carries the thread over.
+- **Summon anyone by name:** any saved persona can join, even if it is not part of the current group.
 
-When the Test Architect (TEA) module is installed, Murat joins Party Mode automatically. This is useful for discussions about architectural decisions that have testing implications — a new event-driven architecture introduces new integration testing challenges, a new data storage approach requires different test strategies.
+## The Two Built-In Panels
 
-Bringing Murat into Party Mode discussions about major technical decisions ensures that testing considerations are raised before the decision is locked in, not after the first implementation fails its first automated test run.
+### The Code Review Crew
+
+The Code Review Crew ships inactive, so it does not crowd your default room, and opens on demand with "Code Review Crew" or `--party code-review-crew`. It brings five contrasting lenses to a change:
+
+| Member | Lens |
+|---|---|
+| Vex | Security: threat-models inputs and names concrete exploit paths |
+| Grumbal | The adversary: assumes the code is broken and sets out to prove it |
+| Boundary | Edge cases: nulls, races, oversized inputs, retries, time zones |
+| Yui | The craftsman: clarity, naming, removing unnecessary complexity |
+| Dana | The pragmatist: pushes back on nitpicks and separates real risks from polish |
+
+Use it to debate a design choice in a change, or to argue about which findings from a verified review actually matter. It is a debate, not a verified review.
+
+### The Anti-Consensus Club
+
+A single assistant tends to agree too quickly, or to circle a question without resolving it. The Anti-Consensus Club is built for ambiguous decisions where either failure is likely. It does not vote or decide for you; it surfaces hidden assumptions, checks evidence, stops repetition, and hands the decision back:
+
+| Member | Lens |
+|---|---|
+| Wildcard | Option generator: alternative problem statements, assumptions, and concrete examples |
+| Level | Claim checker: what evidence exists, what is missing, and how confident the room should be |
+| Killjoy | Loop stopper: halts repetition, fake disagreement, and unsupported speculation |
+| Splinter | Consensus challenger: questions easy agreement and ignored trade-offs |
+
+Open it with "Anti-Consensus Club" or `--party anti-consensus-club`.
+
+## Building Your Own Party
+
+Describe any personas you want, and `bmad-party-mode` saves the cast as a reusable party through `bmad-customize`. Two ingredients make custom rooms work:
+
+- **A recognizable voice per persona.** "Skeptical CFO" is vague. "Refuses to approve any project without payback under eighteen months and asks for unit economics first" is a real voice that argues predictably.
+- **A clear scene.** One or two sentences covering the setting, the tension, and who pushes hardest. Personas defined once can then be dropped into different rooms with different scenes.
+
+| Cast shape | What it is |
+|---|---|
+| Themed cast | Distinct voices around a topic — well-known investors, a fictional ensemble |
+| One-off personas | One or two custom voices added to your pool without creating a full group |
+| Focus group from data | Hand the skill customer feedback or survey results, and it builds representative personas |
+| Review panel | Critical perspectives that debate what matters most, like the Code Review Crew |
+| Deliberation room | A structured panel that tests assumptions without voting, like the Anti-Consensus Club |
+| Open-cast room | No fixed roster; the scene names a setting, and personas enter as the topic shifts |
+
+For the user management service, a useful saved party might be a *compliance room*: a data protection officer who asks where every personal field is stored and for how long, a security architect who threat-models every admin feature, a support lead who asks how each change affects helpdesk tickets, and a product owner who keeps asking what the user actually gains.
+
+Run `/bmad-customize bmad-party-mode` to pin a saved party as your default room, change the starting mode, or add house rules.
+
+## Memory and Keepsakes
+
+A party with **memory** keeps concise notes across sessions — group dynamics, open threads, earlier decisions — so the next conversation picks up where the last one stopped without replaying a transcript. In a remembered party, personas who joined on the fly can be saved into the roster at wrap-up. The default room of installed agents keeps memory on unless you turn it off; the built-in panels and casts made up on the spot start fresh each time unless you save them as a party and enable memory.
+
+When a session ends, the skill offers a **keepsake**: a single self-contained HTML summary, laid out by persona, at `party-<slug>/party-<slug>.html` in your active initiative folder. It is a convenient way to share a discussion with people who were not in the room.
+
+---
 
 ## Effective Party Mode Habits
 
-**Ask questions that have real trade-offs.** Party Mode works best when there is no single correct answer. Questions with obvious answers ("should we write tests?") don't benefit from multiple perspectives. Questions with genuine trade-offs ("should our tests be coarser integration tests or finer unit tests given our architecture?") do.
+**Ask questions with real trade-offs.** Party mode works best when there is no single correct answer. "Should we write tests?" gains nothing from several voices. "Coarse integration tests against Keycloak Dev Services, or fine-grained unit tests with a mocked admin client, given our architecture?" does.
 
-**Let disagreements develop.** When agents disagree, ask follow-up questions that deepen the disagreement rather than immediately seeking consensus. The most valuable insight often comes from understanding *why* two expert perspectives differ on the same question.
+**Let disagreements develop.** When agents disagree, ask follow-ups that deepen the disagreement instead of reaching for consensus. The most valuable insight often lies in *why* two expert perspectives differ on the same question.
 
-> **Tip:** The most productive Party Mode sessions are time-boxed. Set a 30-minute limit before starting. When the timer expires, make the decision with the information you have. Party Mode that runs without a time limit tends to explore rather than decide.
+> **Tip:** Time-box your parties. Set thirty minutes before you start. When the time is up, decide with what you have. A party without a limit tends to explore rather than decide.
 
-**Exit with a decision.** Party Mode is a decision-support tool, not a decision-avoidance tool. When the conversation has surfaced the trade-offs and the relevant perspectives have been heard, make the decision and exit. Then take that decision to the appropriate workflow.
+**Leave with a decision.** Party mode supports decisions; it is not a way to avoid them. Once the trade-offs and perspectives are on the table, decide, leave, and take the decision to the right workflow.
 
-**Use it for retrospectives.** One of the highest-value Party Mode uses is the epic retrospective — when you want the developer's perspective on what went well technically, the architect's perspective on whether the architecture held up, and the PM's perspective on whether the stories were well-specified. The multi-perspective retrospective surfaces improvements that a single-agent retrospective would miss.
-
-
+**Ground it in evidence.** A party reasons from what is in front of it. Point it at the PRD, the spine, the retrospective's findings, or the diff, so the discussion is about your system rather than systems in general.
 
 ## Party Mode in Practice: Three Scenarios
 
-Abstract descriptions of Party Mode are less useful than concrete examples of the problems it solves. Here are three realistic scenarios where Party Mode produces demonstrably better outcomes than consulting agents individually.
-
 ### Scenario 1: The Performance Requirement Debate
 
-The PRD specifies that search results must return within 200ms at P99 under 500 concurrent users. During Phase 3 architecture, Winston has proposed an approach that satisfies the requirement using a full-text search implementation. During a Party Mode session before finalising the architecture, a follow-up question reveals a problem nobody had considered:
+The PRD for a product search feature says results must return within 200 milliseconds for 99% of requests at 500 concurrent users. Winston's draft spine satisfies that with a batch-updated search index. Before the architecture review, the team brings it to a party:
 
-*You:* "The PRD says 200ms P99 under 500 concurrent users. Our search index will be updated in real time as new items are added. Does that constraint change our approach?"
+> **You:** The PRD also says new items must appear in search immediately. Does that change the approach?
+>
+> **Winston:** Significantly. Real-time index updates under load add write amplification that degrades read performance. My draft assumes batch updates. Real time needs a different index architecture or a different consistency model.
+>
+> **John:** Product question first. Why immediately? What breaks for the user if a new item takes thirty seconds to show up in search?
+>
+> **You:** …I am not sure. It came from the original brief.
+>
+> **Winston:** If thirty seconds is acceptable, the batch approach is much simpler and more reliable. That assumption is worth confirming before we commit to the expensive design.
 
-*Winston:* "Yes, significantly. Real-time index updates under load introduce write amplification that can degrade read performance. The approach I proposed assumes a batch-updated index. If updates are real-time, we need either a different index architecture or a different consistency model."
+The party surfaced a product assumption that would have driven unnecessary architectural complexity. The outcome was a question to the stakeholder, an update to the PRD through John, and a simpler spine. It took the combination of architectural knowledge and product thinking in one conversation.
 
-*PM (John):* "Can I ask a product question here? Why do we need real-time search index updates? What user experience breaks if there's a 30-second delay before new items appear in search?"
+### Scenario 2: Discussing a Retrospective
 
-*You:* "...actually, I'm not sure. The requirement came from the original brief."
+`bmad-retrospective` finishes the self-service profile epic with `accepted-with-open-items`: story 2.3 needed three review passes because the Angular profile component handled fewer states than the design required. You ask it to "discuss it as a team," and a party opens, grounded in the verified findings:
 
-*Winston:* "If a 30-second delay is acceptable, the batch approach is dramatically simpler and more reliable. This seems like a PRD assumption worth validating before we commit to a real-time index architecture."
+> **Amelia (Dev):** Story 2.3 named loading and populated. The component also needs error, empty, and a partial state for when the avatar loads slowly. The reviews kept finding them one at a time.
+>
+> **Sally (UX):** `EXPERIENCE.md` lists all five states for the profile screen. The story linked the file, but its requirements only covered two.
+>
+> **John (PM):** So the gap was not in the PRD or the design. It was in turning the design into story requirements.
+>
+> **Winston (Architect):** Then fix it where stories are written. Every story that renders a data-fetching component should name each state from `EXPERIENCE.md` as a requirement.
 
-The Party Mode session surfaced a product assumption that would have led to unnecessary architectural complexity. The outcome was a clarification question to the stakeholder, an updated PRD, and a simpler architecture. No individual agent would have surfaced this — it required the combination of architectural knowledge and product management perspective in a single conversation.
-
-### Scenario 2: The Sprint Retrospective
-
-After completing Epic E02 (User Profile Management), the team runs a retrospective in Party Mode rather than with a single agent:
-
-*Developer (Amelia):* "Story E02-S03 took twice as long as estimated. The Angular component had more states than the story specified — loading, error, empty, populated, and a partial-load state for when the profile image is slow. The story only mentioned loading and populated."
-
-*UX Designer (Sally):* "The UX spec covered all five states, but they weren't in the story's acceptance criteria. The spec and the stories weren't aligned."
-
-*PM (John):* "So the gap was in the story creation process, not in the PRD or UX spec. When I created the stories in Phase 3, I didn't fully translate the UX spec's state requirements into acceptance criteria."
-
-*Winston:* "This is a pattern I'd recommend addressing in the project context. We should add a rule: any story that involves an Angular component with data fetching must explicitly list all loading states in the acceptance criteria."
-
-This retrospective identified the gap, traced it to its source, and produced a specific actionable improvement — update the project context. A single-agent retrospective might have identified the gap but would have been less likely to trace it accurately to the story creation step.
+The discussion traced the problem to its source and produced two concrete actions: a team planning check for Sofia, added with `bmad-customize`, and an `AGENTS.md` rule, recorded with `bmad-project-context`, telling builds to implement every state the linked `EXPERIENCE.md` section lists. The retrospective found the gap; the party made it easier to see where it came from.
 
 ### Scenario 3: The Architecture Review
 
-Before implementing a payment integration in Epic E04, the team brings the architecture proposal to Party Mode for review:
+Before the team builds a payment feature for a different product, it brings the proposed design to a party:
 
-*You:* "We're planning to call the payment API directly from the REST endpoint — synchronously, within the request lifecycle. The payment API is our payment processor's REST API."
+> **You:** We plan to call the payment provider's API synchronously, inside the REST request.
+>
+> **Winston:** That creates three risks: the user's request hangs when the provider is slow, a timeout leaves the payment in an ambiguous state, and retries become dangerous without idempotency.
+>
+> **Amelia:** And the error handling explodes — payment initiated but not confirmed, confirmed but not recorded locally, connection dropped mid-request.
+>
+> **John:** What does the user see if we make it asynchronous? Submit, a "processing" screen, then a confirmation?
+>
+> **Winston:** Yes. The payment is queued, processed with proper retries, and the user is notified when it completes. That is the standard pattern for money.
+>
+> **Amelia:** Which is also much simpler to build correctly. The complexity stays in one worker; the endpoint only queues.
 
-*Winston:* "Direct synchronous payment calls in the request lifecycle create several risks: the user's request hangs if the payment API is slow, a timeout leaves the payment in an ambiguous state, and retry logic becomes complex because of idempotency constraints."
+The party surfaced a serious risk before any code existed and produced a better approach — which Winston then recorded as a decision, with its alternatives, in a decision record.
 
-*Amelia:* "From an implementation perspective, the error handling becomes very complex. We'd need to handle every partial failure case — payment initiated but not confirmed, payment confirmed but not recorded locally, network drop mid-request."
+## Party Mode Across the Project
 
-*PM (John):* "What does the user experience look like if we make this asynchronous? The user submits payment, gets a 'processing' screen, and then gets a confirmation?"
+Party mode is useful at different moments for different reasons:
 
-*Winston:* "Yes. The payment is queued, processed asynchronously with proper retry logic, and the user is notified via the notification service when it completes. This is the standard pattern for financial transactions."
+**While clarifying:** Bring Mary, John, and a custom cast of your target users into one room to test a product direction from several sides before writing a PRFAQ. With the Creative module installed, Clio can join for the framing and narrative.
 
-*Amelia:* "This is significantly simpler to implement correctly. The asynchronous path isolates the complex error handling to the payment worker, and the REST endpoint just queues the request."
+**While planning:** Stress-test the plan before anyone writes code. Bring the epic map or the draft spine to Winston, John, Sally, and Amelia and ask, "What concerns do you have?" Each perspective finds a different category of problem. The Anti-Consensus Club is useful when everyone agrees too quickly.
 
-The architecture review surfaced a significant implementation risk before any code was written and produced a better architectural approach. The synchronous approach, if implemented, would have produced unreliable payment handling that would have been expensive to fix after the fact.
+**While building:** Use it sparingly. Most implementation decisions belong in a story's own build session. Reserve parties for discoveries that change the approach for a whole epic.
 
-## Party Mode Across the Project Lifecycle
+**After each epic:** Let the retrospective open a party on its findings when the causes are not obvious. The developer's technical view, the architect's structural view, and the product view together trace problems to their source.
 
-Party Mode is valuable at different points in the project for different reasons:
-
-**During Phase 1:** Use Party Mode with Carson (CIS) and Victor (CIS) to explore product directions from both creative and strategic perspectives simultaneously. The tension between Carson's generative "yes, and..." approach and Victor's strategic filtering produces better-defined product concepts than either alone.
-
-**During Phase 2-3 transitions:** Use Party Mode to pressure-test the architecture before committing. Bring the architecture draft to Winston, John, and Amelia and ask "what concerns do you have?" Each perspective identifies different categories of problems.
-
-**During implementation:** Use Party Mode sparingly — most implementation decisions belong in dedicated story sessions. Reserve Party Mode for decisions that require multiple perspectives, such as a surprising discovery that changes the implementation approach for an entire epic.
-
-**After each epic:** Use Party Mode for retrospectives. The developer's technical perspective, the architect's structural perspective, and the PM's product perspective produce retrospective insights that no single-agent retrospective would generate.
-
-**Before major releases:** Use Party Mode to simulate the questions that stakeholders, security reviewers, and users might ask about the system. Each agent role asks different questions — and the combination surfaces concerns before they become post-launch problems.
+**Before major releases:** Simulate the questions stakeholders, security reviewers, and users will ask. A saved compliance room or the Code Review Crew asks different questions than the core agents do — and asking them before launch is cheaper than answering them after.
