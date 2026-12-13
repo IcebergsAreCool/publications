@@ -1,6 +1,6 @@
 """Build a PDF of one book with pandoc.
 
-The chapter order comes from the book's entry in the `nav` of mkdocs.yml.
+The chapter order comes from the book's entry in the `nav` of zensical.toml.
 MkDocs-specific Markdown is converted for pandoc first:
 
 - admonitions (`!!! note "Title"`) become callout boxes,
@@ -29,28 +29,22 @@ import sys
 import textwrap
 from pathlib import Path
 
-import yaml
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10; tomli is installed with Zensical
+    import tomli as tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 
 
 # --------------------------------------------------------------------------
-# mkdocs.yml
-
-
-class _TolerantLoader(yaml.SafeLoader):
-    """Safe loader that ignores tags such as !!python/name:..."""
-
-
-_TolerantLoader.add_multi_constructor(
-    "tag:yaml.org,2002:python/", lambda loader, suffix, node: None
-)
+# zensical.toml
 
 
 def load_config() -> dict:
-    with open(ROOT / "mkdocs.yml", encoding="utf-8") as f:
-        return yaml.load(f, Loader=_TolerantLoader)
+    with open(ROOT / "zensical.toml", "rb") as f:
+        return tomllib.load(f)["project"]
 
 
 def flatten(nav) -> list[str]:
@@ -277,7 +271,7 @@ def main() -> int:
     if args.book:
         book = args.book.strip("/").removeprefix("docs/")
         if book not in books:
-            print(f"error: no book '{book}' in mkdocs.yml nav. Books: {', '.join(books)}",
+            print(f"error: no book '{book}' in zensical.toml nav. Books: {', '.join(books)}",
                   file=sys.stderr)
             return 2
     elif len(books) == 1:

@@ -24,7 +24,7 @@ scripts/serve.sh
 ```
 
 Open <http://localhost:8000/publications/> (the path follows `site_url` in
-`mkdocs.yml`). `scripts/serve.sh` runs
+`zensical.toml`). `scripts/serve.sh` runs
 `zensical serve` and restarts it when it crashes with
 `RuntimeError: No such file or directory`, which happens when pages are
 deleted, renamed, or reordered while it is running (a known issue in
@@ -46,7 +46,7 @@ scripts/build-pdf.sh ai-ready-application-guide
 ```
 
 The script reads the chapter order from the book's `nav` entry in
-`mkdocs.yml`, converts MkDocs-specific Markdown (admonitions, mermaid
+`zensical.toml`, converts MkDocs-specific Markdown (admonitions, mermaid
 diagrams, links between pages), and runs pandoc with XeLaTeX. The PDF is
 written into the book's folder as `docs/<book>/<book>.pdf`, so the site
 publishes it and the "Download as PDF" button on the book's start page works.
@@ -73,8 +73,17 @@ when a book uses a new emoji, or the PDF shows a blank in its place.
 
 1. Create a folder under `docs/` with a short, lowercase, hyphenated name,
    for example `docs/my-new-book/`, containing an `index.md`.
-2. In `mkdocs.yml`, add a top-level `nav` entry for the book. List its
-   `index.md` first, so that it becomes the book's start page.
+2. In `zensical.toml`, add a top-level `nav` entry for the book. List its
+   `index.md` first, so that it becomes the book's start page:
+
+   ```toml
+   { "My New Book" = [
+     "my-new-book/index.md",
+     { "Part I: Basics" = [
+       { "01 Introduction" = "my-new-book/chapters/01-introduction.md" },
+     ] },
+   ] },
+   ```
 3. Add a card for the book to the grid in `docs/index.md`, and a row to the
    table in this README.
 4. Optionally, add a download button to the book's `index.md`, as in the
@@ -98,7 +107,7 @@ as the deployment source and select **GitHub Actions**. The first deployment
 may take a few minutes to become available.
 
 The site is published at <https://icebergsarecool.github.io/publications/>.
-This address is set as `site_url` in `mkdocs.yml`; change it there if the
+This address is set as `site_url` in `zensical.toml`; change it there if the
 site moves.
 
 ## AI-Ready Application Guide
@@ -111,7 +120,7 @@ every entry point — including a REST API and an MCP server for AI agents — i
 a thin adapter over the same use cases.
 
 The chapters are Markdown files under `docs/ai-ready-application-guide/chapters/`,
-grouped into parts in the book's `nav` section in `mkdocs.yml`. Update the
+grouped into parts in the book's `nav` section in `zensical.toml`. Update the
 `nav` when adding, removing, or reordering chapters. The glossary is
 `docs/ai-ready-application-guide/glossary.md`.
 

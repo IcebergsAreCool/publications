@@ -1,0 +1,262 @@
+[project]
+site_name = "Books"
+site_description = "Practical guides to building software."
+site_url = "https://icebergsarecool.github.io/publications/"
+docs_dir = "docs"
+site_dir = "site"
+use_directory_urls = true
+
+extra_css = ["stylesheets/extra.css"]
+
+# One top-level entry per book. List the book's index.md first, so that it
+# becomes the book's start page. scripts/pdf/build_pdf.py reads the chapter
+# order of each book's PDF from here.
+nav = [
+  { "Home" = "index.md" },
+  { "AI-Ready Application Guide" = [
+    "ai-ready-application-guide/index.md",
+    { "Part I: Decide what to build" = [
+      { "01 Foundations" = "ai-ready-application-guide/chapters/01-foundations.md" },
+      { "02 Use case and value" = "ai-ready-application-guide/chapters/02-use-case-and-value.md" },
+      { "03 Data readiness" = "ai-ready-application-guide/chapters/03-data-readiness.md" },
+    ] },
+    { "Part II: Build the core and its doors" = [
+      { "04 Hexagonal architecture" = "ai-ready-application-guide/chapters/04-hexagonal-architecture.md" },
+      { "05 One core, two doors: REST and MCP" = "ai-ready-application-guide/chapters/05-rest-and-mcp-adapters.md" },
+      { "06 Access control for REST and MCP" = "ai-ready-application-guide/chapters/06-access-control.md" },
+      { "07 Workflows as skills over MCP" = "ai-ready-application-guide/chapters/07-workflows-as-skills.md" },
+    ] },
+    { "Part III: Prepare for agents" = [
+      { "08 Agent-scale traffic" = "ai-ready-application-guide/chapters/08-agent-scale-traffic.md" },
+      { "09 Testing REST and MCP servers" = "ai-ready-application-guide/chapters/09-testing-rest-and-mcp.md" },
+    ] },
+    { "Part IV: Quality, safety, and operations" = [
+      { "10 Models and interaction" = "ai-ready-application-guide/chapters/10-models-and-interaction.md" },
+      { "11 Evaluation" = "ai-ready-application-guide/chapters/11-evaluation.md" },
+      { "12 Security and governance" = "ai-ready-application-guide/chapters/12-security-and-governance.md" },
+      { "13 User experience and oversight" = "ai-ready-application-guide/chapters/13-user-experience-and-oversight.md" },
+      { "14 Operations" = "ai-ready-application-guide/chapters/14-operations.md" },
+    ] },
+    { "Reference" = [
+      { "15 Delivery checklist" = "ai-ready-application-guide/chapters/15-delivery-checklist.md" },
+      { "16 Hexagonal versus Entity-Control-Boundary" = "ai-ready-application-guide/chapters/16-hexagonal-vs-ecb.md" },
+      { "Glossary" = "ai-ready-application-guide/glossary.md" },
+    ] },
+  ] },
+  { "Modern Business Applications in Java" = [
+    "modern-business-applications-java/index.md",
+    { "Part I: Theory" = [
+      { "01 What makes a business application modern" = "modern-business-applications-java/chapters/01-modern-business-applications.md" },
+      { "02 Modern Java for business code" = "modern-business-applications-java/chapters/02-modern-java.md" },
+      { "03 Modelling the business domain" = "modern-business-applications-java/chapters/03-domain-modelling.md" },
+      { "04 Architecture: hexagon and modular monolith" = "modern-business-applications-java/chapters/04-architecture.md" },
+      { "05 Data, transactions, and consistency" = "modern-business-applications-java/chapters/05-data-and-consistency.md" },
+      { "06 Integration: APIs and events" = "modern-business-applications-java/chapters/06-integration.md" },
+      { "07 Security and identity" = "modern-business-applications-java/chapters/07-security-and-identity.md" },
+      { "08 Testing strategy" = "modern-business-applications-java/chapters/08-testing-strategy.md" },
+      { "09 Running in the cloud" = "modern-business-applications-java/chapters/09-running-in-the-cloud.md" },
+      { "10 Change over time" = "modern-business-applications-java/chapters/10-change-over-time.md" },
+    ] },
+    { "Part II: Practice" = [
+      { "11 Project setup and module structure" = "modern-business-applications-java/chapters/11-project-setup.md" },
+      { "12 The domain core in plain Java" = "modern-business-applications-java/chapters/12-domain-core.md" },
+      { "13 Use cases and ports" = "modern-business-applications-java/chapters/13-use-cases-and-ports.md" },
+      { "14 Persistence with PostgreSQL and file storage" = "modern-business-applications-java/chapters/14-persistence.md" },
+      { "15 REST API and MCP server" = "modern-business-applications-java/chapters/15-rest-and-mcp.md" },
+      { "16 Domain events with Kafka" = "modern-business-applications-java/chapters/16-events-with-kafka.md" },
+      { "17 Security with Keycloak" = "modern-business-applications-java/chapters/17-security-with-keycloak.md" },
+      { "18 Web frontend with React" = "modern-business-applications-java/chapters/18-react-frontend.md" },
+      { "19 AI features with LangChain4j" = "modern-business-applications-java/chapters/19-ai-features.md" },
+      { "20 Testing the application" = "modern-business-applications-java/chapters/20-testing.md" },
+      { "21 Observability with Grafana" = "modern-business-applications-java/chapters/21-observability.md" },
+      { "22 Build and ship" = "modern-business-applications-java/chapters/22-build-and-ship.md" },
+      { "23 Running on Kubernetes" = "modern-business-applications-java/chapters/23-running-on-kubernetes.md" },
+      { "24 Evolving the application" = "modern-business-applications-java/chapters/24-evolving.md" },
+    ] },
+    { "Reference" = [
+      { "Glossary" = "modern-business-applications-java/glossary.md" },
+    ] },
+  ] },
+  { "Designing MCP Servers" = [
+    "designing-mcp-servers/index.md",
+    { "Part I: Decide what to build" = [
+      { "01 What an MCP server is for" = "designing-mcp-servers/chapters/01-what-an-mcp-server-is-for.md" },
+      { "02 Scope and shape" = "designing-mcp-servers/chapters/02-scope-and-shape.md" },
+    ] },
+    { "Part II: Design what the model sees" = [
+      { "03 Tools, resources, prompts, and extensions" = "designing-mcp-servers/chapters/03-tools-resources-prompts-and-extensions.md" },
+      { "04 Designing tools" = "designing-mcp-servers/chapters/04-designing-tools.md" },
+      { "05 Input schemas" = "designing-mcp-servers/chapters/05-input-schemas.md" },
+      { "06 Results and errors" = "designing-mcp-servers/chapters/06-results-and-errors.md" },
+    ] },
+    { "Part III: Beyond a single call" = [
+      { "07 State and input across calls" = "designing-mcp-servers/chapters/07-state-and-input-across-calls.md" },
+      { "08 Skills" = "designing-mcp-servers/chapters/08-skills.md" },
+      { "09 Long-running work and tasks" = "designing-mcp-servers/chapters/09-long-running-work-and-tasks.md" },
+    ] },
+    { "Part IV: Run it safely" = [
+      { "10 Transports, state, and scale" = "designing-mcp-servers/chapters/10-transports-state-and-scale.md" },
+      { "11 Authorization" = "designing-mcp-servers/chapters/11-authorization.md" },
+      { "12 Security" = "designing-mcp-servers/chapters/12-security.md" },
+      { "13 Managing load" = "designing-mcp-servers/chapters/13-managing-load.md" },
+      { "14 Token costs" = "designing-mcp-servers/chapters/14-token-costs.md" },
+    ] },
+    { "Part V: Ship and evolve" = [
+      { "15 Testing" = "designing-mcp-servers/chapters/15-testing.md" },
+      { "16 Evaluating with models" = "designing-mcp-servers/chapters/16-evaluating-with-models.md" },
+      { "17 Versioning and change" = "designing-mcp-servers/chapters/17-versioning-and-change.md" },
+      { "18 Operations" = "designing-mcp-servers/chapters/18-operations.md" },
+      { "19 Distribution and discovery" = "designing-mcp-servers/chapters/19-distribution-and-discovery.md" },
+    ] },
+    { "Reference" = [
+      { "20 Checklist" = "designing-mcp-servers/chapters/20-checklist.md" },
+      { "Glossary" = "designing-mcp-servers/glossary.md" },
+    ] },
+  ] },
+  { "Build More, Architect Dreams" = [
+    "bmad-method/index.md",
+    { "Part I: What, why, and how" = [
+      { "01 What Is the BMad Method?" = "bmad-method/chapters/01-what-is-the-bmad-method.md" },
+      { "02 The Philosophy Behind BMad" = "bmad-method/chapters/02-the-philosophy-behind-bmad.md" },
+      { "03 How BMad Changes the Workflow" = "bmad-method/chapters/03-how-bmad-changes-the-workflow.md" },
+    ] },
+    { "Part II: Ecosystem and core workflow" = [
+      { "04 The BMad Ecosystem" = "bmad-method/chapters/04-the-bmad-ecosystem.md" },
+      { "05 Clarify" = "bmad-method/chapters/05-clarify.md" },
+      { "06 Plan — Requirements and Tickets" = "bmad-method/chapters/06-plan-requirements-and-tickets.md" },
+      { "07 Plan — UX, Architecture, and Stories" = "bmad-method/chapters/07-plan-ux-and-architecture.md" },
+      { "08 Build, Verify, and Adjust" = "bmad-method/chapters/08-build-verify-and-adjust.md" },
+      { "09 Brownfield Projects" = "bmad-method/chapters/09-brownfield-projects.md" },
+      { "10 Small Changes" = "bmad-method/chapters/10-small-changes.md" },
+      { "11 Unattended Builds" = "bmad-method/chapters/11-unattended-builds.md" },
+    ] },
+    { "Part III: Specialized topics" = [
+      { "12 Party Mode" = "bmad-method/chapters/12-party-mode.md" },
+      { "13 Customizing and Extending BMad" = "bmad-method/chapters/13-customizing-and-extending.md" },
+      { "14 Security with BMad" = "bmad-method/chapters/14-security.md" },
+      { "15 Testing with BMad" = "bmad-method/chapters/15-testing.md" },
+      { "16 The Creative Module" = "bmad-method/chapters/16-creative-module.md" },
+      { "17 Documentation" = "bmad-method/chapters/17-documentation.md" },
+      { "18 BMad for Developers" = "bmad-method/chapters/18-for-developers.md" },
+      { "19 BMad for IT Architects" = "bmad-method/chapters/19-for-it-architects.md" },
+      { "20 BMad for Product Managers and Business Stakeholders" = "bmad-method/chapters/20-for-product-managers.md" },
+      { "21 Game Development with BMad" = "bmad-method/chapters/21-game-development.md" },
+    ] },
+    { "Part IV: Reference" = [
+      { "22 Common Questions and Pitfalls" = "bmad-method/chapters/22-common-questions-and-pitfalls.md" },
+      { "23 Getting Started Today" = "bmad-method/chapters/23-getting-started-today.md" },
+      { "Appendix A: Agents" = "bmad-method/chapters/appendix-a-agents.md" },
+      { "Appendix B: Skills and Commands" = "bmad-method/chapters/appendix-b-skills-and-commands.md" },
+      { "Appendix C: Glossary" = "bmad-method/chapters/appendix-c-glossary.md" },
+    ] },
+  ] },
+  { "Building Agents for GitHub Copilot" = [
+    "copilot-agents/index.md",
+    { "Part I: Foundations" = [
+      { "01 The AI Coding Agent Ecosystem" = "copilot-agents/chapters/01-the-ai-coding-agent-ecosystem.md" },
+      { "02 GitHub Copilot in 2026" = "copilot-agents/chapters/02-github-copilot-in-2026.md" },
+    ] },
+    { "Part II: The building blocks" = [
+      { "03 Instructions" = "copilot-agents/chapters/03-instructions.md" },
+      { "04 Custom Agents" = "copilot-agents/chapters/04-custom-agents.md" },
+      { "05 Agent Skills" = "copilot-agents/chapters/05-agent-skills.md" },
+      { "06 Extending Agents with MCP Servers" = "copilot-agents/chapters/06-mcp-servers.md" },
+      { "07 Hooks" = "copilot-agents/chapters/07-hooks.md" },
+    ] },
+    { "Part III: Cloud agents" = [
+      { "08 How Cloud Agent Sessions Work" = "copilot-agents/chapters/08-how-cloud-agent-sessions-work.md" },
+      { "09 Preparing the Cloud Environment" = "copilot-agents/chapters/09-preparing-the-cloud-environment.md" },
+      { "10 Delegating Work to the Cloud Agent" = "copilot-agents/chapters/10-delegating-work.md" },
+      { "11 Automations and Agentic Workflows" = "copilot-agents/chapters/11-automations-and-agentic-workflows.md" },
+      { "12 The Cloud Agent's Built-in Protections" = "copilot-agents/chapters/12-built-in-protections.md" },
+    ] },
+    { "Part IV: Hands-on — building a feature end to end" = [
+      { "13 Case Study Setup" = "copilot-agents/chapters/13-case-study-setup.md" },
+      { "14 Building the Agent Team" = "copilot-agents/chapters/14-building-the-agent-team.md" },
+      { "15 Building the Skills" = "copilot-agents/chapters/15-building-the-skills.md" },
+      { "16 Wiring the Backend to the Cloud Agent" = "copilot-agents/chapters/16-wiring-the-backend.md" },
+      { "17 The Full Run — Issue to Merged PR" = "copilot-agents/chapters/17-the-full-run.md" },
+    ] },
+    { "Part V: Operating agents at scale" = [
+      { "18 Governance and Security" = "copilot-agents/chapters/18-governance-and-security.md" },
+      { "19 Rolling This Out to a Team" = "copilot-agents/chapters/19-rolling-out-to-a-team.md" },
+    ] },
+    { "Reference" = [
+      { "Appendix: Quick Reference" = "copilot-agents/chapters/appendix-quick-reference.md" },
+    ] },
+  ] },
+]
+
+[project.theme]
+variant = "modern"            # Zensical's modern look: Inter, JetBrains Mono, Lucide icons
+features = [
+  "navigation.tabs",          # one top-level tab per book
+  "navigation.tabs.sticky",
+  "navigation.indexes",       # a book's index.md is its section page
+  "navigation.instant",       # page changes without full reloads
+  "navigation.instant.prefetch",
+  "navigation.instant.progress",
+  "navigation.tracking",
+  "navigation.path",          # breadcrumbs above the title
+  "navigation.footer",        # previous / next chapter
+  "navigation.top",           # "back to top" button
+  "search.highlight",
+  "toc.follow",
+  "content.code.copy",
+  "content.code.annotate",
+  "content.tooltips",
+]
+
+[project.theme.icon]
+logo = "lucide/library"
+
+# Header toggle: system → light → dark
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "indigo"
+accent = "indigo"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "indigo"
+accent = "indigo"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+# Search is built in and enabled by default; no plugin entry is needed.
+
+[project.markdown_extensions]
+abbr = {}
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.line_spans = "__span"
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.keys = {}
+pymdownx.mark = {}
+# Hover explanations for abbreviations on every page
+pymdownx.snippets.auto_append = ["includes/abbreviations.md"]
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+pymdownx.tabbed.alternate_style = true
+pymdownx.tabbed.combine_header_slug = true
+pymdownx.tasklist.custom_checkbox = true
