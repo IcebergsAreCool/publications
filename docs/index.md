@@ -57,7 +57,7 @@ as a reference.
 
     ---
 
-    Custom agents, skills, MCP servers, and the cloud coding agent for
+    Custom agents, skills, MCP servers, hooks, and the cloud agent for
     GitHub Copilot, with tools scoped to each role, then a team of agents
     that takes one Quarkus and Angular feature from issue to merged pull
     request.
