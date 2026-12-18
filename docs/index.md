@@ -64,4 +64,14 @@ as a reference.
 
     [:lucide-arrow-right: Start reading](copilot-agents/index.md)
 
+-   :lucide-cpu:{ .lg .middle } __Assembly with Coding Agents__
+
+    ---
+
+    Learn x86-64 assembly on Linux with NASM, using coding agents to draft
+    and explain code while you stay in control of the specification, build,
+    tests, and debugging.
+
+    [:lucide-arrow-right: Start reading](assembly-with-coding-agents/index.md)
+
 </div>
