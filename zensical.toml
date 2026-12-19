@@ -185,29 +185,6 @@ nav = [
       { "Appendix: Quick Reference" = "copilot-agents/chapters/appendix-quick-reference.md" },
     ] },
   ] },
-  { "Assembly with Coding Agents" = [
-    "assembly-with-coding-agents/index.md",
-    { "Part I: Start with the machine" = [
-      { "01 Work with an agent, think like an assembly programmer" = "assembly-with-coding-agents/chapters/01-work-with-an-agent.md" },
-      { "02 Registers, memory, flags, and the stack" = "assembly-with-coding-agents/chapters/02-registers-memory-flags-stack.md" },
-      { "03 From source file to executable" = "assembly-with-coding-agents/chapters/03-source-to-executable.md" },
-      { "04 The x86-64 Linux system-call interface" = "assembly-with-coding-agents/chapters/04-system-call-interface.md" },
-    ] },
-    { "Part II: Build programs one concept at a time" = [
-      { "05 Your first program: output, exit, and error cases" = "assembly-with-coding-agents/chapters/05-first-program.md" },
-      { "06 Arithmetic, comparisons, and control flow" = "assembly-with-coding-agents/chapters/06-arithmetic-control-flow.md" },
-      { "07 Functions, the System V AMD64 ABI, and stack discipline" = "assembly-with-coding-agents/chapters/07-functions-abi-stack.md" },
-      { "08 Arrays, strings, and addressing modes" = "assembly-with-coding-agents/chapters/08-arrays-strings-addressing.md" },
-      { "09 Calling C libraries and interoperating with C" = "assembly-with-coding-agents/chapters/09-calling-c.md" },
-    ] },
-    { "Part III: Make agent-assisted work reliable" = [
-      { "10 Writing specifications and prompts for low-level code" = "assembly-with-coding-agents/chapters/10-specifications-and-prompts.md" },
-      { "11 Testing behavior and inspecting machine code" = "assembly-with-coding-agents/chapters/11-testing-and-inspection.md" },
-      { "12 Debugging with GDB and reading failures" = "assembly-with-coding-agents/chapters/12-debugging-with-gdb.md" },
-      { "13 Reviewing agent-generated assembly for correctness and safety" = "assembly-with-coding-agents/chapters/13-reviewing-agent-generated-assembly.md" },
-      { "14 A complete command-line program, from brief to verified build" = "assembly-with-coding-agents/chapters/14-complete-program.md" },
-    ] },
-  ] },
 ]
 
 [project.theme]
