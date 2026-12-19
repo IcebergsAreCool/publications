@@ -2,11 +2,13 @@
 *[ADR]: Architecture decision record
 *[AES]: Advanced Encryption Standard
 *[AKS]: Azure Kubernetes Service
+*[ANN]: Approximate nearest neighbour: finding almost the closest vectors, fast
 *[API]: Application programming interface
 *[ASCII]: American Standard Code for Information Interchange: the basic set of Latin letters, digits, and punctuation
 *[ASGI]: Asynchronous Server Gateway Interface: the standard interface between Python web servers and web applications
 *[BCE]: Boundary-Control-Entity
 *[BFF]: Backend-for-frontend: a server-side part of your web app that holds the user's tokens
+*[BM25]: Best Matching 25: the standard way of scoring keyword search results
 *[BOLA]: Broken object-level authorization: access to another user's object by naming its ID
 *[BOM]: Bill of materials: a Maven file that fixes the versions of many libraries at once
 *[CD]: Continuous delivery: automatically deploying every change that passes the pipeline
@@ -39,6 +41,7 @@
 *[HTML]: Hypertext Markup Language
 *[HTTP]: Hypertext Transfer Protocol
 *[HTTPS]: HTTP over an encrypted (TLS) connection
+*[HyDE]: Hypothetical document embeddings: searching with the embedding of a model-written answer
 *[IaC]: Infrastructure as code
 *[IAM]: Identity and access management
 *[ID-JAG]: Identity Assertion JWT Authorization Grant: a signed statement from a company's identity provider that a client exchanges for an access token
@@ -58,14 +61,18 @@
 *[JWT]: JSON Web Token
 *[LGTM]: Loki, Grafana, Tempo, and Mimir: the Grafana stack
 *[LLM]: Large language model
+*[LoRA]: Low-rank adaptation: fine-tuning a small adapter instead of the whole model
 *[LTS]: Long-term support
 *[MCP]: Model Context Protocol: the open protocol AI agents use to call tools
 *[MCPB]: MCP Bundle: a package format for local MCP servers
 *[MFA]: Multi-factor authentication
 *[MIME]: Multipurpose Internet Mail Extensions: the standard names for types of content, such as application/pdf
+*[MRR]: Mean reciprocal rank: how high the first correct search result ranks, on average
 *[MRTR]: Multi round-trip request: MCP's way for a server to ask for input before it answers
 *[MSW]: Mock Service Worker: a library that answers HTTP requests in frontend tests
+*[MTEB]: Massive Text Embedding Benchmark: a public leaderboard for embedding models
 *[mTLS]: Mutual TLS: both sides of a connection prove their identity with certificates
+*[OCR]: Optical character recognition: reading text from images and scans
 *[OIDC]: OpenID Connect: user login built on OAuth 2
 *[OPA]: Open Policy Agent: a general-purpose policy engine
 *[ORM]: Object-relational mapper
@@ -76,11 +83,14 @@
 *[PKCE]: Proof Key for Code Exchange: protects the OAuth login flow against stolen codes
 *[PNG]: Portable Network Graphics: an image file format
 *[PR]: Pull request
+*[QLoRA]: Quantized low-rank adaptation: LoRA with a compressed base model, to save memory
+*[RAG]: Retrieval-augmented generation: searching documents and answering from what was found
 *[RBAC]: Role-based access control
 *[ReBAC]: Relationship-based access control
 *[REST]: Representational State Transfer: the common style for HTTP APIs
 *[RFC]: Request for Comments: an Internet standard document
 *[RPC]: Remote procedure call
+*[RRF]: Reciprocal rank fusion: merging search result lists by their ranks
 *[S3]: Simple Storage Service: Amazon's object storage, whose API many other storage products also offer
 *[SAML]: Security Assertion Markup Language
 *[SBOM]: Software bill of materials: a list of every component in a piece of software, with its version

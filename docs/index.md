@@ -64,4 +64,15 @@ as a reference.
 
     [:lucide-arrow-right: Start reading](copilot-agents/index.md)
 
+-   :lucide-brain:{ .lg .middle } __Extending LLMs with Custom Knowledge__
+
+    ---
+
+    A beginner's guide to making a language model answer from your own
+    knowledge: in the prompt, with retrieval (RAG), through tools, in a
+    knowledge graph, or by fine-tuning, with Python samples you can run
+    on your own computer.
+
+    [:lucide-arrow-right: Start reading](llm-custom-knowledge/index.md)
+
 </div>
