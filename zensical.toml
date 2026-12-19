@@ -185,6 +185,38 @@ nav = [
       { "Appendix: Quick Reference" = "copilot-agents/chapters/appendix-quick-reference.md" },
     ] },
   ] },
+  { "Extending LLMs with Custom Knowledge" = [
+    "llm-custom-knowledge/index.md",
+    { "Part I: Foundations" = [
+      { "01 What a language model knows" = "llm-custom-knowledge/chapters/01-what-a-model-knows.md" },
+      { "02 Your first call to a model" = "llm-custom-knowledge/chapters/02-your-first-model-call.md" },
+      { "03 Four ways to add knowledge" = "llm-custom-knowledge/chapters/03-four-ways-to-add-knowledge.md" },
+    ] },
+    { "Part II: Knowledge in the prompt" = [
+      { "04 Putting knowledge in the prompt" = "llm-custom-knowledge/chapters/04-knowledge-in-the-prompt.md" },
+    ] },
+    { "Part III: Retrieval-augmented generation" = [
+      { "05 How RAG works" = "llm-custom-knowledge/chapters/05-how-rag-works.md" },
+      { "06 Preparing documents" = "llm-custom-knowledge/chapters/06-preparing-documents.md" },
+      { "07 Embeddings and vector databases" = "llm-custom-knowledge/chapters/07-embeddings-and-vector-databases.md" },
+      { "08 Better retrieval" = "llm-custom-knowledge/chapters/08-better-retrieval.md" },
+      { "09 Grounded answers" = "llm-custom-knowledge/chapters/09-grounded-answers.md" },
+      { "10 Evaluating a RAG system" = "llm-custom-knowledge/chapters/10-evaluating-rag.md" },
+    ] },
+    { "Part IV: Beyond retrieval" = [
+      { "11 Tools and live data" = "llm-custom-knowledge/chapters/11-tools-and-live-data.md" },
+      { "12 Knowledge graphs" = "llm-custom-knowledge/chapters/12-knowledge-graphs.md" },
+      { "13 Fine-tuning" = "llm-custom-knowledge/chapters/13-fine-tuning.md" },
+    ] },
+    { "Part V: In production" = [
+      { "14 Fresh, permitted, and safe" = "llm-custom-knowledge/chapters/14-fresh-permitted-and-safe.md" },
+      { "15 Cost, speed, and monitoring" = "llm-custom-knowledge/chapters/15-cost-speed-and-monitoring.md" },
+    ] },
+    { "Reference" = [
+      { "16 Choosing an approach" = "llm-custom-knowledge/chapters/16-choosing-an-approach.md" },
+      { "Glossary" = "llm-custom-knowledge/glossary.md" },
+    ] },
+  ] },
 ]
 
 [project.theme]

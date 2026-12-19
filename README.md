@@ -11,6 +11,7 @@ and a top-level tab on the site.
 | Designing MCP Servers | [`docs/designing-mcp-servers/`](docs/designing-mcp-servers/) |
 | Build More, Architect Dreams (the BMad Method) | [`docs/bmad-method/`](docs/bmad-method/) |
 | Building Agents for GitHub Copilot | [`docs/copilot-agents/`](docs/copilot-agents/) |
+| Extending LLMs with Custom Knowledge | [`docs/llm-custom-knowledge/`](docs/llm-custom-knowledge/) |
 
 ## Run locally
 
