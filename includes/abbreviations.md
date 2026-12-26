@@ -18,6 +18,8 @@
 *[CLI]: Command-line interface
 *[CORS]: Cross-origin resource sharing: rules for which websites may call an API from the browser
 *[CPU]: Central processing unit
+*[CQRS]: Command Query Responsibility Segregation: separate models for changing and for reading data
+*[CQS]: Command-query separation: a method either changes state or returns information, never both
 *[CRUD]: Create, read, update, delete
 *[CSP]: Content Security Policy: a browser header that restricts what a page may load and run
 *[CSRF]: Cross-site request forgery: a foreign website making the browser send a request as the user
@@ -26,7 +28,9 @@
 *[CVE]: Common Vulnerabilities and Exposures: the public catalog of known security flaws
 *[CVSS]: Common Vulnerability Scoring System: rates how severe a security flaw is
 *[DAST]: Dynamic application security testing: probing a running application for vulnerabilities
+*[DCI]: Data, Context, and Interaction: a pattern that models the roles objects play in a use case
 *[DDD]: Domain-driven design
+*[DIP]: Dependency inversion principle
 *[DNS]: Domain Name System
 *[DPO]: Direct preference optimisation: fine-tuning a model on pairs of better and worse answers
 *[DPoP]: Demonstrating Proof of Possession: binds a token to a key held by the client
@@ -52,6 +56,7 @@
 *[IP]: Internet Protocol: an IP address identifies a computer on a network
 *[ISO]: International Organization for Standardization
 *[ITSM]: IT service management: how a company's IT departments handle incidents, requests, and changes
+*[JAX-RS]: Jakarta RESTful Web Services: the Jakarta EE standard for REST endpoints
 *[JDBC]: Java Database Connectivity: the standard Java API for relational databases
 *[JDK]: Java Development Kit: the compiler and tools for building Java applications
 *[JIT]: Just-in-time compiler: the part of the JVM that compiles frequently used code while the application runs
@@ -73,9 +78,12 @@
 *[MSW]: Mock Service Worker: a library that answers HTTP requests in frontend tests
 *[MTEB]: Massive Text Embedding Benchmark: a public leaderboard for embedding models
 *[mTLS]: Mutual TLS: both sides of a connection prove their identity with certificates
+*[MVC]: Model-View-Controller
+*[MVVM]: Model-View-ViewModel
 *[NFKC]: A Unicode normalization form that replaces ligatures and look-alike characters with plain ones
 *[OCR]: Optical character recognition: reading text from images and scans
 *[OIDC]: OpenID Connect: user login built on OAuth 2
+*[OOSE]: Object-Oriented Software Engineering: Ivar Jacobson's use-case-driven method (1992)
 *[OPA]: Open Policy Agent: a general-purpose policy engine
 *[ORM]: Object-relational mapper
 *[OTLP]: OpenTelemetry Protocol: the format for sending logs, metrics, and traces
@@ -102,6 +110,8 @@
 *[SHA-256]: Secure Hash Algorithm with 256 bits: computes a fingerprint that changes whenever a file changes
 *[SIEM]: Security information and event management: a system that collects and analyzes security logs
 *[SLA]: Service-level agreement
+*[SMTP]: Simple Mail Transfer Protocol: the protocol for sending email
+*[SOA]: Service-oriented architecture
 *[SOP]: Standard operating procedure
 *[SPA]: Single-page application
 *[SQL]: Structured Query Language
@@ -112,6 +122,7 @@
 *[TLS]: Transport Layer Security
 *[TTL]: Time to live
 *[UI]: User interface
+*[UML]: Unified Modeling Language
 *[URI]: Uniform Resource Identifier
 *[URL]: Uniform Resource Locator
 *[UTC]: Coordinated Universal Time

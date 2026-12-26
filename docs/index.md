@@ -75,4 +75,15 @@ as a reference.
 
     [:lucide-arrow-right: Start reading](llm-custom-knowledge/index.md)
 
+-   :lucide-layers:{ .lg .middle } __Application Architectures Explained__
+
+    ---
+
+    Layered, Entity-Control-Boundary, hexagonal, onion, clean, vertical
+    slices, CQRS, and the modular monolith, explained from the ground up
+    for beginners, each built from the same small Java application, then
+    compared side by side, with advice on when to use which.
+
+    [:lucide-arrow-right: Start reading](application-architectures/index.md)
+
 </div>

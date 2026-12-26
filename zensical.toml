@@ -217,6 +217,37 @@ nav = [
       { "Glossary" = "llm-custom-knowledge/glossary.md" },
     ] },
   ] },
+  { "Application Architectures Explained" = [
+    "application-architectures/index.md",
+    { "Part I: Foundations" = [
+      { "01 Why application architecture matters" = "application-architectures/chapters/01-why-architecture-matters.md" },
+      { "02 Java building blocks for architecture" = "application-architectures/chapters/02-java-building-blocks.md" },
+      { "03 The running example: a lending library" = "application-architectures/chapters/03-the-running-example.md" },
+    ] },
+    { "Part II: Organizing by technical role" = [
+      { "04 Layered architecture" = "application-architectures/chapters/04-layered-architecture.md" },
+      { "05 Entity-Control-Boundary" = "application-architectures/chapters/05-entity-control-boundary.md" },
+    ] },
+    { "Part III: The domain at the center" = [
+      { "06 Hexagonal architecture" = "application-architectures/chapters/06-hexagonal-architecture.md" },
+      { "07 Onion architecture" = "application-architectures/chapters/07-onion-architecture.md" },
+      { "08 Clean architecture" = "application-architectures/chapters/08-clean-architecture.md" },
+    ] },
+    { "Part IV: Other ways to divide an application" = [
+      { "09 Vertical slice architecture" = "application-architectures/chapters/09-vertical-slice-architecture.md" },
+      { "10 CQRS and event sourcing" = "application-architectures/chapters/10-cqrs-and-event-sourcing.md" },
+      { "11 Modular monolith" = "application-architectures/chapters/11-modular-monolith.md" },
+    ] },
+    { "Part V: More patterns" = [
+      { "12 A tour of other patterns" = "application-architectures/chapters/12-other-patterns.md" },
+    ] },
+    { "Part VI: Choosing" = [
+      { "13 Comparing and choosing" = "application-architectures/chapters/13-comparing-and-choosing.md" },
+    ] },
+    { "Reference" = [
+      { "Glossary" = "application-architectures/glossary.md" },
+    ] },
+  ] },
 ]
 
 [project.theme]
