@@ -263,23 +263,27 @@ The architectures in this book were invented over about forty years, and
 most of them reacted to the ones before.
 
 ```mermaid
-timeline
-    title Ideas in this book, roughly in order
-    1970s : MVC (Reenskaug)
-          : Information hiding (Parnas)
-    1990s : Entity-Control-Boundary (Jacobson, 1992)
-          : Layers as a pattern (Buschmann and others, 1996)
-          : Big Ball of Mud (Foote and Yoder, 1997)
-    2000s : Transaction script and domain model (Fowler, 2002)
-          : Domain-driven design (Evans, 2003)
-          : Hexagonal architecture (Cockburn, 2005)
-          : Onion architecture (Palermo, 2008)
-          : DCI (Reenskaug and Coplien, 2009)
-    2010s : CQRS (Young, around 2010)
-          : Clean architecture (Martin, 2012)
-          : Functional core, imperative shell (Bernhardt, 2012)
-          : Vertical slices (Bogard, 2018)
-          : Modular monoliths (around 2018)
+---
+title: Ideas in this book, roughly in order
+---
+flowchart LR
+    subgraph S70["1970s"]
+        direction TB
+        A1["MVC<br/>(Reenskaug)"] ~~~ A2["Information hiding<br/>(Parnas)"]
+    end
+    subgraph S90["1990s"]
+        direction TB
+        B1["Entity-Control-Boundary<br/>(Jacobson, 1992)"] ~~~ B2["Layers as a pattern<br/>(Buschmann and others, 1996)"] ~~~ B3["Big Ball of Mud<br/>(Foote and Yoder, 1997)"]
+    end
+    subgraph S00["2000s"]
+        direction TB
+        C1["Transaction script and domain model<br/>(Fowler, 2002)"] ~~~ C2["Domain-driven design<br/>(Evans, 2003)"] ~~~ C3["Hexagonal architecture<br/>(Cockburn, 2005)"] ~~~ C4["Onion architecture<br/>(Palermo, 2008)"] ~~~ C5["DCI<br/>(Reenskaug and Coplien, 2009)"]
+    end
+    subgraph S10["2010s"]
+        direction TB
+        D1["CQRS<br/>(Young, around 2010)"] ~~~ D2["Clean architecture<br/>(Martin, 2012)"] ~~~ D3["Functional core, imperative shell<br/>(Bernhardt, 2012)"] ~~~ D4["Vertical slices<br/>(Bogard, 2018)"] ~~~ D5["Modular monoliths<br/>(around 2018)"]
+    end
+    S70 --> S90 --> S00 --> S10
 ```
 
 | Architecture | Grouping | Dependencies point toward | Best known for | Chapter |

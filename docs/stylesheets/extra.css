@@ -48,3 +48,38 @@
 .md-grid {
   max-width: none;
 }
+
+/* Diagram colours. Zensical renders Mermaid diagrams with its own theme,
+   driven by the --md-mermaid-* variables below. Its defaults give dark mode
+   dim, low-contrast boxes, so both schemes get an explicit palette here:
+   tinted indigo boxes with a clearly visible border, near-black (light) or
+   near-white (dark) text, neutral grey arrows, and warm notes that stand
+   out from the boxes. The variables reach every flowchart, sequence, state,
+   class, and ER diagram in every book. Diagram types the theme does not
+   style (quadrant charts) set translucent colours in their own front
+   matter, so they adapt to either background. */
+[data-md-color-scheme="default"] {
+  --md-mermaid-node-bg-color: #eef0fb;
+  --md-mermaid-node-fg-color: #3f51b5;
+  --md-mermaid-label-fg-color: #1f2333;
+  --md-mermaid-edge-color: #4a5068;
+  --md-mermaid-sequence-actor-bg-color: #eef0fb;
+  --md-mermaid-sequence-actor-line-color: #a3a8bd;
+  --md-mermaid-sequence-note-bg-color: #fff6d6;
+  --md-mermaid-sequence-note-border-color: #c99a06;
+  --md-mermaid-sequence-note-fg-color: #3d3000;
+  --md-mermaid-sequence-number-fg-color: #ffffff;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-mermaid-node-bg-color: #262b4a;
+  --md-mermaid-node-fg-color: #8c9eff;
+  --md-mermaid-label-fg-color: #e6e8f2;
+  --md-mermaid-edge-color: #aab0c8;
+  --md-mermaid-sequence-actor-bg-color: #262b4a;
+  --md-mermaid-sequence-actor-line-color: #5d6383;
+  --md-mermaid-sequence-note-bg-color: #3a3218;
+  --md-mermaid-sequence-note-border-color: #d4b14a;
+  --md-mermaid-sequence-note-fg-color: #f3e7c0;
+  --md-mermaid-sequence-number-fg-color: #10131f;
+}

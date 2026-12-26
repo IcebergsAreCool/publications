@@ -126,6 +126,17 @@ holiday policy near questions about time off, far from the canteen's
 opening hours.
 
 ```mermaid
+---
+config:
+  themeVariables:
+    quadrant1Fill: "rgba(92, 107, 192, 0.30)"
+    quadrant2Fill: "rgba(92, 107, 192, 0.20)"
+    quadrant3Fill: "rgba(92, 107, 192, 0.06)"
+    quadrant4Fill: "rgba(92, 107, 192, 0.13)"
+    quadrantPointFill: "#7986cb"
+    quadrantInternalBorderStrokeFill: "rgba(121, 134, 203, 0.6)"
+    quadrantExternalBorderStrokeFill: "rgba(121, 134, 203, 0.8)"
+---
 quadrantChart
     title Texts as points (two of many dimensions)
     x-axis Dimension 1

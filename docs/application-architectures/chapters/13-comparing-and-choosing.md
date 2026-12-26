@@ -81,6 +81,17 @@ the answers, side by side:
 | Modular monolith | By business capability (module) | Between modules: toward APIs, without cycles | Public API, hidden internals, owned data; any style inside |
 
 ```mermaid
+---
+config:
+  themeVariables:
+    quadrant1Fill: "rgba(92, 107, 192, 0.30)"
+    quadrant2Fill: "rgba(92, 107, 192, 0.20)"
+    quadrant3Fill: "rgba(92, 107, 192, 0.06)"
+    quadrant4Fill: "rgba(92, 107, 192, 0.13)"
+    quadrantPointFill: "#7986cb"
+    quadrantInternalBorderStrokeFill: "rgba(121, 134, 203, 0.6)"
+    quadrantExternalBorderStrokeFill: "rgba(121, 134, 203, 0.8)"
+---
 quadrantChart
     title Grouping versus dependency direction
     x-axis Grouped by technical role --> Grouped by business purpose
