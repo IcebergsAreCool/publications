@@ -28,6 +28,7 @@
 *[DAST]: Dynamic application security testing: probing a running application for vulnerabilities
 *[DDD]: Domain-driven design
 *[DNS]: Domain Name System
+*[DPO]: Direct preference optimisation: fine-tuning a model on pairs of better and worse answers
 *[DPoP]: Demonstrating Proof of Possession: binds a token to a key held by the client
 *[DTO]: Data transfer object: a class that carries data across an API boundary
 *[ECB]: Entity-Control-Boundary
@@ -72,6 +73,7 @@
 *[MSW]: Mock Service Worker: a library that answers HTTP requests in frontend tests
 *[MTEB]: Massive Text Embedding Benchmark: a public leaderboard for embedding models
 *[mTLS]: Mutual TLS: both sides of a connection prove their identity with certificates
+*[NFKC]: A Unicode normalization form that replaces ligatures and look-alike characters with plain ones
 *[OCR]: Optical character recognition: reading text from images and scans
 *[OIDC]: OpenID Connect: user login built on OAuth 2
 *[OPA]: Open Policy Agent: a general-purpose policy engine
