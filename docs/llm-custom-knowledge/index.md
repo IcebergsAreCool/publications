@@ -81,6 +81,32 @@ Three ideas run through the book:
    can still fail on the eleventh. A small set of questions with known
    answers tells you whether a change helped or hurt (Chapter 10).
 
+## One question, through the whole book
+
+To see how the parts fit together, follow one question an employee of
+Fernhill, the fictional company that appears throughout the book, might
+ask: "Can my manager fly business class to Vienna?"
+
+Asked of a model on its own, the question gets a guess, because the model
+has never seen Fernhill's travel policy (Chapter 01). With the policy
+pasted into the prompt, the model answers correctly (Chapters 02 and 04).
+When the policy is one document among forty thousand, a search has to find
+the right paragraph first: the documents are converted, cleaned, and cut
+into chunks that make sense on their own (Chapter 06), embedded and stored
+(Chapters 05 and 07), and found with a combination of meaning and keyword
+search, then reranked (Chapter 08). The model answers from what was found,
+quotes the sentence it relied on, and says so when nothing answers the
+question (Chapter 09). A test set shows whether all this works, and
+whether each change made it better or worse (Chapter 10).
+
+If the question were "who approves my trip?", the answer might need the
+employee's team from the HR system, through a tool (Chapter 11), or a
+chain of facts from a knowledge graph (Chapter 12). And in production, the
+system must answer from the current policy, show each employee only what
+they may see, resist documents that try to give it orders (Chapter 14), and
+do all this fast and affordably, with a record of every answer
+(Chapter 15).
+
 ## Code in this book
 
 The book explains ideas, not one application. It has no running example:
@@ -103,10 +129,10 @@ instead (Chapter 02).
 | Embedding model | `embeddinggemma` in Ollama | `qwen3-embedding`, hosted embedding models |
 | Vector database | A NumPy array first, then Chroma | pgvector, Qdrant, LanceDB, and others |
 | Keyword search | `rank_bm25` | The full-text search of your database |
-| Reranking | A cross-encoder from `sentence-transformers` | Hosted reranking services |
+| Reranking | A cross-encoder from `sentence-transformers` | Hosted reranking services; a chat model as judge of relevance |
 | Knowledge graph | NetworkX | A graph database such as Neo4j |
 | Fine-tuning | Hugging Face TRL and PEFT (LoRA) | A provider's fine-tuning service |
-| Evaluation | A small harness written in the chapter | Ragas and other evaluation libraries |
+| Evaluation | A small harness written in the chapter, and `pytest` for retrieval checks | Ragas and other evaluation libraries |
 
 !!! note "Models change quickly"
     New models appear every month, and model names in Ollama's library
@@ -115,6 +141,61 @@ instead (Chapter 02).
     model with the same tags from the
     [Ollama library](https://ollama.com/library) and change one line.
 
+### What you need
+
+A computer with at least 8 GB of memory runs every sample except the
+fine-tuning in Chapter 13, which needs a graphics card for anything beyond
+a tiny test model. Without a graphics card, answers take longer — seconds
+to tens of seconds — but everything works. You need no account with any
+provider, and no money. Chapter 02 walks through the installation.
+
+### Samples that build on each other
+
+Most samples stand alone. A few later samples import an earlier one, so
+that a chapter can build on the previous chapter's work instead of
+repeating it. Keep the files of each chapter in one folder, and these
+imports work:
+
+| File | Written in | Used by |
+| --- | --- | --- |
+| `llm.py` | Chapter 02 | Every sample |
+| `chunk_markdown.py` | Chapter 06 | Chapters 07, 08, 10 |
+| `hybrid_search.py` | Chapter 08 | Chapters 09, 10, 11, 15 |
+| `grounded_answer.py`, `checked_answer.py` | Chapter 09 | Chapters 09, 10 |
+| `judge.py` | Chapter 10 | Chapter 10 |
+| `graph_query.py` | Chapter 12 | Chapter 12 |
+
+### Outputs shown in the book
+
+Where the book shows the output of a sample, it is either the output of a
+real run, or labelled as illustrative. Models do not answer identically
+every time, and different models word things differently, so your output
+will often differ in its wording. What should match is the substance: the
+right chunk found, the right fact in the answer, the right refusal when
+the documents are silent.
+
+## How each chapter is built
+
+The chapters follow the same pattern, so you always know where to look:
+
+- **"In short"** at the top: the chapter's main points in a few lines.
+  Read it first; it tells you whether the chapter is for you now.
+- **A story from Fernhill**: a concrete situation, usually a problem, that
+  the chapter solves. Fernhill and its people are fictional, and appear
+  only to make the ideas concrete.
+- **The explanation**, with tables that compare options side by side, and
+  diagrams where a picture helps.
+- **Code you can run**, in short files, each named in its first line.
+- **Tables of symptoms and fixes**, so that you can come back to the
+  chapter later with a specific problem and find the cause quickly.
+- **A summary** at the end, which repeats the essentials in a form you
+  can use as a checklist.
+
+Boxes marked as tips, warnings, and notes contain practical advice that
+is easy to miss and expensive to learn the hard way. The warnings in
+particular are about mistakes that cause no error message, only worse
+answers.
+
 ## Who should read what
 
 | If you are… | Start with |
@@ -122,9 +203,11 @@ instead (Chapter 02).
 | New to language models | Part I, in order |
 | Able to call a model already, and wondering which approach to use | Chapter 03, then the reference chapter 16 |
 | Building a question-answering system over documents | Part III, in order |
+| Improving a RAG system that already exists | Chapter 10 first, then Chapters 06, 08, and 09 |
 | Connecting a model to live data, such as orders or tickets | Chapters 03 and 11 |
 | Thinking about fine-tuning | Chapter 13, before anything else |
 | Taking a system to production | Part V |
+| Choosing a product rather than building one | Chapter 16, then Chapters 09, 10, and 14 |
 
 Every chapter opens with a short summary, so you can decide quickly whether
 to read on. Unfamiliar terms are explained where they first appear and in
@@ -142,65 +225,89 @@ stands for.
 ### Part I: Foundations
 
 - [01 — What a language model knows](chapters/01-what-a-model-knows.md):
-  tokens, training, and the knowledge cutoff; why a model invents answers;
-  the context window; and the gap between public knowledge and yours.
+  tokens, training, and the knowledge cutoff; model sizes; why a model
+  invents answers; the context window; and the gap between public
+  knowledge and yours.
 - [02 — Your first call to a model](chapters/02-your-first-model-call.md):
   installing Ollama and the Python package, messages and roles, the system
-  prompt, temperature, counting tokens, and switching to a hosted provider.
+  prompt, temperature and other settings, conversations, streaming,
+  counting tokens, handling errors, and switching to a hosted provider.
 - [03 — Four ways to add knowledge](chapters/03-four-ways-to-add-knowledge.md):
   the prompt, retrieval, tools, and fine-tuning side by side; what each
-  costs; and a first way to choose.
+  costs; how they combine; and a first way to choose, with two worked
+  examples.
 
 ### Part II: Knowledge in the prompt
 
 - [04 — Putting knowledge in the prompt](chapters/04-knowledge-in-the-prompt.md):
-  system prompts, examples, and whole documents in the context; how long a
-  prompt can be before quality drops; prompt caching; and when the prompt is
-  all you need.
+  budgeting the context, preparing documents, system prompts, examples,
+  and whole documents in the context; testing how long a prompt can be
+  before your model overlooks details; prompt caching; and when the prompt
+  is all you need.
 
 ### Part III: Retrieval-augmented generation
 
 - [05 — How RAG works](chapters/05-how-rag-works.md): embeddings explained,
-  and a complete RAG system in about sixty lines.
-- [06 — Preparing documents](chapters/06-preparing-documents.md): loading
-  PDFs, web pages, and Markdown; cleaning text; metadata; and chunking.
+  a complete RAG system in about sixty lines, one question traced step by
+  step, and keeping the index on disk.
+- [06 — Preparing documents](chapters/06-preparing-documents.md): choosing
+  sources, loading PDFs, Word files, and web pages; cleaning text;
+  metadata; chunking by structure; and chunking different kinds of
+  documents.
 - [07 — Embeddings and vector databases](chapters/07-embeddings-and-vector-databases.md):
-  choosing an embedding model, similarity, vector databases and their
-  indexes, filters, and updates.
+  choosing and testing an embedding model, similarity, vector databases
+  and their indexes, Chroma and pgvector, filters, updates, and changing
+  models safely.
 - [08 — Better retrieval](chapters/08-better-retrieval.md): keyword search,
-  hybrid search, reranking, and rewriting the question.
+  hybrid search, reranking, rewriting the question, and finding out at
+  which stage the right chunk was lost.
 - [09 — Grounded answers](chapters/09-grounded-answers.md): prompts that keep
-  the model to its sources, citations, admitting "I don't know", and
-  conversations with follow-up questions.
+  the model to its sources, checked quotes and citations, admitting "I
+  don't know", conditions and dates, and conversations with follow-up
+  questions.
 - [10 — Evaluating a RAG system](chapters/10-evaluating-rag.md): a test set,
-  retrieval metrics, answer metrics, a model as judge, and tests that catch
-  regressions.
+  retrieval metrics and automatic tests, answer metrics, a model as judge,
+  comparing runs, and telling real changes from noise.
 
 ### Part IV: Beyond retrieval
 
 - [11 — Tools and live data](chapters/11-tools-and-live-data.md): function
-  calling, tools over databases and APIs, agentic retrieval, and MCP.
+  calling, writing tools a model can use, tools over databases and APIs, a
+  safe calculator, agentic retrieval, testing tool choice, and MCP.
 - [12 — Knowledge graphs](chapters/12-knowledge-graphs.md): entities and
-  relations, extracting them with a model, answering along connections, and
-  when a graph is worth it.
+  relations, building graphs from structured data and from text, answering
+  along connections, keeping a graph current, and when a graph is worth
+  it.
 - [13 — Fine-tuning](chapters/13-fine-tuning.md): what fine-tuning changes
-  and what it does not, preparing examples, training a LoRA adapter, and
-  checking the result.
+  and what it does not, preparing examples, training a LoRA adapter,
+  evaluating the result against a prompt, and tuning retrieval models.
 
 ### Part V: In production
 
 - [14 — Fresh, permitted, and safe](chapters/14-fresh-permitted-and-safe.md):
   keeping knowledge current, deleting it, showing each user only what they
-  may see, personal data, and instructions hidden in documents.
+  may see, personal data, instructions hidden in documents, and what to do
+  when something goes wrong.
 - [15 — Cost, speed, and monitoring](chapters/15-cost-speed-and-monitoring.md):
-  where the time and money go, caching, streaming, logging, and learning
-  from users' feedback.
+  where the time and money go, caching, capacity, streaming, logging,
+  reports, and learning from users' feedback.
 
 ### Reference
 
 - [16 — Choosing an approach](chapters/16-choosing-an-approach.md): the
-  whole book as a decision guide and a checklist.
+  whole book as a decision guide, three worked examples, a plan in phases,
+  checklists, and questions to ask when buying instead of building.
 - [Glossary](glossary.md): the terms used in this book, in plain words.
+
+## What this book does not cover
+
+The book stays with one task: answering questions from your knowledge. It
+does not cover training models from scratch, the mathematics inside them,
+models that generate images or speech, or general-purpose agents that act
+on their own over long tasks. Where a neighbouring topic matters, such as
+offering tools to many applications through MCP, or building whole
+applications around models, the book says so and points to the other
+books on this site (Chapter 16).
 
 ## Three rules to remember
 
