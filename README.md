@@ -12,6 +12,7 @@ and a top-level tab on the site.
 | Build More, Architect Dreams (the BMad Method) | [`docs/bmad-method/`](docs/bmad-method/) |
 | Building Agents for GitHub Copilot | [`docs/copilot-agents/`](docs/copilot-agents/) |
 | Extending LLMs with Custom Knowledge | [`docs/llm-custom-knowledge/`](docs/llm-custom-knowledge/) |
+| Application Architectures Explained | [`docs/application-architectures/`](docs/application-architectures/) |
 
 ## Run locally
 
